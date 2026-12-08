@@ -1,5 +1,5 @@
 import { devSandboxPath, releaseStageConfigPath, wscConfigFileName } from "@data";
-import { CLI, CoreEventKind, CoreEventLevel, CoreEventPhase, CoreEventScope } from "@kamie-oss/core";
+import { CLI, CoreEventKind, CoreLevel, CoreEventPhase, CoreEventScope } from "@kamie-oss/core";
 import { WSCAppType } from "@types";
 
 
@@ -14,50 +14,34 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 			unexpectedTarget: {
 				name: "unexpected.target",
 				phase: CoreEventPhase.runtime,
-				level: CoreEventLevel.fatal,
+				level: CoreLevel.fatal,
 				kind: CoreEventKind.message,
-				scope: CoreEventScope.app
+				scope: CoreEventScope.app,
+				template: "WSC Tool could not determinate target, please check your settings"
 			},
 			globalConfigSettingNotFound: {
 				name: "global.config.setting.not.found",
 				phase: CoreEventPhase.runtime,
-				level: CoreEventLevel.error,
+				level: CoreLevel.error,
 				kind: CoreEventKind.message,
-				scope: CoreEventScope.app
+				scope: CoreEventScope.app,
+				template: "Setting {name} not found"
 			},
 			globalConfigSetArgsMissing: {
 				name: "global.config.set.args.missing",
 				phase: CoreEventPhase.runtime,
-				level: CoreEventLevel.error,
+				level: CoreLevel.error,
 				kind: CoreEventKind.message,
-				scope: CoreEventScope.app
+				scope: CoreEventScope.app,
+				template: "This command required exactly two arguments"
 			},
 			workspaceInitInvalidTarget: {
 				name: "workspace.init.invalid.target",
 				phase: CoreEventPhase.runtime,
-				level: CoreEventLevel.fatal,
+				level: CoreLevel.fatal,
 				kind: CoreEventKind.message,
-				scope: CoreEventScope.app
-			}
-		},
-		translations: {
-			en: {
-				unexpectedTarget: {
-					name: "unexpected.target",
-					content: "WSC Tool could not determinate target, please check your settings"
-				},
-				globalConfigSettingNotFound: {
-					name: "global.config.setting.not.found",
-					content: "Setting {name} not found"
-				},
-				globalConfigSetArgsMissing: {
-					name: "global.config.set.args.missing",
-					content: "This command required exactly two arguments"
-				},
-				workspaceInitInvalidTarget: {
-					name: "workspace.init.invalid.target",
-					content: "Can't init a workspace in an already managed directory (workspace or project)"
-				}
+				scope: CoreEventScope.app,
+				template: "Can't init a workspace in an already managed directory (workspace or project)"
 			}
 		},
 		stages: {

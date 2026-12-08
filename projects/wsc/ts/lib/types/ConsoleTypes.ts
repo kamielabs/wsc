@@ -1,4 +1,4 @@
-import { CoreEventLevel, CoreEventPhase } from "@kamie-oss/core";
+import { CoreLevel, CoreEventPhase } from "@kamie-oss/core";
 
 export type ConsoleDisplayMode = "pretty" | "raw";
 
@@ -10,7 +10,7 @@ export type ConsoleManagerSettings = {
 	 * Remplace / étend CoreConsoleSettings.
 	 * Obligatoire si WSC prend la main comme runtime listener.
 	 */
-	level?: keyof typeof CoreEventLevel;
+	level?: keyof typeof CoreLevel;
 	showTS?: boolean;
 	showLevel?: boolean;
 	showPhase?: boolean;
@@ -42,7 +42,7 @@ export type Printable = PrintableValue | PrintableResult;
 export type PrintableEvent = {
 	ts?: number | string | Date;
 	name: string;
-	level: CoreEventLevel;
+	level: CoreLevel;
 	phase: CoreEventPhase;
 	message?: string;
 	content?: string;
