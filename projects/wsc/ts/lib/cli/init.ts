@@ -1,0 +1,296 @@
+import { devSandboxPath, releaseStageConfigPath, wscConfigFileName } from "@data";
+import { CLI, CoreEventKind, CoreEventLevel, CoreEventPhase, CoreEventScope } from "@kamie-oss/core";
+import { WSCAppType } from "@types";
+
+
+
+export const cliInstance = (WSCApp: WSCAppType) => {
+	return CLI.init({
+		app: WSCApp,
+		settings: {
+			defaultStageName: "dev"
+		},
+		events: {
+			unexpectedTarget: {
+				name: "unexpected.target",
+				phase: CoreEventPhase.runtime,
+				level: CoreEventLevel.fatal,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app
+			},
+			globalConfigSettingNotFound: {
+				name: "global.config.setting.not.found",
+				phase: CoreEventPhase.runtime,
+				level: CoreEventLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app
+			},
+			globalConfigSetArgsMissing: {
+				name: "global.config.set.args.missing",
+				phase: CoreEventPhase.runtime,
+				level: CoreEventLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app
+			},
+			workspaceInitInvalidTarget: {
+				name: "workspace.init.invalid.target",
+				phase: CoreEventPhase.runtime,
+				level: CoreEventLevel.fatal,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app
+			}
+		},
+		translations: {
+			en: {
+				unexpectedTarget: {
+					name: "unexpected.target",
+					content: "WSC Tool could not determinate target, please check your settings"
+				},
+				globalConfigSettingNotFound: {
+					name: "global.config.setting.not.found",
+					content: "Setting {name} not found"
+				},
+				globalConfigSetArgsMissing: {
+					name: "global.config.set.args.missing",
+					content: "This command required exactly two arguments"
+				},
+				workspaceInitInvalidTarget: {
+					name: "workspace.init.invalid.target",
+					content: "Can't init a workspace in an already managed directory (workspace or project)"
+				}
+			}
+		},
+		stages: {
+			default: {
+				options: {
+					sandboxed: {
+						env: "WSC_SANDBOXED",
+						default: false
+					},
+					sandboxPath: {
+						env: "WSC_SANDBOX_PATH",
+						default: devSandboxPath
+					}
+				}
+			},
+			release: {
+				file: releaseStageConfigPath + wscConfigFileName,
+				options: {
+					lang: {
+						env: "NODE_CLI_LANG",
+						default: "en"
+					}
+				}
+			}
+		},
+		globals: {
+			wsc: {
+				target: {
+					env: "WSC_TARGET",
+					default: "[auto]",
+					cli: [{
+
+						long: "global",
+						short: "g",
+						value: "[global]"
+					}, {
+						long: "target-path",
+						short: "t",
+						aliases: ["tp"],
+						valueHint: "<path>"
+					}]
+				}
+			},
+			console: {
+				level: {
+					env: "CONSOLE_LEVEL",
+					default: "info",
+					cli: [{
+						long: "trace",
+						short: "T",
+						value: "trace"
+					}, {
+						long: "debug",
+						short: "D",
+						value: "debug"
+					}, {
+						long: "info",
+						short: "I",
+						value: "info"
+					}, {
+						long: "warning",
+						short: "W",
+						value: "warning"
+					}, {
+						long: "error",
+						short: "E",
+						value: "error"
+					}, {
+						long: "fatal",
+						short: "F",
+						value: "fatal"
+					}]
+				},
+				showLevel: {
+					env: "CONSOLE_SHOW_LEVEL",
+					default: false,
+					cli: [{
+						long: "show-level",
+						value: true
+					}, {
+						long: "hide-level",
+						value: false
+					}]
+				},
+				showTS: {
+					env: "CONSOLE_SHOW_TIMESTAMP",
+					default: false,
+					cli: [{
+						long: "show-timestamp",
+						aliases: ["show-ts"],
+						value: true
+					}, {
+						long: "hide-timestamp",
+						aliases: ["hide-ts"],
+						value: false
+					}]
+				},
+				showPhase: {
+					env: "CONSOLE_SHOW_PHASE",
+					default: false,
+					cli: [{
+						long: "show-phase",
+						value: true
+					}, {
+						long: "hide-phase",
+						value: false
+					}]
+				},
+				displayMode: {
+					env: "CONSOLE_DISPLAY_MODE",
+					default: "pretty",
+					cli: [{
+						long: "pretty",
+						short: "p",
+						value: "pretty"
+					}, {
+						long: "raw",
+						short: "r",
+						value: "raw"
+					}]
+				},
+				colorMode: {
+					env: "CONSOLE_COLORS",
+					default: true,
+					cli: [{
+						long: "colors",
+						value: true
+					}, {
+						long: "no-colors",
+						value: false
+					}]
+				}
+			}
+		},
+		modules: {
+			workspaces: {
+				description: "Manage Workspaces with WSC",
+				aliases: ["ws"],
+				actions: {
+					init: {
+						aliases: ["i"],
+						description: "Init a new WSC Workspace",
+						options: {
+							noInteractive: {
+								description: "Init with default configuration and perform action silently, no user interaction",
+								long: "no-interactive",
+								short: "y",
+								aliases: ["yes"],
+								value: true
+							},
+							forceInteractive: {
+								description: "Force User Interactions before any init action",
+								long: "interactive",
+								short: "i",
+								aliases: ["ask"],
+								value: true
+							},
+							name: {
+								description: "Defines Workspace name",
+								long: "name",
+								short: "n",
+								valueHint: "<name>"
+							},
+							rootPath: {
+								description: "Ensure and force new Workspace root path",
+								long: "root",
+								short: "r",
+								valueHint: "<path>"
+							},
+							projectPath: {
+								description: "Defines custom projects root path",
+								long: "projects-path",
+								short: "p",
+								aliases: ["projects", "pp"],
+								valueHint: "<path>"
+							},
+							sharedPath: {
+								description: "Defines custom shared path",
+								long: "shared-path",
+								short: "s",
+								aliases: ["shared", "sp"],
+								valueHint: "<path>"
+							}
+						}
+					}
+				}
+			},
+			config: {
+				description: "Configure WSC Core",
+				aliases: ["cfg", "settings"],
+				actions: {
+					show: {
+						description: "Show Current WSC Configuration",
+						aliases: ["s", "get"],
+						argsHint: ["[setting]"]
+					},
+					set: {
+						description: "Update Persistent WSC Setting",
+						options: {
+							script: {
+								long: "script",
+								short: "s",
+								aliases: ["yes", "y"],
+								description: "Do not ask for confirmation while overriding a persisted setting",
+								value: true
+							}
+						},
+						argsHint: ["<key> <value>"]
+					},
+					reset: {
+						description: "Reset settings to default of current target",
+						options: {
+							script: {
+								long: "script",
+								short: "s",
+								aliases: ["yes", "y"],
+								description: "Do not ask for confirmation before reseting settings",
+								value: true
+							}
+						}
+					}
+				}
+			},
+			daemons: {
+				description: "Manage WSC daemoned tools",
+				aliases: ["d"],
+				actions: {
+					list: {
+						description: "List all daemons ad their status ",
+						aliases: ["l"]
+					}
+				}
+			}
+		}
+	});
+}

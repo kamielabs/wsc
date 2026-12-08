@@ -8,10 +8,10 @@ out/
 coverage/
 *.log
 
-# Typescript build infos
+# Typescript
 *.tsbuildinfo
 
-# pnpm / yarn / npm caches
+# Package managers
 .pnpm-store/
 .pnpm-debug.log
 npm-debug.log*
@@ -20,14 +20,14 @@ yarn-debug.log*
 pnpm-debug.log*
 
 # ==========================================================
-# ENV & CONFIG SENSIBLES
+# ENV & CONFIG
 # ==========================================================
 .env
 .env.*
 *.env
 
 # ==========================================================
-# OS / EDITOR JUNK
+# OS / EDITOR
 # ==========================================================
 .DS_Store
 Thumbs.db
@@ -36,13 +36,25 @@ Thumbs.db
 *.code-workspace
 
 # ==========================================================
-# GENERATED FILES
+# GENERATED
 # ==========================================================
 tmp/
 temp/
 .cache/
 
+
 # ==========================================================
-# RELEASE ARTIFACTS
+# Custom Tests in projects
 # ==========================================================
-release/
+**/tests/custom/
+
+# ==========================================================
+# Ignore Local Npm Packages
+# ==========================================================
+*.tgz
+
+# ==========================================================
+# TEMPORARY IGNORES (not implemented yet)
+# ==========================================================
+.husky
+.ws

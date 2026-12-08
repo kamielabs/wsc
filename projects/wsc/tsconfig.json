@@ -1,11 +1,14 @@
 {
-  "extends": [
-    "../../tsconfig.base.json",
-    "../../tsconfig.node.json",
-    "./tsconfig.paths.json"
-  ],
-  "compilerOptions": {
-    "outDir": "dist"
-  },
-  "include": ["ts/**/*.ts"]
+	"extends": [
+		"../../tsconfig.base.json",
+		"../../tsconfig.node.json",
+		"./tsconfig.paths.json"
+	],
+	"compilerOptions": {
+		"outDir": "dist"
+	},
+	"include": [
+		"ts/**/*.ts",
+		"tests/**/*.ts"
+	]
 }

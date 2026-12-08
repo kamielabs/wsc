@@ -6,7 +6,7 @@ async function main() {
 		modules: {
 			test: {
 				actions: {
-					test: {},
+					test1: {},
 					test2: {}
 				}
 			}
@@ -16,7 +16,7 @@ async function main() {
 
 
 
-	cli.hooks().onModuleAction("test", 'test', async ({ runtime }) => {
+	cli.hooks().onModuleAction("test", 'test1', async ({ runtime }) => {
 		console.log("Hook test OK ! ")
 		console.log(runtime.globals);
 	})
