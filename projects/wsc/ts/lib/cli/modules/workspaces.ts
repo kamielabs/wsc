@@ -81,7 +81,22 @@ export const initModule = () => {
 
 		await tools.console.debug(tools.i18n.text("workspaceCheckRequest", { values: { workspace } }));
 
-		const result = runtime.app.workspaces.check(workspace);
+		const loaded = runtime.app.workspaces.load(workspace);
+		if (!loaded.ok) {
+			return tools.message.throw(loaded.event, { values: { file: loaded.file, detail: loaded.detail } });
+		}
+
+		await tools.console.debug(tools.i18n.text("workspaceConfigLoaded", {
+			values: {
+				file: loaded.file,
+				name: loaded.config.name,
+				version: String(loaded.config.version),
+				packageManager: loaded.config.packageManager,
+				projects: loaded.config.paths.projects
+			}
+		}));
+
+		const result = runtime.app.workspaces.check(loaded.root);
 		const errors: string[] = [];
 		let warnings = 0;
 

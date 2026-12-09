@@ -35,3 +35,23 @@ export type WSCheckResult = {
 	root: string;
 	gitignore: GitignoreReport[];
 };
+
+/**
+ * Core event keys a workspace configuration load can fail with.
+ * Every one of them takes `{file}` and `{detail}` placeholders.
+ */
+export type WSLoadErrorEvent =
+	| "workspaceConfigMissing"
+	| "workspaceConfigInvalidJson"
+	| "workspaceConfigUnsupportedVersion"
+	| "workspaceConfigUnknownKey"
+	| "workspaceConfigInvalid";
+
+/**
+ * Workspace configuration load result (`.ws/wsc.json`).
+ *
+ * `detail`: offending key path or found value, empty when irrelevant.
+ */
+export type WSLoadResult =
+	| { ok: true; root: string; file: string; config: WSCWorkspaceConfig }
+	| { ok: false; event: WSLoadErrorEvent; file: string; detail: string };

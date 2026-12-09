@@ -24,6 +24,7 @@ export const WSC_TEXTS = {
 
 	// Module workspaces: check
 	workspaceCheckRequest: "Workspace check: {workspace}",
+	workspaceConfigLoaded: "Workspace configuration: {file} (name={name} version={version} packageManager={packageManager} projects={projects})",
 	workspaceCheckFile: "Checked: {file}",
 	workspaceCheckFileMissing: "Checked: {file} (missing)",
 	workspaceCheckHealthy: "Workspace {root} is healthy",

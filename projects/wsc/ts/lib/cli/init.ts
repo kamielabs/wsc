@@ -107,6 +107,46 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				scope: CoreEventScope.app,
 				template: "Workspace root is outside of the sandbox: {value}"
 			},
+			workspaceConfigMissing: {
+				name: "workspace.config.missing",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Workspace found but {file} is missing: not a WSC workspace or legacy format"
+			},
+			workspaceConfigInvalidJson: {
+				name: "workspace.config.invalid.json",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Workspace configuration is not valid JSON: {file}"
+			},
+			workspaceConfigUnsupportedVersion: {
+				name: "workspace.config.unsupported.version",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Unsupported workspace configuration version {detail}: {file}"
+			},
+			workspaceConfigUnknownKey: {
+				name: "workspace.config.unknown.key",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Unknown key \"{detail}\" in workspace configuration (managed by WSC): {file}"
+			},
+			workspaceConfigInvalid: {
+				name: "workspace.config.invalid",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Invalid or missing \"{detail}\" in workspace configuration: {file}"
+			},
 			workspaceGitignoreRuleWarning: {
 				name: "workspace.gitignore.rule.warning",
 				phase: CoreEventPhase.runtime,

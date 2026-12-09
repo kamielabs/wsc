@@ -1,4 +1,4 @@
-import type { JSONContext, JSONFileProvider } from "@providers/JSONFile";
+import type { JSONContext, JSONFileProvider, JSONParseResult } from "@providers/JSONFile";
 
 export class JSONFileNodeProvider implements JSONFileProvider {
 
@@ -32,6 +32,22 @@ export class JSONFileNodeProvider implements JSONFileProvider {
 			return JSON.parse(content) as T;
 		} catch {
 			return {} as T;
+		}
+	}
+
+	public parse(file: string): JSONParseResult {
+		const { fs, path } = this._ctx.providers;
+		const resolved = path.resolve(file);
+
+		if (!fs.exists(resolved)) {
+			return { ok: false, reason: "missing" };
+		}
+
+		try {
+			const value: unknown = JSON.parse(fs.readText(resolved));
+			return { ok: true, value };
+		} catch {
+			return { ok: false, reason: "invalid.json" };
 		}
 	}
 

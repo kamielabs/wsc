@@ -1,8 +1,18 @@
+import type { JSONParseResult } from "@providers/JSONFile";
+
 export interface JSONFileProvider {
 	/**
 	 * Read and parse a JSON file.
 	 */
 	read<T>(file: string): T;
+
+	/**
+	 * Strictly read and parse a JSON file.
+	 *
+	 * Unlike read(), never falls back to an empty object:
+	 * a missing file or an invalid content is reported.
+	 */
+	parse(file: string): JSONParseResult;
 
 	/**
 	 * Serialize and write a JSON file.

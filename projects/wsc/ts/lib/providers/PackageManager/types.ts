@@ -1,7 +1,9 @@
+import type { PackageManagerNames } from "@data";
+
 /**
  * Supported package managers, persisted in the workspace configuration.
  */
-export type PackageManagerName = "pnpm";
+export type PackageManagerName = (typeof PackageManagerNames)[number];
 
 /**
  * Input of PackageManagerProvider.initWorkspace().
