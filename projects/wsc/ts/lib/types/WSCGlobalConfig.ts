@@ -19,3 +19,10 @@ export type GlobalConfigEntry =
 
 export type GlobalConfigEntries = GlobalConfigEntry[];
 
+
+/**
+ * Global configuration update result.
+ */
+export type GlobalConfigSetResult =
+	| { ok: true; entries: GlobalConfigEntries }
+	| { ok: false; event: "globalConfigSettingNotFound"; name: string };

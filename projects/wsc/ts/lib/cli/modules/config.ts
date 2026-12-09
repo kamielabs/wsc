@@ -1,5 +1,5 @@
-import { cli } from "@app"
-
+import { cli } from "@app";
+import { flattenConfig, targetWorkspace } from "@helpers";
 
 export const ConfigModule = () => {
 
@@ -8,45 +8,78 @@ export const ConfigModule = () => {
 		"show",
 		async ({ runtime, tools, args }) => {
 
-			const tgt = runtime.app.data.target!.target;
+			const target = runtime.app.data.target;
+			if (target === undefined) {
+				return tools.message.throw("unexpectedTarget");
+			}
 
-			switch (tgt) {
+			const name = args[0];
+
+			switch (target.target) {
 
 				case "[global]": {
 
 					await tools.console.trace(tools.i18n.text("configTargetGlobal"));
-					const result = runtime.app.config.global.show(
-						tools.paths.resolve(runtime.app.data.config.globalFile),
-						runtime.app.data.config.global,
-						args[0]
-					);
-					if (!result) {
-						return tools.message.throw("globalConfigSettingNotFound", {
-							values: { name: args[0]! }
-						});
-					}
+					const file = tools.paths.resolve(runtime.app.data.config.globalFile);
+					const entries = runtime.app.data.config.global;
 
-					if (Array.isArray(result)) {
-						const rows = result.map((entry) => ({
+					if (name === undefined) {
+						const rows = runtime.app.config.global.show(file, entries);
+						if (!Array.isArray(rows)) return;
+
+						await tools.console.info(rows.map((entry) => ({
 							Key: entry.name,
 							"Environment Variable": entry.env,
 							Persisted: String(entry.file ?? ""),
-						}));
-
-						await tools.console.info(rows);
-
+						})));
 						return;
-
 					}
-					await tools.console.info(result);
 
+					const entry = runtime.app.config.global.show(file, entries, name);
+					if (entry === undefined || Array.isArray(entry)) {
+						return tools.message.throw("globalConfigSettingNotFound", {
+							values: { name }
+						});
+					}
+
+					await tools.console.info(entry);
 					return;
 				}
-				default: {
-					return tools.message.throw("targetNotSupported", { values: { action: "config show", target: tgt } });
+
+				case "[workspace]":
+				case "[project]": {
+
+					const workspace = targetWorkspace(target);
+					if (workspace === undefined) {
+						return tools.message.throw("unexpectedTarget");
+					}
+
+					const loaded = runtime.app.workspaces.load(workspace);
+					if (!loaded.ok) {
+						return tools.message.throw(loaded.event, { values: { file: loaded.file, detail: loaded.detail } });
+					}
+
+					await tools.console.trace(tools.i18n.text("configTargetWorkspace", { values: { file: loaded.file } }));
+					const settings = flattenConfig(loaded.config);
+
+					if (name === undefined) {
+						await tools.console.info(settings.map((setting) => ({
+							Key: setting.key,
+							Value: setting.value
+						})));
+						return;
+					}
+
+					const setting = settings.find((candidate) => candidate.key === name);
+					if (setting === undefined) {
+						return tools.message.throw("workspaceConfigSettingNotFound", {
+							values: { name, file: loaded.file }
+						});
+					}
+
+					await tools.console.info({ Key: setting.key, Value: setting.value });
+					return;
 				}
-
-
 			}
 		}
 	);
@@ -55,49 +88,58 @@ export const ConfigModule = () => {
 		"config",
 		"set",
 		async ({ runtime, tools, args }) => {
-			const tgt = runtime.app.data.target!.target;
 
-			switch (tgt) {
+			const target = runtime.app.data.target;
+			if (target === undefined) {
+				return tools.message.throw("unexpectedTarget");
+			}
+
+			switch (target.target) {
 				case "[global]": {
-					if (args.length != 2) {
+					const [setting, value] = args;
+					if (args.length !== 2 || setting === undefined || value === undefined) {
 						return tools.message.throw("globalConfigSetArgsMissing");
 					}
-					const setting = args[0]!;
-					const value = args[1]!;
 
-					runtime.app.config.global.set(
+					const result = runtime.app.config.global.set(
 						tools.paths.resolve(runtime.app.data.config.globalFile),
 						runtime.app.data.config.global,
 						setting,
 						value
 					);
-					break;;
+
+					if (!result.ok) {
+						return tools.message.throw(result.event, { values: { name: result.name } });
+					}
+					return;
 				}
 				default: {
-					return tools.message.throw("targetNotSupported", { values: { action: "config set", target: tgt } });
+					return tools.message.throw("targetNotSupported", { values: { action: "config set", target: target.target } });
 				}
-
 			}
 		}
 	);
+
 	cli.hooks().onModuleAction(
 		"config",
 		"reset",
 		async ({ runtime, tools }) => {
-			const tgt = runtime.app.data.target!.target;
 
-			switch (tgt) {
+			const target = runtime.app.data.target;
+			if (target === undefined) {
+				return tools.message.throw("unexpectedTarget");
+			}
+
+			switch (target.target) {
 				case "[global]": {
 					runtime.app.config.global.reset(
 						tools.paths.resolve(runtime.app.data.config.globalFile),
 						runtime.app.data.config.global,
 					);
-					break;;
-
+					return;
 				}
-
 				default: {
-					return tools.message.throw("targetNotSupported", { values: { action: "config reset", target: tgt } });
+					return tools.message.throw("targetNotSupported", { values: { action: "config reset", target: target.target } });
 				}
 			}
 		},

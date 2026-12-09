@@ -1,5 +1,6 @@
 import path from "node:path";
 import { cli } from "@app";
+import { targetWorkspace } from "@helpers";
 
 export const initModule = () => {
 	cli.hooks().onModuleAction("workspaces", "init", async ({ tools, runtime, options }) => {
@@ -68,10 +69,7 @@ export const initModule = () => {
 	cli.hooks().onModuleAction("workspaces", "check", async ({ tools, runtime }) => {
 
 		const target = runtime.app.data.target;
-		const workspace =
-			target?.target === "[workspace]" ? target.workspace
-				: target?.target === "[project]" ? target.workspace
-					: undefined;
+		const workspace = target === undefined ? undefined : targetWorkspace(target);
 
 		if (workspace === undefined) {
 			return tools.message.throw("targetNotSupported", {

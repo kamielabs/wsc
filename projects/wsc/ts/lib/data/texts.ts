@@ -16,6 +16,7 @@ export const WSC_TEXTS = {
 
 	// Module config
 	configTargetGlobal: "Target: Global Config",
+	configTargetWorkspace: "Target: Workspace Config {file}",
 
 	// Module workspaces: init
 	workspaceInitRequest: "Workspace init request: root={root} name={name} projects={projects}",

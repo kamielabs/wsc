@@ -27,6 +27,14 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				scope: CoreEventScope.app,
 				template: "Setting {name} not found"
 			},
+			workspaceConfigSettingNotFound: {
+				name: "workspace.config.setting.not.found",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Setting {name} not found in workspace configuration: {file}"
+			},
 			globalConfigSetArgsMissing: {
 				name: "global.config.set.args.missing",
 				phase: CoreEventPhase.runtime,

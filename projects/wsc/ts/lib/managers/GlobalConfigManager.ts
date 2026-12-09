@@ -1,6 +1,6 @@
 import { GlobalConfigManagerContext } from "@contexts";
 import { ENVRecord } from "@providers/ENVFile";
-import { GlobalConfigEntries, GlobalConfigEntry } from "@types";
+import { GlobalConfigEntries, GlobalConfigEntry, GlobalConfigSetResult } from "@types";
 
 export class GlobalConfigManager {
 
@@ -68,12 +68,12 @@ export class GlobalConfigManager {
 		entries: GlobalConfigEntries,
 		name: string,
 		value: string,
-	): GlobalConfigEntries {
+	): GlobalConfigSetResult {
 
 		const entry = entries.find((entry) => entry.name === name);
 
 		if (!entry) {
-			throw new Error(`Unknown configuration entry '${name}'.`);
+			return { ok: false, event: "globalConfigSettingNotFound", name };
 		}
 
 		this._ctx.providers.env.set(
@@ -82,7 +82,7 @@ export class GlobalConfigManager {
 			value,
 		);
 
-		return this.read(file, entries);
+		return { ok: true, entries: this.read(file, entries) };
 
 	}
 

@@ -11,11 +11,12 @@ export const devStageHook = () => {
 
 
 		for (const [optName, opt] of objectEntries(opts)) {
-			const entry = {} as GlobalConfigEntry;
-			entry.source = "stage";
-			entry.name = optName;
-			entry.env = opt.env;
-			entry.default = opt.default;
+			const entry: GlobalConfigEntry = {
+				source: "stage",
+				name: optName,
+				env: opt.env,
+				default: opt.default
+			};
 
 			runtime.app.data.config.global.push(entry);
 		}
@@ -23,12 +24,13 @@ export const devStageHook = () => {
 
 		for (const [groupName, group] of objectEntries(globals)) {
 			for (const [optName, opt] of objectEntries(group)) {
-				const entry = {} as GlobalConfigEntry;
-				entry.source = "globals";
-				entry.name = optName;
-				entry.group = groupName;
-				entry.env = opt.env;
-				entry.default = opt.default;
+				const entry: GlobalConfigEntry = {
+					source: "globals",
+					name: optName,
+					group: groupName,
+					env: opt.env,
+					default: opt.default
+				};
 
 				runtime.app.data.config.global.push(entry);
 			}

@@ -1,11 +1,12 @@
 import { GlobalConfigManagerContext } from "@contexts";
+import { ConsoleDefaultSettings } from "@data";
 import { ConsoleManager, GitignoreManager, GlobalConfigManager, TargetManager, WorkspacesManager } from "@managers";
 import { ENVFileNodeProvider } from "@providers/ENVFile";
 import { FsNodeProvider } from "@providers/FS";
 import { JSONFileNodeProvider } from "@providers/JSONFile";
 import { PnpmProvider } from "@providers/PackageManager";
 import { PathNodeProvider } from "@providers/Path";
-import { ConsoleManagerSettings, WSCAppType } from "@types";
+import { WSCAppType } from "@types";
 
 const fs = FsNodeProvider.create();
 const path = PathNodeProvider.create();
@@ -40,7 +41,6 @@ const gitignore = GitignoreManager.create({
 });
 
 const globalCfgMgrCtx: GlobalConfigManagerContext = {
-	console,
 	providers: {
 		env
 	}
@@ -74,7 +74,7 @@ export const WSCApp: WSCAppType = {
 		config: {
 			globalFile: '',
 			global: [],
-			console: {} as Required<ConsoleManagerSettings>
+			console: { ...ConsoleDefaultSettings }
 		}
 	}
 }

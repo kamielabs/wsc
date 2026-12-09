@@ -1,6 +1,7 @@
 import chalk from "chalk";
 import { format } from "node:util";
 import { ConsoleManagerContext } from "@contexts";
+import { ConsoleDefaultSettings } from "@data";
 import {
 	CoreEventKind,
 	CoreEventPhase,
@@ -30,13 +31,8 @@ export class ConsoleManager {
 
 	private constructor(ctx: ConsoleManagerContext) {
 		this._settings = {
-			colorMode: ctx.settings?.colorMode ?? true,
-			displayMode: ctx.settings?.displayMode ?? "pretty",
-			level: ctx.settings?.level ?? "info",
-			quiet: ctx.settings?.quiet ?? false,
-			showTS: ctx.settings?.showTS ?? false,
-			showLevel: ctx.settings?.showLevel ?? true,
-			showPhase: ctx.settings?.showPhase ?? false,
+			...ConsoleDefaultSettings,
+			...ctx.settings
 		};
 	}
 
