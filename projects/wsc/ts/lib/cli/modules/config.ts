@@ -116,6 +116,10 @@ export const ConfigModule = () => {
 								: { name: result.name, value: result.value }
 						});
 					}
+
+					await tools.message.info(result.event, {
+						values: { name: result.name, env: result.env, value: result.value, file: result.file }
+					});
 					return;
 				}
 				default: {

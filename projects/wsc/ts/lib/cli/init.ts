@@ -99,6 +99,14 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				scope: CoreEventScope.app,
 				template: "Invalid value for setting {name}: \"{value}\""
 			},
+			globalConfigSetDone: {
+				name: "global.config.set.done",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.info,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Setting {name} ({env}) set to \"{value}\" in global configuration: {file}"
+			},
 			workspaceInitInvalidTarget: {
 				name: "workspace.init.invalid.target",
 				phase: CoreEventPhase.runtime,

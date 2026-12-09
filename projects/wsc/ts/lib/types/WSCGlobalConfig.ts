@@ -59,7 +59,7 @@ export type GlobalConfigValidateResult =
  * Global configuration update result.
  */
 export type GlobalConfigSetResult =
-	| { ok: true; entries: GlobalConfigEntries }
+	| { ok: true; event: "globalConfigSetDone"; name: string; env: string; value: string; file: string; entries: GlobalConfigEntries }
 	| { ok: false; event: "globalConfigSettingNotFound"; name: string; value: string }
 	| { ok: false; event: "globalConfigSetInvalidValue"; name: string; value: string }
 	| { ok: false; event: GlobalConfigErrorEvent; name: string; value: string; file: string; detail: string };

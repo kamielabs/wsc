@@ -153,7 +153,7 @@ export class GlobalConfigManager {
 			value,
 		);
 
-		return { ok: true, entries: this.read(file, entries) };
+		return { ok: true, event: "globalConfigSetDone", name, env: entry.env, value, file, entries: this.read(file, entries) };
 
 	}
 
