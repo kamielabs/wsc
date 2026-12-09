@@ -1,3 +1,4 @@
+import { PnpmGitignore } from "@data";
 import type { GitignoreSection } from "@types";
 import type {
 	PackageManagerContext,
@@ -11,18 +12,7 @@ import type {
 export class PnpmProvider implements PackageManagerProvider {
 	public readonly name = "pnpm";
 
-	public readonly gitignore: GitignoreSection = {
-		title: "pnpm",
-		required: [{
-			pattern: "node_modules/",
-			severity: "error",
-			reason: "installed dependencies must never be pushed to a git remote"
-		}],
-		recommended: [
-			".pnpm-store/",
-			"pnpm-debug.log*"
-		]
-	};
+	public readonly gitignore: GitignoreSection = PnpmGitignore;
 
 	private constructor(private readonly _ctx: PackageManagerContext) { }
 

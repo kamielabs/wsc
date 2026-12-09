@@ -1,4 +1,4 @@
-import { devSandboxPath, releaseStageConfigPath, wscConfigFileName } from "@data";
+import { devSandboxPath, releaseStageConfigPath, WSC_TEXTS, wscConfigFileName } from "@data";
 import { CLI, CoreEventKind, CoreLevel, CoreEventPhase, CoreEventScope } from "@kamie-oss/core";
 import { WSCAppType } from "@types";
 
@@ -188,6 +188,7 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				template: "Invalid console setting {name}: \"{value}\""
 			}
 		},
+		texts: WSC_TEXTS,
 		stages: {
 			default: {
 				options: {

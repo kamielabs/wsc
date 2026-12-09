@@ -1,28 +1,7 @@
 import path from "node:path";
 import { TargetManagerContext } from "@contexts";
-import { WSCTarget } from "@types";
-
-/**
- * Markers identifying WSC managed directories.
- */
-export const WorkspaceMarker = ".ws";
-export const ProjectMarker = ".pj";
-
-export type TargetResolutionError =
-	| "target.path.not.found"
-	| "target.path.unmanaged"
-	| "target.path.outside.boundary"
-	| "target.project.orphan";
-
-/**
- * Resolution result.
- *
- * `checked` lists the directories inspected during the walk,
- * in order, for tracing purposes.
- */
-export type TargetResolution =
-	| { ok: true; target: WSCTarget; checked: string[] }
-	| { ok: false; code: TargetResolutionError; path: string; checked: string[] };
+import { ProjectMarker, WorkspaceMarker } from "@data";
+import { TargetResolution, WSCTarget } from "@types";
 
 /**
  * Resolves the WSC target from a directory, like pnpm resolves its workspace.
@@ -69,7 +48,7 @@ export class TargetManager {
 		let current = path.resolve(from);
 
 		if (limit !== undefined && !this._isInside(current, limit)) {
-			return { ok: false, code: "target.path.outside.boundary", path: current, checked };
+			return { ok: false, event: "targetPathOutsideSandbox", path: current, checked };
 		}
 
 		while (true) {
@@ -95,7 +74,7 @@ export class TargetManager {
 		}
 
 		if (project !== undefined) {
-			return { ok: false, code: "target.project.orphan", path: project, checked };
+			return { ok: false, event: "targetProjectOrphan", path: project, checked };
 		}
 
 		return { ok: true, target: { target: "[global]" }, checked };
@@ -110,13 +89,13 @@ export class TargetManager {
 		const resolved = path.resolve(from, targetPath);
 
 		if (!this._ctx.providers.fs.exists(resolved)) {
-			return { ok: false, code: "target.path.not.found", path: resolved, checked: [] };
+			return { ok: false, event: "targetPathNotFound", path: resolved, checked: [] };
 		}
 
 		const resolution = this.detect(resolved, boundary);
 
 		if (resolution.ok && resolution.target.target === "[global]") {
-			return { ok: false, code: "target.path.unmanaged", path: resolved, checked: resolution.checked };
+			return { ok: false, event: "targetPathUnmanaged", path: resolved, checked: resolution.checked };
 		}
 
 		return resolution;

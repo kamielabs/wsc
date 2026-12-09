@@ -1,15 +1,7 @@
 import path from "node:path";
 import { cli } from "@app"
-import { ConsoleManager, TargetResolution } from "@managers";
-import { ConsoleManagerSettings, WSCTarget } from "@types";
-
-const describeTarget = (target: WSCTarget): string => {
-	switch (target.target) {
-		case "[global]": return "[global]";
-		case "[workspace]": return `[workspace] ${target.workspace}`;
-		case "[project]": return `[project] ${target.project} (workspace: ${target.workspace ?? "none"})`;
-	}
-};
+import { ConsoleManager } from "@managers";
+import { ConsoleManagerSettings, TargetResolution } from "@types";
 
 export const globalOptionsHook = () => {
 
@@ -60,8 +52,11 @@ export const globalOptionsHook = () => {
 
 		runtime.app.data.cwd = cwd;
 		runtime.app.data.sandbox = sandboxRoot;
-		await tools.console.debug(`WSC working directory: ${cwd} (${sandboxRoot === undefined ? "process cwd" : "sandbox"})`);
-		await tools.console.debug(`Target request: ${options.wsc.target}`);
+		await tools.console.debug(tools.i18n.text(
+			sandboxRoot === undefined ? "workingDirectoryProcess" : "workingDirectorySandbox",
+			{ values: { path: cwd } }
+		));
+		await tools.console.debug(tools.i18n.text("targetRequest", { values: { target: options.wsc.target } }));
 
 		let resolution: TargetResolution;
 
@@ -81,25 +76,31 @@ export const globalOptionsHook = () => {
 		}
 
 		for (const dir of resolution.checked) {
-			await tools.console.trace(`Target lookup: ${dir}`);
+			await tools.console.trace(tools.i18n.text("targetLookup", { values: { path: dir } }));
 		}
 
 		if (!resolution.ok) {
-			const values = { path: resolution.path };
-			switch (resolution.code) {
-				case "target.path.not.found":
-					return tools.message.throw("targetPathNotFound", { values });
-				case "target.path.unmanaged":
-					return tools.message.throw("targetPathUnmanaged", { values });
-				case "target.path.outside.boundary":
-					return tools.message.throw("targetPathOutsideSandbox", { values });
-				case "target.project.orphan":
-					return tools.message.throw("targetProjectOrphan", { values });
-			}
+			return tools.message.throw(resolution.event, { values: { path: resolution.path } });
 		}
 
 		runtime.app.data.target = resolution.target;
-		await tools.console.debug(`Target resolved: ${describeTarget(resolution.target)}`);
+		const target = resolution.target;
+		switch (target.target) {
+			case "[global]": {
+				await tools.console.debug(tools.i18n.text("targetResolvedGlobal"));
+				break;
+			}
+			case "[workspace]": {
+				await tools.console.debug(tools.i18n.text("targetResolvedWorkspace", { values: { workspace: target.workspace } }));
+				break;
+			}
+			case "[project]": {
+				await tools.console.debug(tools.i18n.text("targetResolvedProject", {
+					values: { project: target.project, workspace: target.workspace ?? "none" }
+				}));
+				break;
+			}
+		}
 	})
 
 }

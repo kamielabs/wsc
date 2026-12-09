@@ -39,37 +39,29 @@ export const initModule = () => {
 			}
 		}
 
-		await tools.console.debug(`Workspace init request: root=${root} name=${name} projects=${projectsPath}`);
+		await tools.console.debug(tools.i18n.text("workspaceInitRequest", {
+			values: { root, name, projects: projectsPath }
+		}));
 
 		const result = runtime.app.workspaces.init({ root, name, projectsPath });
 
 		if (!result.ok) {
-			const values = { value: result.value };
-			switch (result.code) {
-				case "ws.init.forbidden.path":
-					return tools.message.throw("workspaceInitForbiddenPath", { values });
-				case "ws.init.outside.user.home":
-					return tools.message.throw("workspaceInitOutsideHome", { values });
-				case "ws.init.invalid.name":
-					return tools.message.throw("workspaceInitInvalidName", { values });
-				case "ws.init.invalid.projects.path":
-					return tools.message.throw("workspaceInitInvalidProjectsPath", { values });
-				case "ws.init.not.directory":
-					return tools.message.throw("workspaceInitNotDirectory", { values });
-				case "ws.init.already.managed":
-					return tools.message.throw("workspaceInitAlreadyManaged", { values });
-				case "ws.init.not.empty":
-					return tools.message.throw("workspaceInitNotEmpty", { values });
-			}
+			return tools.message.throw(result.event, { values: { value: result.value } });
 		}
 
 		for (const created of result.created) {
-			await tools.console.debug(`Created: ${created}`);
+			await tools.console.debug(tools.i18n.text("workspaceInitCreated", { values: { path: created } }));
 		}
 
 		await tools.console.info({
 			success: true,
-			data: `Workspace "${result.config.name}" initialized in ${result.root} (${result.config.packageManager})`
+			data: tools.i18n.text("workspaceInitDone", {
+				values: {
+					name: result.config.name,
+					root: result.root,
+					packageManager: result.config.packageManager
+				}
+			})
 		});
 	});
 
@@ -87,24 +79,30 @@ export const initModule = () => {
 			});
 		}
 
-		await tools.console.debug(`Workspace check: ${workspace}`);
+		await tools.console.debug(tools.i18n.text("workspaceCheckRequest", { values: { workspace } }));
 
 		const result = runtime.app.workspaces.check(workspace);
 		const errors: string[] = [];
 		let warnings = 0;
 
 		for (const report of result.gitignore) {
-			await tools.console.debug(`Checked: ${report.file}${report.exists ? "" : " (missing)"}`);
+			await tools.console.debug(tools.i18n.text(
+				report.exists ? "workspaceCheckFile" : "workspaceCheckFileMissing",
+				{ values: { file: report.file } }
+			));
 
 			for (const issue of report.issues) {
 				const detail = !report.exists
-					? "file missing"
+					? tools.i18n.text("gitignoreIssueFileMissing")
 					: issue.kind === "negated"
-						? `re-included by "!" at line ${issue.line}`
-						: "no rule";
+						? tools.i18n.text("gitignoreIssueNegated", { values: { line: String(issue.line) } })
+						: tools.i18n.text("gitignoreIssueNoRule");
+				const reason = tools.i18n.text(issue.rule.reason);
 
 				if (issue.rule.severity === "error") {
-					errors.push(`${report.file}: "${issue.rule.pattern}" (${detail}, ${issue.rule.reason})`);
+					errors.push(tools.i18n.text("gitignoreErrorItem", {
+						values: { file: report.file, pattern: issue.rule.pattern, issue: detail, reason }
+					}));
 					continue;
 				}
 
@@ -114,7 +112,7 @@ export const initModule = () => {
 						file: report.file,
 						pattern: issue.rule.pattern,
 						issue: detail,
-						reason: issue.rule.reason
+						reason
 					}
 				});
 			}
@@ -129,8 +127,8 @@ export const initModule = () => {
 		await tools.console.info({
 			success: true,
 			data: warnings === 0
-				? `Workspace ${result.root} is healthy`
-				: `Workspace ${result.root} checked with ${warnings} warning(s)`
+				? tools.i18n.text("workspaceCheckHealthy", { values: { root: result.root } })
+				: tools.i18n.text("workspaceCheckWarnings", { values: { root: result.root, count: String(warnings) } })
 		});
 	});
 }

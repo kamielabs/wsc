@@ -1,10 +1,6 @@
 import { GitignoreManagerContext } from "@contexts";
-import { GitignoreIssue, GitignoreReport, GitignoreRule, GitignoreSection } from "@types";
-
-/**
- * Header line of every file WSC creates and keeps an eye on.
- */
-export const ManagedFileHeader = "# MANAGED_FILE: WSC — check with \"wsc workspaces check\"";
+import { ManagedFileHeader } from "@data";
+import { GitignoreIssue, GitignoreLine, GitignoreReport, GitignoreRule, GitignoreSection } from "@types";
 
 /**
  * Renders and checks `.gitignore` files.
@@ -107,8 +103,8 @@ export class GitignoreManager {
 		return issues;
 	}
 
-	private static _parse(content: string): { number: number; negated: boolean; pattern: string }[] {
-		const parsed: { number: number; negated: boolean; pattern: string }[] = [];
+	private static _parse(content: string): GitignoreLine[] {
+		const parsed: GitignoreLine[] = [];
 
 		content.split(/\r?\n/).forEach((raw, index) => {
 			const text = raw.trimEnd();

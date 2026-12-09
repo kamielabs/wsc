@@ -1,10 +1,5 @@
-import { PackageManagerName } from "@providers/PackageManager";
-
-/**
- * Current `.ws/wsc.json` format version.
- * A workspace with another version is reported as invalid format.
- */
-export const WSC_WORKSPACE_CONFIG_VERSION = 1;
+import type { WSC_WORKSPACE_CONFIG_VERSION } from "@data";
+import type { PackageManagerName } from "@providers/PackageManager";
 
 /**
  * Workspace configuration stored in `.ws/wsc.json`.

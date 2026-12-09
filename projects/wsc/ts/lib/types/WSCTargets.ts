@@ -20,3 +20,22 @@ export type WSCTarget =
 	| { target: "[project]"; project: string; workspace?: string };
 
 export type WSCTargetType = WSCTarget["target"];
+
+/**
+ * Core event keys a target resolution can fail with.
+ */
+export type TargetResolutionErrorEvent =
+	| "targetPathNotFound"
+	| "targetPathUnmanaged"
+	| "targetPathOutsideSandbox"
+	| "targetProjectOrphan";
+
+/**
+ * Target resolution result.
+ *
+ * `checked` lists the directories inspected during the walk,
+ * in order, for tracing purposes.
+ */
+export type TargetResolution =
+	| { ok: true; target: WSCTarget; checked: string[] }
+	| { ok: false; event: TargetResolutionErrorEvent; path: string; checked: string[] };

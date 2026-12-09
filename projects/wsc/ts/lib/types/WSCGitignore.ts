@@ -1,3 +1,5 @@
+import type { WSCTextKey } from "@types";
+
 /**
  * Severity of a required `.gitignore` rule when git does not apply it.
  *
@@ -15,8 +17,8 @@ export type GitignoreRule = {
 	/** Pattern as written in the file (single path segment, no slash inside). */
 	pattern: string;
 	severity: GitignoreSeverity;
-	/** Why the rule is required, shown when it is missing. */
-	reason: string;
+	/** Text key explaining why the rule is required, shown when it is missing. */
+	reason: WSCTextKey;
 };
 
 /**
@@ -49,4 +51,16 @@ export type GitignoreReport = {
 	file: string;
 	exists: boolean;
 	issues: GitignoreIssue[];
+};
+
+/**
+ * Parsed meaningful line of a `.gitignore` file (blank lines and comments skipped).
+ */
+export type GitignoreLine = {
+	/** 1-based line number in the file. */
+	number: number;
+	/** Line starts with "!" (re-includes). */
+	negated: boolean;
+	/** Normalized pattern. */
+	pattern: string;
 };

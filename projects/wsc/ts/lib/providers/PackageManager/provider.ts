@@ -1,3 +1,4 @@
+import type { PackageManagerName, PackageManagerWorkspaceInit } from "@providers/PackageManager";
 import type { GitignoreSection } from "@types";
 
 /**
@@ -32,16 +33,3 @@ export interface PackageManagerProvider {
 	 */
 	initWorkspace(ctx: PackageManagerWorkspaceInit): string[];
 }
-
-export type PackageManagerName = "pnpm";
-
-export type PackageManagerWorkspaceInit = {
-	/** Absolute workspace root. */
-	root: string;
-
-	/** Workspace name. */
-	name: string;
-
-	/** Projects directory, relative to the workspace root. */
-	projectsPath: string;
-};

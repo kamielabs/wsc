@@ -14,7 +14,7 @@ export const ConfigModule = () => {
 
 				case "[global]": {
 
-					await tools.console.trace("Target: Global Config");
+					await tools.console.trace(tools.i18n.text("configTargetGlobal"));
 					const result = runtime.app.config.global.show(
 						tools.paths.resolve(runtime.app.data.config.globalFile),
 						runtime.app.data.config.global,

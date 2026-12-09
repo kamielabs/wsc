@@ -10,14 +10,7 @@ import {
 	OutputListenerHandler,
 	RuntimeCoreEvent
 } from "@kamie-oss/core";
-import { ConsoleDisplayMode, ConsoleManagerSettings, PrintableResult } from "@types";
-
-type LevelStyle = {
-	icon: string;
-	color: (value: string) => string;
-};
-
-type PlainObject = Record<string, unknown>;
+import { ConsoleDisplayMode, ConsoleLevelStyle, ConsoleManagerSettings, ConsolePlainObject, PrintableResult } from "@types";
 
 /**
  * WSC console renderer.
@@ -157,7 +150,7 @@ export class ConsoleManager {
 		return this._renderWithStyle(value, this._levelStyle(level));
 	}
 
-	private _renderWithStyle(value: unknown, style: LevelStyle): string {
+	private _renderWithStyle(value: unknown, style: ConsoleLevelStyle): string {
 		if (
 			typeof value === "string"
 			|| typeof value === "number"
@@ -177,7 +170,7 @@ export class ConsoleManager {
 	/**
 	 * Structured data rendering according to displayMode.
 	 */
-	private _formatStructure(value: unknown[] | PlainObject): string {
+	private _formatStructure(value: unknown[] | ConsolePlainObject): string {
 		if (this._settings.displayMode === "raw") {
 			return this._stringify(value, 2);
 		}
@@ -187,7 +180,7 @@ export class ConsoleManager {
 				return this._colorize("(empty list)", chalk.gray);
 			}
 			if (value.every((item) => this._isPlainObject(item))) {
-				return this._formatTable(value as PlainObject[]);
+				return this._formatTable(value);
 			}
 			return this._pretty(value);
 		}
@@ -206,7 +199,7 @@ export class ConsoleManager {
 	/**
 	 * Flat object: aligned "key : value" lines.
 	 */
-	private _formatProperties(data: PlainObject): string {
+	private _formatProperties(data: ConsolePlainObject): string {
 		const entries = Object.entries(data);
 		const width = Math.max(...entries.map(([key]) => key.length));
 
@@ -219,7 +212,7 @@ export class ConsoleManager {
 	 * Array of plain objects: header, separator and aligned rows.
 	 * Columns are the union of keys, in order of first appearance.
 	 */
-	private _formatTable(rows: PlainObject[]): string {
+	private _formatTable(rows: ConsolePlainObject[]): string {
 		const headers = [...new Set(rows.flatMap((row) => Object.keys(row)))];
 		const widths = headers.map((header) =>
 			Math.max(header.length, ...rows.map((row) => this._cell(row[header]).length))
@@ -289,7 +282,7 @@ export class ConsoleManager {
 	// ---------------------------------------------------------------------
 	// 🧩 Helpers
 	// ---------------------------------------------------------------------
-	private _levelStyle(level: CoreLevel): LevelStyle {
+	private _levelStyle(level: CoreLevel): ConsoleLevelStyle {
 		switch (level) {
 			case CoreLevel.trace:
 				return { icon: "🔍", color: chalk.gray };
@@ -320,13 +313,13 @@ export class ConsoleManager {
 		return this._canUseColors() ? color(value) : value;
 	}
 
-	private _isPlainObject(value: unknown): value is PlainObject {
+	private _isPlainObject(value: unknown): value is ConsolePlainObject {
 		if (typeof value !== "object" || value === null) return false;
 		const proto: unknown = Object.getPrototypeOf(value);
 		return proto === Object.prototype || proto === null;
 	}
 
-	private _isStructure(value: unknown): value is unknown[] | PlainObject {
+	private _isStructure(value: unknown): value is unknown[] | ConsolePlainObject {
 		return Array.isArray(value) || this._isPlainObject(value);
 	}
 

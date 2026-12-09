@@ -31,3 +31,16 @@ export type PrintableResult = {
 	success: boolean;
 	data: unknown;
 };
+
+/**
+ * Rendering style of a console level.
+ */
+export type ConsoleLevelStyle = {
+	icon: string;
+	color: (value: string) => string;
+};
+
+/**
+ * Plain object rendered by the console (properties, tables).
+ */
+export type ConsolePlainObject = Record<string, unknown>;
