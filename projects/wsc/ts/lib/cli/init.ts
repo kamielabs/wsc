@@ -43,6 +43,78 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				scope: CoreEventScope.app,
 				template: "Can't init a workspace in an already managed directory (workspace or project)"
 			},
+			workspaceInitForbiddenPath: {
+				name: "workspace.init.forbidden.path",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "System paths are forbidden for workspace initialization: {value}"
+			},
+			workspaceInitOutsideHome: {
+				name: "workspace.init.outside.home",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Only the current user's home directory is allowed under /home: {value}"
+			},
+			workspaceInitInvalidName: {
+				name: "workspace.init.invalid.name",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Invalid workspace name \"{value}\" (lowercase letters, digits, \".\", \"_\" and \"-\" only)"
+			},
+			workspaceInitInvalidProjectsPath: {
+				name: "workspace.init.invalid.projects.path",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Projects path must be a sub-directory of the workspace: {value}"
+			},
+			workspaceInitNotDirectory: {
+				name: "workspace.init.not.directory",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Workspace root exists and is not a directory: {value}"
+			},
+			workspaceInitAlreadyManaged: {
+				name: "workspace.init.already.managed",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Directory is already managed by WSC (.ws/ found): {value}"
+			},
+			workspaceInitNotEmpty: {
+				name: "workspace.init.not.empty",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Directory is not empty and not managed by WSC, nothing was touched: {value}"
+			},
+			workspaceInitOutsideSandbox: {
+				name: "workspace.init.outside.sandbox",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Workspace root is outside of the sandbox: {value}"
+			},
+			optionInvalidValue: {
+				name: "option.invalid.value",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Option --{option} expects a text value"
+			},
 			targetNotSupported: {
 				name: "target.not.supported",
 				phase: CoreEventPhase.runtime,
@@ -281,13 +353,6 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 								long: "projects-path",
 								short: "p",
 								aliases: ["projects", "pp"],
-								valueHint: "<path>"
-							},
-							sharedPath: {
-								description: "Defines custom shared path",
-								long: "shared-path",
-								short: "s",
-								aliases: ["shared", "sp"],
 								valueHint: "<path>"
 							}
 						}

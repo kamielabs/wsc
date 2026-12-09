@@ -21,4 +21,5 @@ export const PATHS: AliasMap = {
   "@providers/FS": ["ts/lib/providers/FS"],
   "@providers/Path": ["ts/lib/providers/Path"],
   "@providers/JSONFile": ["ts/lib/providers/JSONFile"],
+  "@providers/PackageManager": ["ts/lib/providers/PackageManager"],
 };

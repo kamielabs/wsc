@@ -59,6 +59,7 @@ export const globalOptionsHook = () => {
 		const cwd = sandboxRoot ?? runtime.bootstrap.cwd;
 
 		runtime.app.data.cwd = cwd;
+		runtime.app.data.sandbox = sandboxRoot;
 		await tools.console.debug(`WSC working directory: ${cwd} (${sandboxRoot === undefined ? "process cwd" : "sandbox"})`);
 		await tools.console.debug(`Target request: ${options.wsc.target}`);
 

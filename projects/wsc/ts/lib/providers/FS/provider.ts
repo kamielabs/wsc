@@ -41,4 +41,14 @@ export interface FsProvider {
 	 * Creates a directory recursively if needed.
 	 */
 	ensureDir(path: string): void;
+
+	/**
+	 * Returns whether the path exists and is a directory.
+	 */
+	isDirectory(path: string): boolean;
+
+	/**
+	 * Lists the entry names of a directory (including dot entries).
+	 */
+	readDir(path: string): string[];
 }

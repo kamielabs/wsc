@@ -5,3 +5,4 @@ export * from "./LangTypes";
 export * from "./WSCAppTypes";
 export * from "./WSCGlobalConfig";
 export * from "./WSCTargets";
+export * from "./WSCWorkspaceConfig";

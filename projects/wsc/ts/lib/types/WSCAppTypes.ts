@@ -1,4 +1,4 @@
-import { ConsoleManager, GlobalConfigManager, TargetManager } from "@managers"
+import { ConsoleManager, GlobalConfigManager, TargetManager, WorkspacesManager } from "@managers"
 import { ConsoleManagerSettings, GlobalConfigEntries, WSCTarget } from "@types"
 
 export type WSCAppType = {
@@ -6,6 +6,7 @@ export type WSCAppType = {
 	config: {
 		global: GlobalConfigManager;
 	};
+	workspaces: WorkspacesManager;
 	targets: TargetManager;
 	data: {
 		/**
@@ -13,6 +14,10 @@ export type WSCAppType = {
 		 * the sandbox path when sandboxed, the process cwd otherwise.
 		 */
 		cwd: string;
+		/**
+		 * Sandbox root when sandboxed: never exceeded by WSC.
+		 */
+		sandbox?: string | undefined;
 		target?: WSCTarget;
 		config: {
 			globalFile: string;

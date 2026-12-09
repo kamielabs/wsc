@@ -36,4 +36,12 @@ export class FsNodeProvider implements FsProvider {
 		});
 	}
 
+	public isDirectory(target: string): boolean {
+		return fs.existsSync(target) && fs.statSync(target).isDirectory();
+	}
+
+	public readDir(target: string): string[] {
+		return fs.readdirSync(target);
+	}
+
 }

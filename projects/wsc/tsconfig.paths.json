@@ -20,7 +20,8 @@
 			"@providers/ENVFile": [ "ts/lib/providers/ENVFile" ],
 			"@providers/FS": [ "ts/lib/providers/FS" ],
 			"@providers/Path": [ "ts/lib/providers/Path" ],
-			"@providers/JSONFile": [ "ts/lib/providers/JSONFile" ]
+			"@providers/JSONFile": [ "ts/lib/providers/JSONFile" ],
+			"@providers/PackageManager": [ "ts/lib/providers/PackageManager" ]
 		}
 	}
 }
