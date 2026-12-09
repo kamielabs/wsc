@@ -1,8 +1,11 @@
 import type {
 	ENVContext,
 	ENVFileProvider,
+	ENVParseResult,
+	ENVReadResult,
 	ENVRecord,
 } from "@providers/ENVFile";
+import type { ValidatorSchema } from "@providers/Validator";
 
 export class ENVFileNodeProvider implements ENVFileProvider {
 	private constructor(private readonly _ctx: ENVContext) { }
@@ -19,7 +22,7 @@ export class ENVFileNodeProvider implements ENVFileProvider {
 	/* Raw File Operations                                                         */
 	/* -------------------------------------------------------------------------- */
 
-	public read(file: string): string {
+	public readText(file: string): string {
 		const { fs, path } = this._ctx.providers;
 		const resolved = path.resolve(file);
 
@@ -30,7 +33,7 @@ export class ENVFileNodeProvider implements ENVFileProvider {
 		return fs.readText(resolved);
 	}
 
-	public write(file: string, content: string): void {
+	public writeText(file: string, content: string): void {
 		const { fs, path } = this._ctx.providers;
 		const resolved = path.resolve(file);
 		const dir = path.dirname(resolved);
@@ -47,7 +50,7 @@ export class ENVFileNodeProvider implements ENVFileProvider {
 	/* -------------------------------------------------------------------------- */
 
 	public parse(file: string, keys: string[]): ENVRecord {
-		const raw = this.read(file);
+		const raw = this.readText(file);
 		const allowed = new Set(keys);
 		const env: ENVRecord = {};
 
@@ -72,8 +75,47 @@ export class ENVFileNodeProvider implements ENVFileProvider {
 		return env;
 	}
 
+	public parseAll(file: string): ENVParseResult {
+		const lines = this.readText(file).split(/\r?\n/);
+		const env: ENVRecord = {};
+
+		for (const [index, line] of lines.entries()) {
+			const trimmed = line.trim();
+
+			if (trimmed.length === 0 || trimmed.startsWith("#")) {
+				continue;
+			}
+
+			const parsed = this.parseLine(line);
+
+			if (!parsed) {
+				return { ok: false, reason: "invalid.line", line: index + 1 };
+			}
+
+			if (Object.hasOwn(env, parsed.key)) {
+				return { ok: false, reason: "duplicate.key", line: index + 1, key: parsed.key };
+			}
+
+			env[parsed.key] = parsed.value;
+		}
+
+		return { ok: true, value: env };
+	}
+
+	public read<T>(file: string, schema: ValidatorSchema<T>): ENVReadResult<T> {
+		const parsed = this.parseAll(file);
+		if (!parsed.ok) return parsed;
+
+		const validated = this._ctx.providers.validator.validate(schema, parsed.value);
+		if (!validated.ok) {
+			return { ok: false, reason: "invalid.format", issues: validated.issues };
+		}
+
+		return { ok: true, value: validated.value };
+	}
+
 	public merge(file: string, values: ENVRecord): void {
-		const raw = this.read(file);
+		const raw = this.readText(file);
 		const keysToMerge = new Set(Object.keys(values));
 		const mergedKeys = new Set<string>();
 
@@ -113,7 +155,9 @@ export class ENVFileNodeProvider implements ENVFileProvider {
 			}
 		}
 
-		this.write(file, output.join("\n"));
+		// POSIX text file: always end with a newline (safe `echo KEY=VALUE >> file`).
+		const content = output.join("\n");
+		this.writeText(file, content.endsWith("\n") ? content : `${content}\n`);
 	}
 
 	public get(file: string, key: string): string | undefined {

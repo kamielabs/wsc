@@ -103,13 +103,18 @@ export const ConfigModule = () => {
 
 					const result = runtime.app.config.global.set(
 						tools.paths.resolve(runtime.app.data.config.globalFile),
+						runtime.stage.name,
 						runtime.app.data.config.global,
 						setting,
 						value
 					);
 
 					if (!result.ok) {
-						return tools.message.throw(result.event, { values: { name: result.name } });
+						return tools.message.throw(result.event, {
+							values: "file" in result
+								? { name: result.name, value: result.value, file: result.file, detail: result.detail }
+								: { name: result.name, value: result.value }
+						});
 					}
 					return;
 				}

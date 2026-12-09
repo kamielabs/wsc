@@ -1,20 +1,32 @@
-import type { ENVRecord } from "@providers/ENVFile";
+import type { ENVParseResult, ENVReadResult, ENVRecord } from "@providers/ENVFile";
+import type { ValidatorSchema } from "@providers/Validator";
 
 export interface ENVFileProvider {
 	/**
-	 * Read the raw ENV file content.
+	 * Read the raw ENV file content ("" when the file does not exist).
 	 */
-	read(file: string): string;
+	readText(file: string): string;
 
 	/**
 	 * Write raw content to the ENV file.
 	 */
-	write(file: string, content: string): void;
+	writeText(file: string, content: string): void;
 
 	/**
-	 * Parse only requested keys from an ENV file.
+	 * Parse only requested keys from an ENV file (lenient: invalid lines are skipped).
 	 */
 	parse(file: string, keys: string[]): ENVRecord;
+
+	/**
+	 * Strict parse of every variable: invalid lines and duplicate keys are failures.
+	 * Comments and blank lines are ignored.
+	 */
+	parseAll(file: string): ENVParseResult;
+
+	/**
+	 * Strict parse validated by a schema. Never writes.
+	 */
+	read<T>(file: string, schema: ValidatorSchema<T>): ENVReadResult<T>;
 
 	/**
 	 * Merge provided values into the ENV file.

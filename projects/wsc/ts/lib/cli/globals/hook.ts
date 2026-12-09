@@ -7,6 +7,18 @@ export const globalOptionsHook = () => {
 
 	cli.hooks().onGlobals(async ({ runtime, options, tools }) => {
 
+		// Global configuration first: Core already read it, invalid values must stop here.
+		const config = runtime.app.config.global.validate(
+			tools.paths.resolve(runtime.app.data.config.globalFile),
+			runtime.stage.name,
+			runtime.bootstrap.envs
+		);
+		if (!config.ok) {
+			return tools.message.throw(config.event, {
+				values: { file: config.file, detail: config.detail }
+			});
+		}
+
 		const { level, displayMode } = options.console;
 
 		if (!ConsoleManager.isLevel(level)) {

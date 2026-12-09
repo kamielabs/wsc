@@ -22,6 +22,7 @@ const env = ENVFileNodeProvider.create({
 	providers: {
 		fs,
 		path,
+		validator,
 	},
 });
 
@@ -50,7 +51,8 @@ const versionControl = VersionControlManager.create({
 
 const globalCfgMgrCtx: GlobalConfigManagerContext = {
 	providers: {
-		env
+		env,
+		validator
 	}
 }
 

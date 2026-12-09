@@ -1,4 +1,4 @@
-import { devSandboxPath, releaseStageConfigPath, WSC_TEXTS, wscConfigFileName } from "@data";
+import { devSandboxPath, GlobalConfigEnv, releaseStageConfigPath, WSC_TEXTS, wscConfigFileName } from "@data";
 import { CLI, CoreEventKind, CoreLevel, CoreEventPhase, CoreEventScope } from "@kamie-oss/core";
 import { WSCAppType } from "@types";
 
@@ -42,6 +42,62 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
 				template: "This command required exactly two arguments"
+			},
+			globalConfigUnsupportedStage: {
+				name: "global.config.unsupported.stage",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Stage {detail} has no global configuration: {file}"
+			},
+			globalConfigInvalidLine: {
+				name: "global.config.invalid.line",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Invalid line {detail} in global configuration (expected KEY=VALUE). Fix it, or delete the file to restore the defaults: {file}"
+			},
+			globalConfigDuplicateKey: {
+				name: "global.config.duplicate.key",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Variable {detail} is defined twice in global configuration. Fix it, or delete the file to restore the defaults: {file}"
+			},
+			globalConfigUnknownKey: {
+				name: "global.config.unknown.key",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Unknown variable {detail} in global configuration. Fix it, or delete the file to restore the defaults: {file}"
+			},
+			globalConfigInvalidValue: {
+				name: "global.config.invalid.value",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Invalid or missing value of {detail} in global configuration. Fix it, or delete the file to restore the defaults: {file}"
+			},
+			globalConfigInvalidEnv: {
+				name: "global.config.invalid.env",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Invalid value of environment variable {detail} (overrides global configuration {file})"
+			},
+			globalConfigSetInvalidValue: {
+				name: "global.config.set.invalid.value",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Invalid value for setting {name}: \"{value}\""
 			},
 			workspaceInitInvalidTarget: {
 				name: "workspace.init.invalid.target",
@@ -249,11 +305,11 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 			default: {
 				options: {
 					sandboxed: {
-						env: "WSC_SANDBOXED",
+						env: GlobalConfigEnv.sandboxed,
 						default: false
 					},
 					sandboxPath: {
-						env: "WSC_SANDBOX_PATH",
+						env: GlobalConfigEnv.sandboxPath,
 						default: devSandboxPath
 					}
 				}
@@ -262,7 +318,7 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				file: releaseStageConfigPath + wscConfigFileName,
 				options: {
 					lang: {
-						env: "NODE_CLI_LANG",
+						env: GlobalConfigEnv.lang,
 						default: "en"
 					}
 				}
@@ -271,7 +327,7 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 		globals: {
 			wsc: {
 				target: {
-					env: "WSC_TARGET",
+					env: GlobalConfigEnv.target,
 					default: "[auto]",
 					cli: [{
 
@@ -288,7 +344,7 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 			},
 			console: {
 				level: {
-					env: "CONSOLE_LEVEL",
+					env: GlobalConfigEnv.consoleLevel,
 					default: "info",
 					cli: [{
 						long: "trace",
@@ -317,7 +373,7 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 					}]
 				},
 				quiet: {
-					env: "CONSOLE_QUIET",
+					env: GlobalConfigEnv.consoleQuiet,
 					default: false,
 					cli: [{
 						long: "quiet",
@@ -326,7 +382,7 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 					}]
 				},
 				showLevel: {
-					env: "CONSOLE_SHOW_LEVEL",
+					env: GlobalConfigEnv.consoleShowLevel,
 					default: false,
 					cli: [{
 						long: "show-level",
@@ -337,7 +393,7 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 					}]
 				},
 				showTS: {
-					env: "CONSOLE_SHOW_TIMESTAMP",
+					env: GlobalConfigEnv.consoleShowTimestamp,
 					default: false,
 					cli: [{
 						long: "show-timestamp",
@@ -350,7 +406,7 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 					}]
 				},
 				showPhase: {
-					env: "CONSOLE_SHOW_PHASE",
+					env: GlobalConfigEnv.consoleShowPhase,
 					default: false,
 					cli: [{
 						long: "show-phase",
@@ -361,7 +417,7 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 					}]
 				},
 				displayMode: {
-					env: "CONSOLE_DISPLAY_MODE",
+					env: GlobalConfigEnv.consoleDisplayMode,
 					default: "pretty",
 					cli: [{
 						long: "pretty",
@@ -374,7 +430,7 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 					}]
 				},
 				colorMode: {
-					env: "CONSOLE_COLORS",
+					env: GlobalConfigEnv.consoleColors,
 					default: true,
 					cli: [{
 						long: "colors",
