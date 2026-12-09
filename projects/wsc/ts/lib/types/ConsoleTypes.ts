@@ -1,4 +1,4 @@
-import { CoreLevel, CoreEventPhase } from "@kamie-oss/core";
+import { CoreLevelLabel } from "@kamie-oss/core";
 
 export type ConsoleDisplayMode = "pretty" | "raw";
 
@@ -7,44 +7,27 @@ export type ConsoleManagerSettings = {
 	displayMode?: ConsoleDisplayMode;
 
 	/**
-	 * Remplace / étend CoreConsoleSettings.
-	 * Obligatoire si WSC prend la main comme runtime listener.
+	 * Minimum level accepted by the WSC console listener.
+	 * Applied through Core output listener options.
 	 */
-	level?: keyof typeof CoreLevel;
+	level?: keyof typeof CoreLevelLabel;
+
+	/**
+	 * Suppresses every console output.
+	 */
+	quiet?: boolean;
 	showTS?: boolean;
 	showLevel?: boolean;
 	showPhase?: boolean;
 };
 
-
-// export type Printable =
-// 	| string
-// 	| number
-// 	| boolean
-// 	| null
-// 	| undefined
-// 	| string[]
-// 	| Record<string, unknown>
-// 	| Array<Record<string, unknown>>;
-
-export type PrintableValue =
-	| string
-	| string[]
-	| Record<string, unknown>;
-
+/**
+ * Optional result envelope accepted by the WSC console.
+ *
+ * success: true  → rendered as a success output.
+ * success: false → rendered as an error output.
+ */
 export type PrintableResult = {
 	success: boolean;
-	data: PrintableValue;
-};
-
-export type Printable = PrintableValue | PrintableResult;
-
-export type PrintableEvent = {
-	ts?: number | string | Date;
-	name: string;
-	level: CoreLevel;
-	phase: CoreEventPhase;
-	message?: string;
-	content?: string;
-	values?: Record<string, unknown>;
+	data: unknown;
 };

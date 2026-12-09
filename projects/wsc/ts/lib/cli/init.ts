@@ -42,6 +42,14 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
 				template: "Can't init a workspace in an already managed directory (workspace or project)"
+			},
+			consoleInvalidSetting: {
+				name: "console.invalid.setting",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.fatal,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Invalid console setting {name}: \"{value}\""
 			}
 		},
 		stages: {
@@ -113,6 +121,15 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 						long: "fatal",
 						short: "F",
 						value: "fatal"
+					}]
+				},
+				quiet: {
+					env: "CONSOLE_QUIET",
+					default: false,
+					cli: [{
+						long: "quiet",
+						short: "q",
+						value: true
 					}]
 				},
 				showLevel: {

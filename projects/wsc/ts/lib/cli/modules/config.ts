@@ -9,13 +9,12 @@ export const ConfigModule = () => {
 		async ({ runtime, tools, args }) => {
 
 			const tgt = runtime.app.data.target!.target;
-			const console = runtime.app.console;
 
 			switch (tgt) {
 
 				case "[global]": {
 
-					console.trace("Target: Global Config")
+					await tools.console.trace("Target: Global Config");
 					const result = runtime.app.config.global.show(
 						tools.paths.resolve(runtime.app.data.config.globalFile),
 						runtime.app.data.config.global,
@@ -34,16 +33,12 @@ export const ConfigModule = () => {
 							Persisted: String(entry.file ?? ""),
 						}));
 
-						console.table(rows);
+						await tools.console.info(rows);
 
 						return;
 
 					}
-					console.properties(result);
-					// console.print(`Key         : ${result.name}`);
-					// console.print(`Environment : ${result.env}`);
-					// console.print(`Persisted   : ${result.file ?? ""}`);
-					// console.print(`Default     : ${String(result.default)}`);
+					await tools.console.info(result);
 
 					return;
 				}

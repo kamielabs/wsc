@@ -1,18 +1,39 @@
 import { cli } from "@app"
+import { ConsoleManager } from "@managers";
 import { ConsoleManagerSettings } from "@types";
 
 export const globalOptionsHook = () => {
 
 
-	cli.hooks().onGlobals(({ runtime, options, tools }) => {
+	cli.hooks().onGlobals(async ({ runtime, options, tools }) => {
 
-		runtime.app.data.config.console = options.console as Required<ConsoleManagerSettings>;
-		runtime.app.console.updateSettings(runtime.app.data.config.console);
-		tools.events.addListener(runtime.app.console.printEvent.bind(runtime.app.console), {
+		const { level, displayMode } = options.console;
+
+		if (!ConsoleManager.isLevel(level)) {
+			return tools.message.throw("consoleInvalidSetting", {
+				values: { name: "level", value: level }
+			});
+		}
+
+		if (!ConsoleManager.isDisplayMode(displayMode)) {
+			return tools.message.throw("consoleInvalidSetting", {
+				values: { name: "displayMode", value: displayMode }
+			});
+		}
+
+		const consoleSettings: Required<ConsoleManagerSettings> = {
+			...options.console,
+			level,
+			displayMode
+		};
+
+		runtime.app.data.config.console = consoleSettings;
+		runtime.app.console.updateSettings(consoleSettings);
+		await tools.outputs.set(runtime.app.console.print, {
 			channel: "default",
 			scope: "app",
-			level: runtime.app.data.config.console.level
-		})
+			level
+		});
 
 		switch (options.wsc.target) {
 			case "[auto]": {
