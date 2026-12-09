@@ -15,6 +15,7 @@ export const PATHS: AliasMap = {
   "@cli/modules": ["ts/lib/cli/modules"],
   "@cli/stages": ["ts/lib/cli/stages"],
   "@data": ["ts/lib/data"],
+  "@schemas": ["ts/lib/schemas"],
   "@managers": ["ts/lib/managers"],
   "@providers/AIAgent": ["ts/lib/providers/AIAgent"],
   "@providers/ENVFile": ["ts/lib/providers/ENVFile"],
@@ -22,4 +23,5 @@ export const PATHS: AliasMap = {
   "@providers/Path": ["ts/lib/providers/Path"],
   "@providers/JSONFile": ["ts/lib/providers/JSONFile"],
   "@providers/PackageManager": ["ts/lib/providers/PackageManager"],
+  "@providers/Validator": ["ts/lib/providers/Validator"],
 };

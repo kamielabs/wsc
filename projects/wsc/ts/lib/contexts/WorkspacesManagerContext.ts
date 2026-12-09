@@ -3,12 +3,14 @@ import { FsNodeProvider } from "@providers/FS"
 import { JSONFileNodeProvider } from "@providers/JSONFile";
 import { PackageManagerProvider } from "@providers/PackageManager";
 import { PathNodeProvider } from "@providers/Path";
+import { ValidatorProvider } from "@providers/Validator";
 
 export interface WorkspacesManagerProvidersContext {
 	fs: FsNodeProvider;
 	path: PathNodeProvider;
 	json: JSONFileNodeProvider;
 	packageManager: PackageManagerProvider;
+	validator: ValidatorProvider;
 }
 
 export interface WorkspacesManagerManagersContext {

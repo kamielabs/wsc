@@ -1,14 +1,12 @@
 import path from "node:path";
 import { homedir } from "node:os";
 import { WorkspacesManagerContext } from "@contexts";
+import { isRecord } from "@helpers";
 import {
 	CommonGitignore,
 	ForbiddenPaths,
 	GitignoreFile,
-	PackageManagerNames,
 	WorkspaceConfigFile,
-	WorkspaceConfigKeys,
-	WorkspaceConfigPathsKeys,
 	WorkspaceEnvFile,
 	WorkspaceEnvMode,
 	WorkspaceEnvTemplate,
@@ -19,6 +17,7 @@ import {
 	WorkspaceStateGitignore,
 	WSC_WORKSPACE_CONFIG_VERSION
 } from "@data";
+import { WorkspaceConfigSchema } from "@schemas";
 import { GitignoreSection, WSCheckResult, WSCWorkspaceConfig, WSInitRequest, WSInitResult, WSLoadResult } from "@types";
 
 export class WorkspacesManager {
@@ -160,7 +159,7 @@ export class WorkspacesManager {
 	 * (renaming or moving a workspace must not break it).
 	 */
 	public load(workspaceRoot: string): WSLoadResult {
-		const { json } = this._ctx.providers;
+		const { json, validator } = this._ctx.providers;
 		const root = path.resolve(workspaceRoot);
 		const file = path.join(root, WorkspaceMarker, WorkspaceConfigFile);
 
@@ -175,7 +174,7 @@ export class WorkspacesManager {
 		}
 
 		const data = parsed.value;
-		if (!this._isRecord(data)) {
+		if (!isRecord(data)) {
 			return { ok: false, event: "workspaceConfigInvalid", file, detail: "(root)" };
 		}
 
@@ -187,47 +186,25 @@ export class WorkspacesManager {
 			return { ok: false, event: "workspaceConfigUnsupportedVersion", file, detail: JSON.stringify(data["version"]) };
 		}
 
-		const unknownKey = this._unknownKey(data, WorkspaceConfigKeys);
-		if (unknownKey !== undefined) {
-			return { ok: false, event: "workspaceConfigUnknownKey", file, detail: unknownKey };
+		const validated = validator.validate(WorkspaceConfigSchema, data);
+		if (!validated.ok) {
+			// Unknown keys first: the most likely cause (typo, other version).
+			const issue = validated.issues.find((candidate) => candidate.kind === "unknown.key") ?? validated.issues[0];
+			return {
+				ok: false,
+				event: issue?.kind === "unknown.key" ? "workspaceConfigUnknownKey" : "workspaceConfigInvalid",
+				file,
+				detail: issue === undefined || issue.path === "" ? "(root)" : issue.path
+			};
 		}
 
-		const name = data["name"];
-		if (typeof name !== "string" || !WorkspaceNamePattern.test(name)) {
-			return { ok: false, event: "workspaceConfigInvalid", file, detail: "name" };
-		}
-
-		const packageManager = PackageManagerNames.find((known) => known === data["packageManager"]);
-		if (packageManager === undefined) {
-			return { ok: false, event: "workspaceConfigInvalid", file, detail: "packageManager" };
-		}
-
-		const paths = data["paths"];
-		if (!this._isRecord(paths)) {
-			return { ok: false, event: "workspaceConfigInvalid", file, detail: "paths" };
-		}
-
-		const unknownPathsKey = this._unknownKey(paths, WorkspaceConfigPathsKeys);
-		if (unknownPathsKey !== undefined) {
-			return { ok: false, event: "workspaceConfigUnknownKey", file, detail: `paths.${unknownPathsKey}` };
-		}
-
-		const projects = paths["projects"];
-		if (typeof projects !== "string" || this._projectsRelative(root, projects) !== projects) {
+		// Contextual rule: projects directory normalized, inside the root, outside .ws/.
+		const config = validated.value;
+		if (this._projectsRelative(root, config.paths.projects) !== config.paths.projects) {
 			return { ok: false, event: "workspaceConfigInvalid", file, detail: "paths.projects" };
 		}
 
-		return {
-			ok: true,
-			root,
-			file,
-			config: {
-				version: WSC_WORKSPACE_CONFIG_VERSION,
-				name,
-				packageManager,
-				paths: { projects }
-			}
-		};
+		return { ok: true, root, file, config };
 	}
 
 	private _rootGitignoreSections(): GitignoreSection[] {
@@ -252,17 +229,6 @@ export class WorkspacesManager {
 		}
 
 		return relative.split(path.sep).join("/");
-	}
-
-	private _isRecord(value: unknown): value is Record<string, unknown> {
-		return typeof value === "object" && value !== null && !Array.isArray(value);
-	}
-
-	/**
-	 * First key of the object not listed as allowed, if any.
-	 */
-	private _unknownKey(data: Record<string, unknown>, allowed: readonly string[]): string | undefined {
-		return Object.keys(data).find((key) => !allowed.includes(key));
 	}
 
 	private _checkPath(rootPath: string): WSInitResult | true {

@@ -17,13 +17,6 @@ export const GitignoreFile = ".gitignore";
 export const WSC_WORKSPACE_CONFIG_VERSION = 1;
 
 /**
- * Keys allowed in `.ws/wsc.json` (file entirely managed by WSC:
- * any other key is an error).
- */
-export const WorkspaceConfigKeys = ["version", "name", "packageManager", "paths"] as const;
-export const WorkspaceConfigPathsKeys = ["projects"] as const;
-
-/**
  * Workspace name: usable as a package name.
  */
 export const WorkspaceNamePattern = /^[a-z0-9][a-z0-9._-]*$/;

@@ -1,78 +1,29 @@
-import type { JSONParseResult } from "@providers/JSONFile";
+import type {
+	JSONGetResult,
+	JSONMutationResult,
+	JSONParseResult,
+	JSONReadResult,
+	JSONSetOptions,
+	JSONValue
+} from "@providers/JSONFile";
+import type { ValidatorSchema } from "@providers/Validator";
 
+/**
+ * JSON File Provider
+ *
+ * Contract used by WSC to manage complete JSON configuration files
+ * (config module and others).
+ *
+ * Design principles:
+ * - Synchronous operations.
+ * - Never throws: failures are returned as reasons, managers turn them
+ *   into Core events.
+ * - Never writes a file it could not read: a missing or invalid file is
+ *   reported, never replaced.
+ * - Key paths use dot notation ("paths.projects").
+ * - Array values are compared with deep equality.
+ */
 export interface JSONFileProvider {
-	/**
-	 * Read and parse a JSON file.
-	 */
-	read<T>(file: string): T;
-
-	/**
-	 * Strictly read and parse a JSON file.
-	 *
-	 * Unlike read(), never falls back to an empty object:
-	 * a missing file or an invalid content is reported.
-	 */
-	parse(file: string): JSONParseResult;
-
-	/**
-	 * Serialize and write a JSON file.
-	 */
-	write<T>(file: string, data: T): void;
-
-	/**
-	 * Returns the entire JSON object.
-	 */
-	getAll<T>(file: string): T;
-
-	/**
-	 * Returns the value of a JSON key using dot notation.
-	 *
-	 * @example
-	 * provider.get("config.json", "logging.level");
-	 */
-	get<T>(file: string, keyPath: string): T | undefined;
-
-	/**
-	 * Adds a new JSON key.
-	 * Fails if the key already exists.
-	 */
-	add<T>(
-		file: string,
-		keyPath: string,
-		value: T,
-		options?: {
-			deep?: boolean;
-		},
-	): void;
-
-	/**
-	 * Updates an existing JSON key.
-	 * Fails if the key does not exist.
-	 */
-	set<T>(
-		file: string,
-		keyPath: string,
-		value: T,
-		options?: {
-			deep?: boolean;
-		},
-	): void;
-
-	/**
-	 * Removes an existing JSON key.
-	 */
-	del(
-		file: string,
-		keyPath: string,
-		options?: {
-			deep?: boolean;
-		},
-	): void;
-
-	/**
-	 * Replaces the entire JSON document.
-	 */
-	reset<T>(file: string, data?: T): void;
 
 	/**
 	 * Returns true if the file exists.
@@ -80,20 +31,58 @@ export interface JSONFileProvider {
 	exists(file: string): boolean;
 
 	/**
-	 * Adds a value to an array.
+	 * Strictly reads and parses a JSON file. The value is `unknown`.
 	 */
-	addTo<T>(
-		file: string,
-		keyPath: string,
-		value: T,
-	): void;
+	parse(file: string): JSONParseResult;
+
+	/**
+	 * Reads a JSON file and validates it against a schema.
+	 * The returned value is typed by the schema.
+	 */
+	read<T>(file: string, schema: ValidatorSchema<T>): JSONReadResult<T>;
+
+	/**
+	 * Serializes and writes a whole JSON document (creates parent directories).
+	 */
+	write(file: string, data: JSONValue): void;
+
+	/**
+	 * Replaces the whole document (empty object by default).
+	 */
+	reset(file: string, data?: JSONValue): void;
+
+	/**
+	 * Returns the value of a key path.
+	 *
+	 * @example
+	 * provider.get("config.json", "logging.level");
+	 */
+	get(file: string, keyPath: string): JSONGetResult;
+
+	/**
+	 * Adds a new key, creating missing parent objects.
+	 * Fails if the key already exists.
+	 */
+	add(file: string, keyPath: string, value: JSONValue): JSONMutationResult;
+
+	/**
+	 * Updates an existing key.
+	 * Replacing an object by an object requires { deep: true }.
+	 */
+	set(file: string, keyPath: string, value: JSONValue, options?: JSONSetOptions): JSONMutationResult;
+
+	/**
+	 * Removes an existing key.
+	 */
+	del(file: string, keyPath: string): JSONMutationResult;
+
+	/**
+	 * Appends a value to an array. Duplicates are refused.
+	 */
+	addTo(file: string, keyPath: string, value: JSONValue): JSONMutationResult;
 
 	/**
 	 * Removes a value from an array.
 	 */
-	delFrom<T>(
-		file: string,
-		keyPath: string,
-		value: T,
-	): void;
+	delFrom(file: string, keyPath: string, value: JSONValue): JSONMutationResult;
 }

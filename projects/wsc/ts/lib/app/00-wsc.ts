@@ -6,10 +6,12 @@ import { FsNodeProvider } from "@providers/FS";
 import { JSONFileNodeProvider } from "@providers/JSONFile";
 import { PnpmProvider } from "@providers/PackageManager";
 import { PathNodeProvider } from "@providers/Path";
+import { ZodValidatorProvider } from "@providers/Validator";
 import { WSCAppType } from "@types";
 
 const fs = FsNodeProvider.create();
 const path = PathNodeProvider.create();
+const validator = ZodValidatorProvider.create();
 
 const console = ConsoleManager.create();
 
@@ -24,6 +26,7 @@ const json = JSONFileNodeProvider.create({
 	providers: {
 		fs,
 		path,
+		validator,
 	},
 });
 
@@ -58,7 +61,8 @@ export const WSCApp: WSCAppType = {
 			fs,
 			path,
 			json,
-			packageManager
+			packageManager,
+			validator
 		},
 		managers: {
 			gitignore
