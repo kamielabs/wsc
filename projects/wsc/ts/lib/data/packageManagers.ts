@@ -1,4 +1,4 @@
-import type { GitignoreSection } from "@types";
+import type { ExclusionSet } from "@types";
 
 /**
  * Package managers supported by WSC (persisted in `.ws/wsc.json`).
@@ -6,17 +6,18 @@ import type { GitignoreSection } from "@types";
 export const PackageManagerNames = ["pnpm"] as const;
 
 /**
- * pnpm `.gitignore` rules at the workspace root.
+ * pnpm exclusions at the workspace root.
  */
-export const PnpmGitignore: GitignoreSection = {
+export const PnpmExclusions: ExclusionSet = {
 	title: "pnpm",
 	required: [{
-		pattern: "node_modules/",
+		name: "node_modules",
+		directory: true,
 		severity: "error",
-		reason: "gitignoreReasonNodeModules"
+		reason: "exclusionReasonNodeModules"
 	}],
 	recommended: [
-		".pnpm-store/",
-		"pnpm-debug.log*"
+		{ name: ".pnpm-store", directory: true },
+		{ name: "pnpm-debug.log*", directory: false }
 	]
 };

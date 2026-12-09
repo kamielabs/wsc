@@ -90,15 +90,20 @@ export const initModule = () => {
 				name: loaded.config.name,
 				version: String(loaded.config.version),
 				packageManager: loaded.config.packageManager,
+				versionControl: loaded.config.versionControl,
 				projects: loaded.config.paths.projects
 			}
 		}));
 
 		const result = runtime.app.workspaces.check(loaded.root);
+		if (!result.ok) {
+			return tools.message.throw(result.event, { values: { value: result.value } });
+		}
+
 		const errors: string[] = [];
 		let warnings = 0;
 
-		for (const report of result.gitignore) {
+		for (const report of result.exclusions) {
 			await tools.console.debug(tools.i18n.text(
 				report.exists ? "workspaceCheckFile" : "workspaceCheckFileMissing",
 				{ values: { file: report.file } }
@@ -106,24 +111,24 @@ export const initModule = () => {
 
 			for (const issue of report.issues) {
 				const detail = !report.exists
-					? tools.i18n.text("gitignoreIssueFileMissing")
-					: issue.kind === "negated"
-						? tools.i18n.text("gitignoreIssueNegated", { values: { line: String(issue.line) } })
-						: tools.i18n.text("gitignoreIssueNoRule");
+					? tools.i18n.text("exclusionIssueFileMissing")
+					: issue.kind === "reincluded"
+						? tools.i18n.text("exclusionIssueReincluded", { values: { line: String(issue.line) } })
+						: tools.i18n.text("exclusionIssueMissing");
 				const reason = tools.i18n.text(issue.rule.reason);
 
 				if (issue.rule.severity === "error") {
-					errors.push(tools.i18n.text("gitignoreErrorItem", {
-						values: { file: report.file, pattern: issue.rule.pattern, issue: detail, reason }
+					errors.push(tools.i18n.text("exclusionErrorItem", {
+						values: { file: report.file, pattern: issue.rule.name, issue: detail, reason }
 					}));
 					continue;
 				}
 
 				warnings++;
-				await tools.message.warn("workspaceGitignoreRuleWarning", {
+				await tools.message.warn("workspaceExclusionRuleWarning", {
 					values: {
 						file: report.file,
-						pattern: issue.rule.pattern,
+						pattern: issue.rule.name,
 						issue: detail,
 						reason
 					}
@@ -132,7 +137,7 @@ export const initModule = () => {
 		}
 
 		if (errors.length > 0) {
-			return tools.message.throw("workspaceGitignoreRulesMissing", {
+			return tools.message.throw("workspaceExclusionRulesMissing", {
 				values: { rules: errors.join("; ") }
 			});
 		}

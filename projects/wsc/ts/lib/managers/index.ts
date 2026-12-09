@@ -2,7 +2,7 @@
 
 export * from "./ConsoleManager";
 export * from "./DevLangManager";
-export * from "./GitignoreManager";
 export * from "./GlobalConfigManager";
 export * from "./TargetManager";
+export * from "./VersionControlManager";
 export * from "./WorkspacesManager";

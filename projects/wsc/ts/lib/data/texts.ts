@@ -25,20 +25,20 @@ export const WSC_TEXTS = {
 
 	// Module workspaces: check
 	workspaceCheckRequest: "Workspace check: {workspace}",
-	workspaceConfigLoaded: "Workspace configuration: {file} (name={name} version={version} packageManager={packageManager} projects={projects})",
+	workspaceConfigLoaded: "Workspace configuration: {file} (name={name} version={version} packageManager={packageManager} versionControl={versionControl} projects={projects})",
 	workspaceCheckFile: "Checked: {file}",
 	workspaceCheckFileMissing: "Checked: {file} (missing)",
 	workspaceCheckHealthy: "Workspace {root} is healthy",
 	workspaceCheckWarnings: "Workspace {root} checked with {count} warning(s)",
 
-	// Gitignore issues
-	gitignoreIssueFileMissing: "file missing",
-	gitignoreIssueNoRule: "no rule",
-	gitignoreIssueNegated: "re-included by \"!\" at line {line}",
-	gitignoreErrorItem: "{file}: \"{pattern}\" ({issue}, {reason})",
+	// Version control exclusion issues
+	exclusionIssueFileMissing: "file missing",
+	exclusionIssueMissing: "no matching rule",
+	exclusionIssueReincluded: "included again at line {line}",
+	exclusionErrorItem: "{file}: \"{pattern}\" ({issue}, {reason})",
 
-	// Gitignore rule reasons
-	gitignoreReasonEnv: "environment files can hold secrets (passwords, tokens, keys): they would be committed and pushed to the remote",
-	gitignoreReasonNodeModules: "installed dependencies must never be pushed to a git remote",
-	gitignoreReasonState: "local WSC runtime state is machine specific"
+	// Version control exclusion reasons
+	exclusionReasonEnv: "environment files can hold secrets (passwords, tokens, keys): they would be committed and pushed to the remote",
+	exclusionReasonNodeModules: "installed dependencies must never be pushed to a remote repository",
+	exclusionReasonState: "local WSC runtime state is machine specific"
 } as const satisfies Record<string, string>;

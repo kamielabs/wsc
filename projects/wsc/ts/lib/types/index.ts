@@ -4,7 +4,7 @@ export * from "./ConsoleTypes";
 export * from "./LangTypes";
 export * from "./WSCAppTypes";
 export * from "./WSCConfig";
-export * from "./WSCGitignore";
+export * from "./WSCExclusions";
 export * from "./WSCGlobalConfig";
 export * from "./WSCTargets";
 export * from "./WSCTexts";

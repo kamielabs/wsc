@@ -3,22 +3,21 @@ import { homedir } from "node:os";
 import { WorkspacesManagerContext } from "@contexts";
 import { isRecord } from "@helpers";
 import {
-	CommonGitignore,
+	CommonExclusions,
 	ForbiddenPaths,
-	GitignoreFile,
 	WorkspaceConfigFile,
 	WorkspaceEnvFile,
 	WorkspaceEnvMode,
 	WorkspaceEnvTemplate,
-	WorkspaceGitignore,
+	WorkspaceExclusions,
 	WorkspaceMarker,
 	WorkspaceNamePattern,
 	WorkspaceStateDir,
-	WorkspaceStateGitignore,
+	WorkspaceStateExclusions,
 	WSC_WORKSPACE_CONFIG_VERSION
 } from "@data";
 import { WorkspaceConfigSchema } from "@schemas";
-import { GitignoreSection, WSCheckResult, WSCWorkspaceConfig, WSInitRequest, WSInitResult, WSLoadResult } from "@types";
+import { ExclusionSet, WSCheckResult, WSCWorkspaceConfig, WSInitRequest, WSInitResult, WSLoadResult } from "@types";
 
 export class WorkspacesManager {
 	private constructor(
@@ -41,19 +40,23 @@ export class WorkspacesManager {
 	 *
 	 * Creates:
 	 * - <root>/.ws/wsc.json
-	 * - <root>/.ws/.gitignore (excludes .state/)
+	 * - <root>/.ws/<exclusion file> (excludes .state/, version control provider)
 	 * - <root>/.ws/.state/
-	 * - <root>/.gitignore (WSC + package manager rules)
+	 * - <root>/<exclusion file> (WSC + package manager exclusions)
 	 * - <root>/.env (empty, owner read/write only)
 	 * - <root>/<projectsPath>/
 	 * - package manager files (provider)
 	 */
 	public init(request: WSInitRequest): WSInitResult {
 		const { fs, json, packageManager } = this._ctx.providers;
-		const { gitignore } = this._ctx.managers;
+		const { versionControl } = this._ctx.managers;
 		const root = path.resolve(request.root);
 
 		// 1. Validation (no side effect)
+		if (!versionControl.supportsExclusions()) {
+			return { ok: false, event: "versionControlExclusionsUnsupported", value: versionControl.name };
+		}
+
 		const pathCheck = this._checkPath(root);
 		if (pathCheck !== true) return pathCheck;
 
@@ -86,14 +89,13 @@ export class WorkspacesManager {
 		const wsDir = path.join(root, WorkspaceMarker);
 		const stateDir = path.join(wsDir, WorkspaceStateDir);
 		const configFile = path.join(wsDir, WorkspaceConfigFile);
-		const stateGitignoreFile = path.join(wsDir, GitignoreFile);
-		const rootGitignoreFile = path.join(root, GitignoreFile);
 		const envFile = path.join(root, WorkspaceEnvFile);
 
 		const config: WSCWorkspaceConfig = {
 			version: WSC_WORKSPACE_CONFIG_VERSION,
 			name: request.name,
 			packageManager: packageManager.name,
+			versionControl: versionControl.name,
 			paths: {
 				projects: projectsRelative
 			}
@@ -106,11 +108,12 @@ export class WorkspacesManager {
 		json.write(configFile, config);
 		created.push(configFile);
 
-		gitignore.write(stateGitignoreFile, [WorkspaceStateGitignore]);
-		created.push(stateGitignoreFile);
-
-		gitignore.write(rootGitignoreFile, this._rootGitignoreSections());
-		created.push(rootGitignoreFile);
+		for (const written of [
+			versionControl.writeExclusions(wsDir, [WorkspaceStateExclusions]),
+			versionControl.writeExclusions(root, this._rootExclusions())
+		]) {
+			if (written !== undefined) created.push(written);
+		}
 
 		fs.writeText(envFile, WorkspaceEnvTemplate);
 		fs.setMode(envFile, WorkspaceEnvMode);
@@ -131,23 +134,27 @@ export class WorkspacesManager {
 	/**
 	 * Checks the workspace health. Read only.
 	 *
-	 * For now: the `.gitignore` files WSC guarantees.
-	 * - <root>/.gitignore: WSC + package manager required rules
-	 * - <root>/.ws/.gitignore: WSC internal state
+	 * For now: the version control exclusions WSC guarantees.
+	 * - <root>: WSC + package manager required exclusions
+	 * - <root>/.ws: WSC internal state
 	 *
 	 * The workspace configuration must have been validated with load() first.
 	 */
 	public check(workspaceRoot: string): WSCheckResult {
-		const { gitignore } = this._ctx.managers;
+		const { versionControl } = this._ctx.managers;
 		const root = path.resolve(workspaceRoot);
 
-		return {
-			root,
-			gitignore: [
-				gitignore.check(path.join(root, GitignoreFile), this._rootGitignoreSections()),
-				gitignore.check(path.join(root, WorkspaceMarker, GitignoreFile), [WorkspaceStateGitignore])
-			]
-		};
+		const reports = [
+			versionControl.checkExclusions(root, this._rootExclusions()),
+			versionControl.checkExclusions(path.join(root, WorkspaceMarker), [WorkspaceStateExclusions])
+		];
+
+		const exclusions = reports.filter((report) => report !== undefined);
+		if (exclusions.length !== reports.length) {
+			return { ok: false, event: "versionControlExclusionsUnsupported", value: versionControl.name };
+		}
+
+		return { ok: true, root, exclusions };
 	}
 
 	/**
@@ -207,8 +214,8 @@ export class WorkspacesManager {
 		return { ok: true, root, file, config };
 	}
 
-	private _rootGitignoreSections(): GitignoreSection[] {
-		return [WorkspaceGitignore, this._ctx.providers.packageManager.gitignore, CommonGitignore];
+	private _rootExclusions(): ExclusionSet[] {
+		return [WorkspaceExclusions, this._ctx.providers.packageManager.exclusions, CommonExclusions];
 	}
 
 	/**

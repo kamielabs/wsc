@@ -1,4 +1,4 @@
-import { GitignoreManager } from "@managers";
+import { VersionControlManager } from "@managers";
 import { FsNodeProvider } from "@providers/FS"
 import { JSONFileNodeProvider } from "@providers/JSONFile";
 import { PackageManagerProvider } from "@providers/PackageManager";
@@ -14,7 +14,7 @@ export interface WorkspacesManagerProvidersContext {
 }
 
 export interface WorkspacesManagerManagersContext {
-	gitignore: GitignoreManager;
+	versionControl: VersionControlManager;
 }
 
 export interface WorkspacesManagerContext {

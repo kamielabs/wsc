@@ -1,4 +1,4 @@
-import type { GitignoreReport, WSCWorkspaceConfig } from "@types";
+import type { ExclusionReport, WSCWorkspaceConfig } from "@types";
 
 /**
  * Workspace initialization request.
@@ -22,7 +22,8 @@ export type WSInitErrorEvent =
 	| "workspaceInitInvalidProjectsPath"
 	| "workspaceInitNotDirectory"
 	| "workspaceInitAlreadyManaged"
-	| "workspaceInitNotEmpty";
+	| "workspaceInitNotEmpty"
+	| "versionControlExclusionsUnsupported";
 
 export type WSInitResult =
 	| { ok: true; root: string; config: WSCWorkspaceConfig; created: string[] }
@@ -31,10 +32,9 @@ export type WSInitResult =
 /**
  * Workspace health check result.
  */
-export type WSCheckResult = {
-	root: string;
-	gitignore: GitignoreReport[];
-};
+export type WSCheckResult =
+	| { ok: true; root: string; exclusions: ExclusionReport[] }
+	| { ok: false; event: "versionControlExclusionsUnsupported"; value: string };
 
 /**
  * Core event keys a workspace configuration load can fail with.

@@ -1,5 +1,5 @@
-import { PnpmGitignore } from "@data";
-import type { GitignoreSection } from "@types";
+import { PnpmExclusions } from "@data";
+import type { ExclusionSet } from "@types";
 import type {
 	PackageManagerContext,
 	PackageManagerProvider,
@@ -12,7 +12,7 @@ import type {
 export class PnpmProvider implements PackageManagerProvider {
 	public readonly name = "pnpm";
 
-	public readonly gitignore: GitignoreSection = PnpmGitignore;
+	public readonly exclusions: ExclusionSet = PnpmExclusions;
 
 	private constructor(private readonly _ctx: PackageManagerContext) { }
 

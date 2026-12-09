@@ -1,12 +1,13 @@
 import { GlobalConfigManagerContext } from "@contexts";
 import { ConsoleDefaultSettings } from "@data";
-import { ConsoleManager, GitignoreManager, GlobalConfigManager, TargetManager, WorkspacesManager } from "@managers";
+import { ConsoleManager, GlobalConfigManager, TargetManager, VersionControlManager, WorkspacesManager } from "@managers";
 import { ENVFileNodeProvider } from "@providers/ENVFile";
 import { FsNodeProvider } from "@providers/FS";
 import { JSONFileNodeProvider } from "@providers/JSONFile";
 import { PnpmProvider } from "@providers/PackageManager";
 import { PathNodeProvider } from "@providers/Path";
 import { ZodValidatorProvider } from "@providers/Validator";
+import { GitProvider } from "@providers/VersionControl";
 import { WSCAppType } from "@types";
 
 const fs = FsNodeProvider.create();
@@ -37,9 +38,11 @@ const packageManager = PnpmProvider.create({
 	},
 });
 
-const gitignore = GitignoreManager.create({
+const versionControl = VersionControlManager.create({
 	providers: {
 		fs,
+		path,
+		versionControl: GitProvider.create(),
 	},
 });
 
@@ -65,7 +68,7 @@ export const WSCApp: WSCAppType = {
 			validator
 		},
 		managers: {
-			gitignore
+			versionControl
 		}
 	}),
 	targets: TargetManager.create({

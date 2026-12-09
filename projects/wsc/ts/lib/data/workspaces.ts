@@ -1,4 +1,4 @@
-import type { GitignoreSection } from "@types";
+import type { ExclusionSet } from "@types";
 
 // Markers identifying WSC managed directories
 export const WorkspaceMarker = ".ws";
@@ -8,7 +8,6 @@ export const ProjectMarker = ".pj";
 export const WorkspaceConfigFile = "wsc.json";
 export const WorkspaceStateDir = ".state";
 export const WorkspaceEnvFile = ".env";
-export const GitignoreFile = ".gitignore";
 
 /**
  * Current `.ws/wsc.json` format version.
@@ -43,15 +42,16 @@ export const ForbiddenPaths = [
 ] as const;
 
 /**
- * Header line of every file WSC creates and keeps an eye on.
+ * Header of every file WSC creates and keeps an eye on, without comment
+ * syntax (each file format adds its own).
  * File content, versioned with the workspace: never translated.
  */
-export const ManagedFileHeader = "# MANAGED_FILE: WSC — check with \"wsc workspaces check\"";
+export const ManagedFileHeader = "MANAGED_FILE: WSC — check with \"wsc workspaces check\"";
 
 /**
  * Content of the `.env` created on workspace init.
  */
-export const WorkspaceEnvTemplate = `${ManagedFileHeader}\n# Workspace environment variables.\n`;
+export const WorkspaceEnvTemplate = `# ${ManagedFileHeader}\n# Workspace environment variables.\n`;
 
 /**
  * Permissions of the workspace `.env` (owner read/write only).
@@ -59,19 +59,21 @@ export const WorkspaceEnvTemplate = `${ManagedFileHeader}\n# Workspace environme
 export const WorkspaceEnvMode = 0o600;
 
 /**
- * Rules WSC itself requires in the workspace root `.gitignore`.
- * Package manager rules come from its provider.
+ * Exclusions WSC itself requires at the workspace root.
+ * Package manager exclusions come from its provider.
  */
-export const WorkspaceGitignore: GitignoreSection = {
+export const WorkspaceExclusions: ExclusionSet = {
 	title: "WSC: environment files",
 	required: [{
-		pattern: ".env",
+		name: ".env",
+		directory: false,
 		severity: "warning",
-		reason: "gitignoreReasonEnv"
+		reason: "exclusionReasonEnv"
 	}, {
-		pattern: ".env.*",
+		name: ".env.*",
+		directory: false,
 		severity: "warning",
-		reason: "gitignoreReasonEnv"
+		reason: "exclusionReasonEnv"
 	}],
 	recommended: []
 };
@@ -79,27 +81,28 @@ export const WorkspaceGitignore: GitignoreSection = {
 /**
  * Common noise never worth versioning.
  */
-export const CommonGitignore: GitignoreSection = {
+export const CommonExclusions: ExclusionSet = {
 	title: "OS, editors, logs",
 	required: [],
 	recommended: [
-		".DS_Store",
-		"Thumbs.db",
-		"*.swp",
-		"*~",
-		"*.log"
+		{ name: ".DS_Store", directory: false },
+		{ name: "Thumbs.db", directory: false },
+		{ name: "*.swp", directory: false },
+		{ name: "*~", directory: false },
+		{ name: "*.log", directory: false }
 	]
 };
 
 /**
- * Rules of `.ws/.gitignore`: WSC internal files only.
+ * Exclusions of `.ws/`: WSC internal files only.
  */
-export const WorkspaceStateGitignore: GitignoreSection = {
+export const WorkspaceStateExclusions: ExclusionSet = {
 	title: "WSC: local runtime state",
 	required: [{
-		pattern: `${WorkspaceStateDir}/`,
+		name: WorkspaceStateDir,
+		directory: true,
 		severity: "warning",
-		reason: "gitignoreReasonState"
+		reason: "exclusionReasonState"
 	}],
 	recommended: []
 };

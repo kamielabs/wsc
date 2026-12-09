@@ -155,21 +155,29 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				scope: CoreEventScope.app,
 				template: "Invalid or missing \"{detail}\" in workspace configuration: {file}"
 			},
-			workspaceGitignoreRuleWarning: {
-				name: "workspace.gitignore.rule.warning",
+			workspaceExclusionRuleWarning: {
+				name: "workspace.exclusion.rule.warning",
 				phase: CoreEventPhase.runtime,
 				level: CoreLevel.warning,
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
-				template: "{file}: \"{pattern}\" is NOT ignored by git ({issue}). Risk: {reason}"
+				template: "{file}: \"{pattern}\" is NOT excluded from version control ({issue}). Risk: {reason}"
 			},
-			workspaceGitignoreRulesMissing: {
-				name: "workspace.gitignore.rules.missing",
+			workspaceExclusionRulesMissing: {
+				name: "workspace.exclusion.rules.missing",
 				phase: CoreEventPhase.runtime,
 				level: CoreLevel.error,
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
-				template: "Workspace is unsafe, required .gitignore rules are not applied: {rules}"
+				template: "Workspace is unsafe, required version control exclusions are not applied: {rules}"
+			},
+			versionControlExclusionsUnsupported: {
+				name: "version.control.exclusions.unsupported",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Version control \"{value}\" cannot exclude files: workspace safety rules cannot be applied"
 			},
 			optionInvalidValue: {
 				name: "option.invalid.value",
@@ -424,7 +432,7 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 					},
 					check: {
 						aliases: ["c"],
-						description: "Check the health of the current Workspace (.gitignore rules for now)"
+						description: "Check the health of the current Workspace (version control exclusions for now)"
 					}
 				}
 			},

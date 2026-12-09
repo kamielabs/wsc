@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PackageManagerNames, WorkspaceNamePattern, WSC_WORKSPACE_CONFIG_VERSION } from "@data";
+import { PackageManagerNames, VersionControlNames, WorkspaceNamePattern, WSC_WORKSPACE_CONFIG_VERSION } from "@data";
 import type { ValidatorSchema } from "@providers/Validator";
 import type { WSCWorkspaceConfig } from "@types";
 
@@ -14,6 +14,7 @@ export const WorkspaceConfigSchema: ValidatorSchema<WSCWorkspaceConfig> = z.stri
 	version: z.literal(WSC_WORKSPACE_CONFIG_VERSION),
 	name: z.string().regex(WorkspaceNamePattern),
 	packageManager: z.enum(PackageManagerNames),
+	versionControl: z.enum(VersionControlNames),
 	paths: z.strictObject({
 		projects: z.string()
 	})
