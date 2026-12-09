@@ -1,6 +1,15 @@
+import path from "node:path";
 import { cli } from "@app"
-import { ConsoleManager } from "@managers";
-import { ConsoleManagerSettings } from "@types";
+import { ConsoleManager, TargetResolution } from "@managers";
+import { ConsoleManagerSettings, WSCTarget } from "@types";
+
+const describeTarget = (target: WSCTarget): string => {
+	switch (target.target) {
+		case "[global]": return "[global]";
+		case "[workspace]": return `[workspace] ${target.workspace}`;
+		case "[project]": return `[project] ${target.project} (workspace: ${target.workspace ?? "none"})`;
+	}
+};
 
 export const globalOptionsHook = () => {
 
@@ -35,21 +44,61 @@ export const globalOptionsHook = () => {
 			level
 		});
 
+		// WSC working directory: sandbox path when sandboxed (dev), process cwd otherwise.
+		const sandboxed = runtime.stage.options["sandboxed"] === true;
+		const sandboxPath = runtime.stage.options["sandboxPath"];
+
+		if (sandboxed && (typeof sandboxPath !== "string" || sandboxPath.trim() === "")) {
+			return tools.message.throw("sandboxInvalidPath");
+		}
+
+		const sandboxRoot = sandboxed && typeof sandboxPath === "string"
+			? path.resolve(tools.paths.resolve(sandboxPath))
+			: undefined;
+
+		const cwd = sandboxRoot ?? runtime.bootstrap.cwd;
+
+		runtime.app.data.cwd = cwd;
+		await tools.console.debug(`WSC working directory: ${cwd} (${sandboxRoot === undefined ? "process cwd" : "sandbox"})`);
+		await tools.console.debug(`Target request: ${options.wsc.target}`);
+
+		let resolution: TargetResolution;
+
 		switch (options.wsc.target) {
 			case "[auto]": {
-				runtime.app.data.target = runtime.app.targets.get(runtime.bootstrap.cwd, false, true);
+				resolution = runtime.app.targets.detect(cwd, sandboxRoot);
 				break;
 			}
 			case "[global]": {
-				runtime.app.data.target = runtime.app.targets.get(runtime.bootstrap.cwd, true, false);
+				resolution = { ok: true, target: runtime.app.targets.global(), checked: [] };
 				break;
 			}
 			default: {
-				runtime.app.data.target = runtime.app.targets.get(runtime.bootstrap.cwd, false, false, tools.paths.resolve(options.wsc.target));
+				resolution = runtime.app.targets.force(tools.paths.resolve(options.wsc.target), cwd, sandboxRoot);
 				break;
 			}
-
 		}
+
+		for (const dir of resolution.checked) {
+			await tools.console.trace(`Target lookup: ${dir}`);
+		}
+
+		if (!resolution.ok) {
+			const values = { path: resolution.path };
+			switch (resolution.code) {
+				case "target.path.not.found":
+					return tools.message.throw("targetPathNotFound", { values });
+				case "target.path.unmanaged":
+					return tools.message.throw("targetPathUnmanaged", { values });
+				case "target.path.outside.boundary":
+					return tools.message.throw("targetPathOutsideSandbox", { values });
+				case "target.project.orphan":
+					return tools.message.throw("targetProjectOrphan", { values });
+			}
+		}
+
+		runtime.app.data.target = resolution.target;
+		await tools.console.debug(`Target resolved: ${describeTarget(resolution.target)}`);
 	})
 
 }

@@ -43,6 +43,54 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				scope: CoreEventScope.app,
 				template: "Can't init a workspace in an already managed directory (workspace or project)"
 			},
+			targetNotSupported: {
+				name: "target.not.supported",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Action \"{action}\" is not available for target {target}"
+			},
+			sandboxInvalidPath: {
+				name: "sandbox.invalid.path",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.fatal,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Sandbox mode is enabled but no valid sandbox path is defined"
+			},
+			targetPathNotFound: {
+				name: "target.path.not.found",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.fatal,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Target path not found: {path}"
+			},
+			targetPathUnmanaged: {
+				name: "target.path.unmanaged",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.fatal,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Target path is not inside a WSC workspace or project: {path}"
+			},
+			targetPathOutsideSandbox: {
+				name: "target.path.outside.sandbox",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.fatal,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Target path is outside of the sandbox: {path}"
+			},
+			targetProjectOrphan: {
+				name: "target.project.orphan",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.fatal,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Project does not belong to any WSC workspace: {path}"
+			},
 			consoleInvalidSetting: {
 				name: "console.invalid.setting",
 				phase: CoreEventPhase.runtime,

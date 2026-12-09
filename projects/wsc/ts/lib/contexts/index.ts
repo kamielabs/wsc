@@ -2,4 +2,5 @@
 
 export * from "./ConsoleManagerContext";
 export * from "./GlobalConfigManagerContext";
+export * from "./TargetManagerContext";
 export * from "./WorkspacesManagerContext";

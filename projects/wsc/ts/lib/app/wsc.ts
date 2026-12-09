@@ -31,8 +31,13 @@ export const WSCApp: WSCAppType = {
 	config: {
 		global: GlobalConfigManager.create(globalCfgMgrCtx)
 	},
-	targets: TargetManager.create(),
+	targets: TargetManager.create({
+		providers: {
+			fs
+		}
+	}),
 	data: {
+		cwd: '',
 		config: {
 			globalFile: '',
 			global: [],

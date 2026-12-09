@@ -1,8 +1,22 @@
-export type WSCTargetType = "[auto]" | "[global]" | "[workspace]" | "[project]";
+/**
+ * Target selection requested by the user (wsc.target global option).
+ *
+ * - "[auto]": detect from the working directory.
+ * - "[global]": force the global WSC scope.
+ * - any other value: path to resolve as a forced target.
+ */
+export type WSCTargetRequest = "[auto]" | "[global]" | (string & {});
 
-export type WSCTargetPath = string | undefined;
+/**
+ * Resolved WSC target.
+ *
+ * - [global]: outside of any workspace or project.
+ * - [workspace]: inside a workspace (`.ws/`), outside of its projects.
+ * - [project]: inside a project (`.pj/`), with its enclosing workspace if any.
+ */
+export type WSCTarget =
+	| { target: "[global]" }
+	| { target: "[workspace]"; workspace: string }
+	| { target: "[project]"; project: string; workspace?: string };
 
-export type WSCTarget = {
-	target: WSCTargetType;
-	path?: WSCTargetPath;
-}
+export type WSCTargetType = WSCTarget["target"];

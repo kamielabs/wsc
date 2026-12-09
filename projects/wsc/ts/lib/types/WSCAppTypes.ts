@@ -8,6 +8,11 @@ export type WSCAppType = {
 	};
 	targets: TargetManager;
 	data: {
+		/**
+		 * Directory WSC considers as its working directory:
+		 * the sandbox path when sandboxed, the process cwd otherwise.
+		 */
+		cwd: string;
 		target?: WSCTarget;
 		config: {
 			globalFile: string;

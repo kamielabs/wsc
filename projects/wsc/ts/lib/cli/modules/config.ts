@@ -43,7 +43,7 @@ export const ConfigModule = () => {
 					return;
 				}
 				default: {
-					return tools.message.throw("unexpectedTarget");
+					return tools.message.throw("targetNotSupported", { values: { action: "config show", target: tgt } });
 				}
 
 
@@ -74,7 +74,7 @@ export const ConfigModule = () => {
 					break;;
 				}
 				default: {
-					return tools.message.throw("unexpectedTarget");
+					return tools.message.throw("targetNotSupported", { values: { action: "config set", target: tgt } });
 				}
 
 			}
@@ -97,7 +97,7 @@ export const ConfigModule = () => {
 				}
 
 				default: {
-					return tools.message.throw("unexpectedTarget");
+					return tools.message.throw("targetNotSupported", { values: { action: "config reset", target: tgt } });
 				}
 			}
 		},
