@@ -107,6 +107,22 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				scope: CoreEventScope.app,
 				template: "Workspace root is outside of the sandbox: {value}"
 			},
+			workspaceGitignoreRuleWarning: {
+				name: "workspace.gitignore.rule.warning",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.warning,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "{file}: \"{pattern}\" is NOT ignored by git ({issue}). Risk: {reason}"
+			},
+			workspaceGitignoreRulesMissing: {
+				name: "workspace.gitignore.rules.missing",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Workspace is unsafe, required .gitignore rules are not applied: {rules}"
+			},
 			optionInvalidValue: {
 				name: "option.invalid.value",
 				phase: CoreEventPhase.runtime,
@@ -356,6 +372,10 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 								valueHint: "<path>"
 							}
 						}
+					},
+					check: {
+						aliases: ["c"],
+						description: "Check the health of the current Workspace (.gitignore rules for now)"
 					}
 				}
 			},

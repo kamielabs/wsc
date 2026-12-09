@@ -1,5 +1,5 @@
 import { GlobalConfigManagerContext } from "@contexts";
-import { ConsoleManager, GlobalConfigManager, TargetManager, WorkspacesManager } from "@managers";
+import { ConsoleManager, GitignoreManager, GlobalConfigManager, TargetManager, WorkspacesManager } from "@managers";
 import { ENVFileNodeProvider } from "@providers/ENVFile";
 import { FsNodeProvider } from "@providers/FS";
 import { JSONFileNodeProvider } from "@providers/JSONFile";
@@ -33,6 +33,12 @@ const packageManager = PnpmProvider.create({
 	},
 });
 
+const gitignore = GitignoreManager.create({
+	providers: {
+		fs,
+	},
+});
+
 const globalCfgMgrCtx: GlobalConfigManagerContext = {
 	console,
 	providers: {
@@ -53,6 +59,9 @@ export const WSCApp: WSCAppType = {
 			path,
 			json,
 			packageManager
+		},
+		managers: {
+			gitignore
 		}
 	}),
 	targets: TargetManager.create({

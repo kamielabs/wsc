@@ -44,4 +44,8 @@ export class FsNodeProvider implements FsProvider {
 		return fs.readdirSync(target);
 	}
 
+	public setMode(target: string, mode: number): void {
+		fs.chmodSync(target, mode);
+	}
+
 }

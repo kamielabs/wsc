@@ -8,6 +8,7 @@
  * - Read text files.
  * - Write text files.
  * - Create directories.
+ * - Set permissions.
  *
  * Design principles:
  * - Minimal API.
@@ -51,4 +52,9 @@ export interface FsProvider {
 	 * Lists the entry names of a directory (including dot entries).
 	 */
 	readDir(path: string): string[];
+
+	/**
+	 * Sets the permission bits of a file or directory (e.g. 0o600).
+	 */
+	setMode(path: string, mode: number): void;
 }

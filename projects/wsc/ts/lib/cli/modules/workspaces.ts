@@ -72,4 +72,65 @@ export const initModule = () => {
 			data: `Workspace "${result.config.name}" initialized in ${result.root} (${result.config.packageManager})`
 		});
 	});
+
+	cli.hooks().onModuleAction("workspaces", "check", async ({ tools, runtime }) => {
+
+		const target = runtime.app.data.target;
+		const workspace =
+			target?.target === "[workspace]" ? target.workspace
+				: target?.target === "[project]" ? target.workspace
+					: undefined;
+
+		if (workspace === undefined) {
+			return tools.message.throw("targetNotSupported", {
+				values: { action: "workspaces check", target: target?.target ?? "[unknown]" }
+			});
+		}
+
+		await tools.console.debug(`Workspace check: ${workspace}`);
+
+		const result = runtime.app.workspaces.check(workspace);
+		const errors: string[] = [];
+		let warnings = 0;
+
+		for (const report of result.gitignore) {
+			await tools.console.debug(`Checked: ${report.file}${report.exists ? "" : " (missing)"}`);
+
+			for (const issue of report.issues) {
+				const detail = !report.exists
+					? "file missing"
+					: issue.kind === "negated"
+						? `re-included by "!" at line ${issue.line}`
+						: "no rule";
+
+				if (issue.rule.severity === "error") {
+					errors.push(`${report.file}: "${issue.rule.pattern}" (${detail}, ${issue.rule.reason})`);
+					continue;
+				}
+
+				warnings++;
+				await tools.message.warn("workspaceGitignoreRuleWarning", {
+					values: {
+						file: report.file,
+						pattern: issue.rule.pattern,
+						issue: detail,
+						reason: issue.rule.reason
+					}
+				});
+			}
+		}
+
+		if (errors.length > 0) {
+			return tools.message.throw("workspaceGitignoreRulesMissing", {
+				values: { rules: errors.join("; ") }
+			});
+		}
+
+		await tools.console.info({
+			success: true,
+			data: warnings === 0
+				? `Workspace ${result.root} is healthy`
+				: `Workspace ${result.root} checked with ${warnings} warning(s)`
+		});
+	});
 }

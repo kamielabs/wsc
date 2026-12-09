@@ -1,3 +1,5 @@
+import type { GitignoreSection } from "@types";
+
 /**
  * Package Manager Provider
  *
@@ -16,6 +18,12 @@ export interface PackageManagerProvider {
 	 * Package manager identifier, persisted in the workspace configuration.
 	 */
 	readonly name: PackageManagerName;
+
+	/**
+	 * `.gitignore` rules this package manager needs at the workspace root.
+	 * Required rules are checked by WSC, recommended ones only written on init.
+	 */
+	readonly gitignore: GitignoreSection;
 
 	/**
 	 * Creates the package manager files of a new workspace.
