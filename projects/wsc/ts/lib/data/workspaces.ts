@@ -21,6 +21,11 @@ export const WSC_WORKSPACE_CONFIG_VERSION = 1;
 export const WorkspaceNamePattern = /^[a-z0-9][a-z0-9._-]*$/;
 
 /**
+ * Parent of the users home directories: only the current user's one is allowed.
+ */
+export const UsersHomeRoot = "/home";
+
+/**
  * System paths where a workspace can never be created.
  */
 export const ForbiddenPaths = [

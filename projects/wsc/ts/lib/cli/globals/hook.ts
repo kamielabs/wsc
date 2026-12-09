@@ -1,4 +1,3 @@
-import path from "node:path";
 import { cli } from "@app"
 import { ConsoleManager } from "@managers";
 import { ConsoleManagerSettings, TargetResolution } from "@types";
@@ -44,11 +43,10 @@ export const globalOptionsHook = () => {
 			return tools.message.throw("sandboxInvalidPath");
 		}
 
-		const sandboxRoot = sandboxed && typeof sandboxPath === "string"
-			? path.resolve(tools.paths.resolve(sandboxPath))
-			: undefined;
-
-		const cwd = sandboxRoot ?? runtime.bootstrap.cwd;
+		const { cwd, sandbox: sandboxRoot } = runtime.app.targets.workingDirectory(
+			runtime.bootstrap.cwd,
+			sandboxed && typeof sandboxPath === "string" ? tools.paths.resolve(sandboxPath) : undefined
+		);
 
 		runtime.app.data.cwd = cwd;
 		runtime.app.data.sandbox = sandboxRoot;

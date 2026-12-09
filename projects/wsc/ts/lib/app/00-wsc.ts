@@ -6,6 +6,7 @@ import { FsNodeProvider } from "@providers/FS";
 import { JSONFileNodeProvider } from "@providers/JSONFile";
 import { PnpmProvider } from "@providers/PackageManager";
 import { PathNodeProvider } from "@providers/Path";
+import { SystemNodeProvider } from "@providers/System";
 import { ZodValidatorProvider } from "@providers/Validator";
 import { GitProvider } from "@providers/VersionControl";
 import { WSCAppType } from "@types";
@@ -13,6 +14,7 @@ import { WSCAppType } from "@types";
 const fs = FsNodeProvider.create();
 const path = PathNodeProvider.create();
 const validator = ZodValidatorProvider.create();
+const system = SystemNodeProvider.create();
 
 const console = ConsoleManager.create();
 
@@ -65,6 +67,7 @@ export const WSCApp: WSCAppType = {
 			path,
 			json,
 			packageManager,
+			system,
 			validator
 		},
 		managers: {
@@ -73,7 +76,8 @@ export const WSCApp: WSCAppType = {
 	}),
 	targets: TargetManager.create({
 		providers: {
-			fs
+			fs,
+			path
 		}
 	}),
 	data: {

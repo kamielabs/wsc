@@ -1,4 +1,3 @@
-import path from "node:path";
 import { cli } from "@app";
 import { targetWorkspace } from "@helpers";
 
@@ -26,29 +25,22 @@ export const initModule = () => {
 		const nameOption = typeof options.name === "string" ? options.name : undefined;
 		const projectsOption = typeof options["projects-path"] === "string" ? options["projects-path"] : "projects";
 
-		// Defaults: root = WSC working directory, name = root directory name.
-		const cwd = runtime.app.data.cwd;
-		const root = path.resolve(cwd, tools.paths.resolve(rootOption));
-		const name = nameOption ?? path.basename(root);
-		const projectsPath = projectsOption;
-
-		const sandbox = runtime.app.data.sandbox;
-		if (sandbox !== undefined) {
-			const relative = path.relative(sandbox, root);
-			if (relative.startsWith("..") || path.isAbsolute(relative)) {
-				return tools.message.throw("workspaceInitOutsideSandbox", { values: { value: root } });
-			}
-		}
-
-		await tools.console.debug(tools.i18n.text("workspaceInitRequest", {
-			values: { root, name, projects: projectsPath }
-		}));
-
-		const result = runtime.app.workspaces.init({ root, name, projectsPath });
+		// Defaults: root = WSC working directory, name = root directory name (manager).
+		const result = runtime.app.workspaces.init({
+			cwd: runtime.app.data.cwd,
+			root: tools.paths.resolve(rootOption),
+			name: nameOption,
+			projectsPath: projectsOption,
+			sandbox: runtime.app.data.sandbox
+		});
 
 		if (!result.ok) {
 			return tools.message.throw(result.event, { values: { value: result.value } });
 		}
+
+		await tools.console.debug(tools.i18n.text("workspaceInitRequest", {
+			values: { root: result.root, name: result.config.name, projects: result.config.paths.projects }
+		}));
 
 		for (const created of result.created) {
 			await tools.console.debug(tools.i18n.text("workspaceInitCreated", { values: { path: created } }));

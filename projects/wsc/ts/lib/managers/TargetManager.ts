@@ -1,7 +1,6 @@
-import path from "node:path";
 import { TargetManagerContext } from "@contexts";
 import { ProjectMarker, WorkspaceMarker } from "@data";
-import { TargetResolution, WSCTarget } from "@types";
+import { TargetResolution, WSCTarget, WSCWorkingDirectory } from "@types";
 
 /**
  * Resolves the WSC target from a directory, like pnpm resolves its workspace.
@@ -29,6 +28,21 @@ export class TargetManager {
 	}
 
 	/**
+	 * Directory WSC considers as its working directory:
+	 * the sandbox root when sandboxed (dev), the process cwd otherwise.
+	 * Both resolved to absolute paths.
+	 */
+	public workingDirectory(processCwd: string, sandbox: string | undefined): WSCWorkingDirectory {
+		const { path } = this._ctx.providers;
+		const sandboxRoot = sandbox === undefined ? undefined : path.resolve(sandbox);
+
+		return {
+			cwd: sandboxRoot ?? path.resolve(processCwd),
+			sandbox: sandboxRoot
+		};
+	}
+
+	/**
 	 * Global scope, no detection.
 	 */
 	public global(): WSCTarget {
@@ -42,12 +56,13 @@ export class TargetManager {
 	 * @param boundary - Directory never exceeded by the walk (sandbox root).
 	 */
 	public detect(from: string, boundary?: string): TargetResolution {
+		const { path } = this._ctx.providers;
 		const limit = boundary === undefined ? undefined : path.resolve(boundary);
 		const checked: string[] = [];
 		let project: string | undefined;
 		let current = path.resolve(from);
 
-		if (limit !== undefined && !this._isInside(current, limit)) {
+		if (limit !== undefined && !path.contains(limit, current)) {
 			return { ok: false, event: "targetPathOutsideSandbox", path: current, checked };
 		}
 
@@ -86,6 +101,7 @@ export class TargetManager {
 	 * to a workspace or a project.
 	 */
 	public force(targetPath: string, from: string, boundary?: string): TargetResolution {
+		const { path } = this._ctx.providers;
 		const resolved = path.resolve(from, targetPath);
 
 		if (!this._ctx.providers.fs.exists(resolved)) {
@@ -101,12 +117,8 @@ export class TargetManager {
 		return resolution;
 	}
 
-	private _isInside(dir: string, root: string): boolean {
-		const relative = path.relative(root, dir);
-		return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
-	}
-
 	private _has(dir: string, marker: string): boolean {
-		return this._ctx.providers.fs.exists(path.join(dir, marker));
+		const { fs, path } = this._ctx.providers;
+		return fs.exists(path.join(dir, marker));
 	}
 }

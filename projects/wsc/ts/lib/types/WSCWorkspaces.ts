@@ -4,11 +4,16 @@ import type { ExclusionReport, WSCWorkspaceConfig } from "@types";
  * Workspace initialization request.
  */
 export type WSInitRequest = {
-	/** Absolute workspace root. */
+	/** Directory relative paths are resolved from (WSC working directory). */
+	cwd: string;
+	/** Workspace root, absolute or relative to cwd. */
 	root: string;
-	name: string;
+	/** Workspace name, defaults to the root directory name. */
+	name: string | undefined;
 	/** Projects directory, relative to the workspace root. */
 	projectsPath: string;
+	/** Sandbox root, never exceeded when sandboxed. */
+	sandbox: string | undefined;
 };
 
 /**
@@ -16,6 +21,7 @@ export type WSInitRequest = {
  * Every one of them takes a single `{value}` placeholder.
  */
 export type WSInitErrorEvent =
+	| "workspaceInitOutsideSandbox"
 	| "workspaceInitForbiddenPath"
 	| "workspaceInitOutsideHome"
 	| "workspaceInitInvalidName"

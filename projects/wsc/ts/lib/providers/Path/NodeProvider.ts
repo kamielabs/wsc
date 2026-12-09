@@ -37,4 +37,25 @@ export class PathNodeProvider implements PathProvider {
 	public extname(target: string): string {
 		return path.extname(target);
 	}
+
+	public relative(from: string, to: string): string {
+		return path.relative(from, to);
+	}
+
+	public isAbsolute(target: string): boolean {
+		return path.isAbsolute(target);
+	}
+
+	public contains(root: string, target: string): boolean {
+		const relative = path.relative(path.resolve(root), path.resolve(target));
+		return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+	}
+
+	public segments(target: string): string[] {
+		return target.split(path.sep).filter((segment) => segment !== "");
+	}
+
+	public toPortable(target: string): string {
+		return target.split(path.sep).join("/");
+	}
 }

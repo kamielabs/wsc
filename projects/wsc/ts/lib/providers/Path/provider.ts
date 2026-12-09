@@ -7,6 +7,7 @@
  * - Resolve paths.
  * - Join path segments.
  * - Extract path information.
+ * - Compare paths (containment, relative form).
  *
  * Design principles:
  * - Minimal API.
@@ -40,4 +41,30 @@ export interface PathProvider {
 	 * Returns the file extension.
 	 */
 	extname(path: string): string;
+
+	/**
+	 * Returns the relative path from one path to another.
+	 */
+	relative(from: string, to: string): string;
+
+	/**
+	 * Returns whether the path is absolute.
+	 */
+	isAbsolute(path: string): boolean;
+
+	/**
+	 * Returns whether target is root itself or lies inside it
+	 * (both resolved first).
+	 */
+	contains(root: string, target: string): boolean;
+
+	/**
+	 * Splits a path into its segments.
+	 */
+	segments(path: string): string[];
+
+	/**
+	 * Returns the path with "/" separators (portable, for persisted values).
+	 */
+	toPortable(path: string): string;
 }

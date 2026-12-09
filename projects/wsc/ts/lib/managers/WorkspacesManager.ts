@@ -1,10 +1,9 @@
-import path from "node:path";
-import { homedir } from "node:os";
 import { WorkspacesManagerContext } from "@contexts";
 import { isRecord } from "@helpers";
 import {
 	CommonExclusions,
 	ForbiddenPaths,
+	UsersHomeRoot,
 	WorkspaceConfigFile,
 	WorkspaceEnvFile,
 	WorkspaceEnvMode,
@@ -48,20 +47,25 @@ export class WorkspacesManager {
 	 * - package manager files (provider)
 	 */
 	public init(request: WSInitRequest): WSInitResult {
-		const { fs, json, packageManager } = this._ctx.providers;
+		const { fs, json, packageManager, path } = this._ctx.providers;
 		const { versionControl } = this._ctx.managers;
-		const root = path.resolve(request.root);
+		const root = path.resolve(request.cwd, request.root);
+		const name = request.name ?? path.basename(root);
 
 		// 1. Validation (no side effect)
 		if (!versionControl.supportsExclusions()) {
 			return { ok: false, event: "versionControlExclusionsUnsupported", value: versionControl.name };
 		}
 
+		if (request.sandbox !== undefined && !path.contains(request.sandbox, root)) {
+			return { ok: false, event: "workspaceInitOutsideSandbox", value: root };
+		}
+
 		const pathCheck = this._checkPath(root);
 		if (pathCheck !== true) return pathCheck;
 
-		if (!WorkspaceNamePattern.test(request.name)) {
-			return { ok: false, event: "workspaceInitInvalidName", value: request.name };
+		if (!WorkspaceNamePattern.test(name)) {
+			return { ok: false, event: "workspaceInitInvalidName", value: name };
 		}
 
 		const projectsRelative = this._projectsRelative(root, request.projectsPath);
@@ -93,7 +97,7 @@ export class WorkspacesManager {
 
 		const config: WSCWorkspaceConfig = {
 			version: WSC_WORKSPACE_CONFIG_VERSION,
-			name: request.name,
+			name,
 			packageManager: packageManager.name,
 			versionControl: versionControl.name,
 			paths: {
@@ -141,6 +145,7 @@ export class WorkspacesManager {
 	 * The workspace configuration must have been validated with load() first.
 	 */
 	public check(workspaceRoot: string): WSCheckResult {
+		const { path } = this._ctx.providers;
 		const { versionControl } = this._ctx.managers;
 		const root = path.resolve(workspaceRoot);
 
@@ -166,7 +171,7 @@ export class WorkspacesManager {
 	 * (renaming or moving a workspace must not break it).
 	 */
 	public load(workspaceRoot: string): WSLoadResult {
-		const { json, validator } = this._ctx.providers;
+		const { json, path, validator } = this._ctx.providers;
 		const root = path.resolve(workspaceRoot);
 		const file = path.join(root, WorkspaceMarker, WorkspaceConfigFile);
 
@@ -224,40 +229,37 @@ export class WorkspacesManager {
 	 * or when it lies inside `.ws/`.
 	 */
 	private _projectsRelative(root: string, projectsPath: string): string | undefined {
-		const relative = path.relative(root, path.resolve(root, projectsPath));
+		const { path } = this._ctx.providers;
+		const projectsDir = path.resolve(root, projectsPath);
+		const relative = path.relative(root, projectsDir);
 
 		if (
 			relative === ""
-			|| relative.startsWith("..")
-			|| path.isAbsolute(relative)
-			|| relative.split(path.sep)[0] === WorkspaceMarker
+			|| !path.contains(root, projectsDir)
+			|| path.segments(relative)[0] === WorkspaceMarker
 		) {
 			return undefined;
 		}
 
-		return relative.split(path.sep).join("/");
+		return path.toPortable(relative);
 	}
 
 	private _checkPath(rootPath: string): WSInitResult | true {
+		const { path, system } = this._ctx.providers;
 		const normalized = path.resolve(rootPath);
-		const home = path.resolve(homedir());
 
-		const isForbidden = ForbiddenPaths.some((forbidden) => {
-			const f = path.resolve(forbidden);
-			return normalized === f || normalized.startsWith(`${f}${path.sep}`);
+		// The filesystem root is forbidden itself only, other system paths with their content.
+		const isForbidden = ForbiddenPaths.some((entry) => {
+			const forbidden = path.resolve(entry);
+			const isFilesystemRoot = path.dirname(forbidden) === forbidden;
+			return normalized === forbidden || (!isFilesystemRoot && path.contains(forbidden, normalized));
 		});
-
 		if (isForbidden) {
 			return { ok: false, event: "workspaceInitForbiddenPath", value: normalized };
 		}
 
-		if (normalized.startsWith("/home")) {
-			const insideCurrentHome =
-				normalized === home || normalized.startsWith(`${home}${path.sep}`);
-
-			if (!insideCurrentHome) {
-				return { ok: false, event: "workspaceInitOutsideHome", value: normalized };
-			}
+		if (path.contains(UsersHomeRoot, normalized) && !path.contains(system.homeDir(), normalized)) {
+			return { ok: false, event: "workspaceInitOutsideHome", value: normalized };
 		}
 
 		return true;

@@ -39,3 +39,13 @@ export type TargetResolutionErrorEvent =
 export type TargetResolution =
 	| { ok: true; target: WSCTarget; checked: string[] }
 	| { ok: false; event: TargetResolutionErrorEvent; path: string; checked: string[] };
+
+/**
+ * Resolved WSC working directory.
+ */
+export type WSCWorkingDirectory = {
+	/** Absolute directory WSC works from. */
+	cwd: string;
+	/** Absolute sandbox root when sandboxed: never exceeded by WSC. */
+	sandbox: string | undefined;
+};
