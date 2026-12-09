@@ -1,5 +1,5 @@
 #!/usr/bin/env tsx
-import { wscBootstrap } from "./lib/app/bootstrap";
+import { wscBootstrap } from "@app";
 
 
 
