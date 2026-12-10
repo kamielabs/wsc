@@ -1,14 +1,16 @@
 import { z } from "zod";
-import { PackageManagerNames, VersionControlNames, WorkspaceNamePattern, WSC_WORKSPACE_CONFIG_VERSION } from "@data";
+import { ExclusionNamePattern, ExclusionOverrideSeverities, ExclusionSeverities, PackageManagerNames, VersionControlNames, WorkspaceNamePattern, WSC_WORKSPACE_CONFIG_VERSION } from "@data";
 import type { ValidatorSchema } from "@providers/Validator";
 import type { WSCWorkspaceConfig } from "@types";
+
+const ExclusionName = z.string().regex(ExclusionNamePattern);
 
 /**
  * `.ws/wsc.json` schema.
  *
  * Strict objects: the file is entirely managed by WSC, any unknown key
- * is an error. Contextual rules (paths inside the workspace root) are
- * checked by WorkspacesManager after validation.
+ * is an error. Contextual rules (paths inside the workspace root, builtin
+ * and exclusion names) are checked by WorkspacesManager after validation.
  */
 export const WorkspaceConfigSchema: ValidatorSchema<WSCWorkspaceConfig> = z.strictObject({
 	version: z.literal(WSC_WORKSPACE_CONFIG_VERSION),
@@ -17,5 +19,16 @@ export const WorkspaceConfigSchema: ValidatorSchema<WSCWorkspaceConfig> = z.stri
 	versionControl: z.enum(VersionControlNames),
 	paths: z.strictObject({
 		projects: z.string()
-	})
+	}),
+	exclusions: z.strictObject({
+		overrides: z.array(z.strictObject({
+			name: ExclusionName,
+			severity: z.enum(ExclusionOverrideSeverities)
+		})).optional(),
+		custom: z.array(z.strictObject({
+			name: ExclusionName,
+			directory: z.boolean(),
+			severity: z.enum(ExclusionSeverities)
+		})).optional()
+	}).optional()
 });

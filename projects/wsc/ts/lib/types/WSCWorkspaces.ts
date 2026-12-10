@@ -1,4 +1,4 @@
-import type { ExclusionReport, WSCWorkspaceConfig } from "@types";
+import type { ExclusionListEntry, ExclusionReport, WSCWorkspaceConfig } from "@types";
 
 /**
  * Workspace initialization request.
@@ -40,6 +40,13 @@ export type WSInitResult =
  */
 export type WSCheckResult =
 	| { ok: true; root: string; exclusions: ExclusionReport[] }
+	| { ok: false; event: "versionControlExclusionsUnsupported"; value: string };
+
+/**
+ * Effective exclusions of a workspace, with their state.
+ */
+export type WSExclusionsResult =
+	| { ok: true; root: string; entries: ExclusionListEntry[] }
 	| { ok: false; event: "versionControlExclusionsUnsupported"; value: string };
 
 /**

@@ -1,4 +1,4 @@
-import type { ExclusionSet } from "@types";
+import type { ExclusionOverrideSeverity, ExclusionSet, ExclusionSeverity } from "@types";
 
 // Markers identifying WSC managed directories
 export const WorkspaceMarker = ".ws";
@@ -111,3 +111,19 @@ export const WorkspaceStateExclusions: ExclusionSet = {
 	}],
 	recommended: []
 };
+
+/**
+ * Exclusion severities, and those a workspace can give to a builtin exclusion.
+ */
+export const ExclusionSeverities = ["error", "warning"] as const satisfies readonly ExclusionSeverity[];
+export const ExclusionOverrideSeverities = ["error", "warning", "off"] as const satisfies readonly ExclusionOverrideSeverity[];
+
+/**
+ * Exclusion name: one path segment, no slash, no whitespace ("*" and "?" allowed).
+ */
+export const ExclusionNamePattern = /^[^/\s]+$/;
+
+/**
+ * Title of the block holding the exclusions declared by the workspace.
+ */
+export const CustomExclusionsTitle = "Workspace: custom exclusions";

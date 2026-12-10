@@ -40,5 +40,9 @@ export const WSC_TEXTS = {
 	// Version control exclusion reasons
 	exclusionReasonEnv: "environment files can hold secrets (passwords, tokens, keys): they would be committed and pushed to the remote",
 	exclusionReasonNodeModules: "installed dependencies must never be pushed to a remote repository",
-	exclusionReasonState: "local WSC runtime state is machine specific"
+	exclusionReasonState: "local WSC runtime state is machine specific",
+	exclusionReasonCustom: "required by the workspace configuration (.ws/wsc.json)",
+
+	// Exclusions list
+	exclusionsListRequest: "Exclusions of workspace: {workspace}"
 } as const satisfies Record<string, string>;

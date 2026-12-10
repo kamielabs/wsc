@@ -2,6 +2,7 @@ import { WorkspacesManagerContext } from "@contexts";
 import { isRecord } from "@helpers";
 import {
 	CommonExclusions,
+	CustomExclusionsTitle,
 	ForbiddenPaths,
 	UsersHomeRoot,
 	WorkspaceConfigFile,
@@ -16,7 +17,19 @@ import {
 	WSC_WORKSPACE_CONFIG_VERSION
 } from "@data";
 import { WorkspaceConfigSchema } from "@schemas";
-import { ExclusionSet, WSCheckResult, WSCWorkspaceConfig, WSInitRequest, WSInitResult, WSLoadResult } from "@types";
+import {
+	ExclusionListEntry,
+	ExclusionOverrideSeverity,
+	ExclusionReport,
+	ExclusionSet,
+	WorkspaceExclusionsConfig,
+	WSCheckResult,
+	WSCWorkspaceConfig,
+	WSExclusionsResult,
+	WSInitRequest,
+	WSInitResult,
+	WSLoadResult
+} from "@types";
 
 export class WorkspacesManager {
 	private constructor(
@@ -139,18 +152,19 @@ export class WorkspacesManager {
 	 * Checks the workspace health. Read only.
 	 *
 	 * For now: the version control exclusions WSC guarantees.
-	 * - <root>: WSC + package manager required exclusions
-	 * - <root>/.ws: WSC internal state
+	 * - <root>: WSC + package manager required exclusions, with the
+	 *   workspace overrides and custom exclusions applied
+	 * - <root>/.ws: WSC internal state (not overridable)
 	 *
 	 * The workspace configuration must have been validated with load() first.
 	 */
-	public check(workspaceRoot: string): WSCheckResult {
+	public check(workspaceRoot: string, config: WSCWorkspaceConfig): WSCheckResult {
 		const { path } = this._ctx.providers;
 		const { versionControl } = this._ctx.managers;
 		const root = path.resolve(workspaceRoot);
 
 		const reports = [
-			versionControl.checkExclusions(root, this._rootExclusions()),
+			versionControl.checkExclusions(root, this._rootExclusions(config.exclusions)),
 			versionControl.checkExclusions(path.join(root, WorkspaceMarker), [WorkspaceStateExclusions])
 		];
 
@@ -160,6 +174,57 @@ export class WorkspacesManager {
 		}
 
 		return { ok: true, root, exclusions };
+	}
+
+	/**
+	 * Lists every exclusion of the workspace with its effective severity,
+	 * its source and its state in the exclusion file. Read only.
+	 *
+	 * Builtin exclusions turned "off" by the workspace are listed, not checked.
+	 * The workspace configuration must have been validated with load() first.
+	 */
+	public exclusions(workspaceRoot: string, config: WSCWorkspaceConfig): WSExclusionsResult {
+		const { path } = this._ctx.providers;
+		const { versionControl } = this._ctx.managers;
+		const root = path.resolve(workspaceRoot);
+		const overrides = this._overrides(config.exclusions);
+
+		const groups: { dir: string; sets: ExclusionSet[]; overridable: boolean }[] = [
+			{ dir: root, sets: [...this._builtinRootExclusions(), this._customExclusions(config.exclusions)], overridable: true },
+			{ dir: path.join(root, WorkspaceMarker), sets: [WorkspaceStateExclusions], overridable: false }
+		];
+
+		const entries: ExclusionListEntry[] = [];
+
+		for (const group of groups) {
+			const report = versionControl.checkExclusions(
+				group.dir,
+				group.overridable ? this._applyOverrides(group.sets, overrides) : group.sets
+			);
+			if (report === undefined) {
+				return { ok: false, event: "versionControlExclusionsUnsupported", value: versionControl.name };
+			}
+
+			const file = path.relative(root, report.file);
+
+			for (const set of group.sets) {
+				for (const rule of set.required) {
+					const override = group.overridable ? overrides.get(rule.name) : undefined;
+					const custom = set.title === CustomExclusionsTitle;
+					entries.push({
+						file,
+						name: rule.name,
+						directory: rule.directory,
+						severity: override ?? rule.severity,
+						source: custom ? "custom" : override === undefined ? "builtin" : "override",
+						origin: set.title,
+						status: override === "off" ? "off" : this._status(report, rule.name)
+					});
+				}
+			}
+		}
+
+		return { ok: true, root, entries };
 	}
 
 	/**
@@ -216,11 +281,92 @@ export class WorkspacesManager {
 			return { ok: false, event: "workspaceConfigInvalid", file, detail: "paths.projects" };
 		}
 
+		// Contextual rule: overrides name builtin root exclusions, custom ones do not, no duplicates.
+		const exclusionsIssue = this._exclusionsIssue(config.exclusions);
+		if (exclusionsIssue !== undefined) {
+			return { ok: false, event: "workspaceConfigInvalid", file, detail: exclusionsIssue };
+		}
+
 		return { ok: true, root, file, config };
 	}
 
-	private _rootExclusions(): ExclusionSet[] {
+	/**
+	 * Builtin exclusions of the workspace root (WSC, package manager, common noise).
+	 */
+	private _builtinRootExclusions(): ExclusionSet[] {
 		return [WorkspaceExclusions, this._ctx.providers.packageManager.exclusions, CommonExclusions];
+	}
+
+	/**
+	 * Effective exclusions of the workspace root: builtins with the
+	 * workspace overrides applied, then the workspace custom exclusions (when any).
+	 */
+	private _rootExclusions(exclusions?: WorkspaceExclusionsConfig): ExclusionSet[] {
+		const custom = this._customExclusions(exclusions);
+		return [
+			...this._applyOverrides(this._builtinRootExclusions(), this._overrides(exclusions)),
+			...(custom.required.length > 0 ? [custom] : [])
+		];
+	}
+
+	private _overrides(exclusions?: WorkspaceExclusionsConfig): Map<string, ExclusionOverrideSeverity> {
+		return new Map((exclusions?.overrides ?? []).map((override) => [override.name, override.severity]));
+	}
+
+	private _applyOverrides(sets: readonly ExclusionSet[], overrides: Map<string, ExclusionOverrideSeverity>): ExclusionSet[] {
+		return sets.map((set) => ({
+			...set,
+			required: set.required.flatMap((rule) => {
+				const severity = overrides.get(rule.name);
+				if (severity === undefined) return [rule];
+				if (severity === "off") return [];
+				return [{ ...rule, severity }];
+			})
+		}));
+	}
+
+	private _customExclusions(exclusions?: WorkspaceExclusionsConfig): ExclusionSet {
+		return {
+			title: CustomExclusionsTitle,
+			required: (exclusions?.custom ?? []).map((custom) => ({
+				name: custom.name,
+				directory: custom.directory,
+				severity: custom.severity,
+				reason: "exclusionReasonCustom"
+			})),
+			recommended: []
+		};
+	}
+
+	/**
+	 * First contextual issue of the exclusions section, as a key path.
+	 */
+	private _exclusionsIssue(exclusions?: WorkspaceExclusionsConfig): string | undefined {
+		const builtins = new Set(this._builtinRootExclusions().flatMap((set) => set.required.map((rule) => rule.name)));
+
+		const overridden = new Set<string>();
+		for (const [index, override] of (exclusions?.overrides ?? []).entries()) {
+			if (!builtins.has(override.name) || overridden.has(override.name)) {
+				return `exclusions.overrides.${index}.name`;
+			}
+			overridden.add(override.name);
+		}
+
+		const customs = new Set<string>();
+		for (const [index, custom] of (exclusions?.custom ?? []).entries()) {
+			if (builtins.has(custom.name) || customs.has(custom.name)) {
+				return `exclusions.custom.${index}.name`;
+			}
+			customs.add(custom.name);
+		}
+
+		return undefined;
+	}
+
+	private _status(report: ExclusionReport, name: string): ExclusionListEntry["status"] {
+		if (!report.exists) return "missing";
+		const issue = report.issues.find((candidate) => candidate.rule.name === name);
+		return issue === undefined ? "ok" : issue.kind;
 	}
 
 	/**

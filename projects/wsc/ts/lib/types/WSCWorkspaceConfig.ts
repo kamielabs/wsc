@@ -1,6 +1,7 @@
 import type { WSC_WORKSPACE_CONFIG_VERSION } from "@data";
 import type { PackageManagerName } from "@providers/PackageManager";
 import type { VersionControlName } from "@providers/VersionControl";
+import type { WorkspaceExclusionsConfig } from "@types";
 
 /**
  * Workspace configuration stored in `.ws/wsc.json`.
@@ -14,4 +15,6 @@ export type WSCWorkspaceConfig = {
 		/** Projects directory, relative to the workspace root. */
 		projects: string;
 	};
+	/** Workspace changes to the version control exclusions (optional). */
+	exclusions?: WorkspaceExclusionsConfig | undefined;
 };

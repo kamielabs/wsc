@@ -6,9 +6,14 @@ import type { WSCTextKey } from "@types";
  * - "error": the workspace is unsafe (e.g. node_modules would reach the remote).
  * - "warning": risky, but may be legitimate (e.g. a .env without secrets).
  *
- * Fixed for now: overridable later from `.ws/wsc.json`.
+ * Builtin severities are overridable from `.ws/wsc.json` (exclusions.overrides).
  */
 export type ExclusionSeverity = "error" | "warning";
+
+/**
+ * Severity a workspace can give to a builtin exclusion: "off" stops checking it.
+ */
+export type ExclusionOverrideSeverity = ExclusionSeverity | "off";
 
 /**
  * A path name that must not be versioned, whatever the version control.
@@ -60,4 +65,56 @@ export type ExclusionReport = {
 	file: string;
 	exists: boolean;
 	issues: ExclusionIssue[];
+};
+
+/**
+ * `.ws/wsc.json` exclusions.overrides entry: new severity of a builtin root exclusion.
+ */
+export type ExclusionOverride = {
+	name: string;
+	severity: ExclusionOverrideSeverity;
+};
+
+/**
+ * `.ws/wsc.json` exclusions.custom entry: exclusion required by the workspace itself.
+ */
+export type ExclusionCustom = ExclusionPattern & {
+	severity: ExclusionSeverity;
+};
+
+/**
+ * `.ws/wsc.json` exclusions section.
+ */
+export type WorkspaceExclusionsConfig = {
+	overrides?: ExclusionOverride[] | undefined;
+	custom?: ExclusionCustom[] | undefined;
+};
+
+/**
+ * Where an effective exclusion comes from.
+ *
+ * - "builtin": WSC or a provider, unchanged.
+ * - "override": builtin with a severity set by the workspace.
+ * - "custom": declared by the workspace.
+ */
+export type ExclusionSource = "builtin" | "override" | "custom";
+
+/**
+ * State of one exclusion in its exclusion file.
+ */
+export type ExclusionStatus = "ok" | "missing" | "reincluded" | "off";
+
+/**
+ * One line of `exclusions list`.
+ */
+export type ExclusionListEntry = {
+	/** Exclusion file, relative to the workspace root. */
+	file: string;
+	name: string;
+	directory: boolean;
+	severity: ExclusionOverrideSeverity;
+	source: ExclusionSource;
+	/** Title of the contributing set (WSC, pnpm, workspace...). */
+	origin: string;
+	status: ExclusionStatus;
 };

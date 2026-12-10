@@ -87,7 +87,7 @@ export const initModule = () => {
 			}
 		}));
 
-		const result = runtime.app.workspaces.check(loaded.root);
+		const result = runtime.app.workspaces.check(loaded.root, loaded.config);
 		if (!result.ok) {
 			return tools.message.throw(result.event, { values: { value: result.value } });
 		}

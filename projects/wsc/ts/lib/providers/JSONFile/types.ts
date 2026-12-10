@@ -2,6 +2,9 @@ import type { ValidationIssue } from "@providers/Validator";
 
 /**
  * Any value a JSON document can hold.
+ *
+ * An object member may be `undefined`: it is omitted when written
+ * (optional keys of typed documents), never read back.
  */
 export type JSONValue =
 	| string
@@ -9,7 +12,7 @@ export type JSONValue =
 	| boolean
 	| null
 	| JSONValue[]
-	| { [key: string]: JSONValue };
+	| { [key: string]: JSONValue | undefined };
 
 /**
  * Why a JSON file could not be read.

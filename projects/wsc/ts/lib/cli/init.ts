@@ -492,6 +492,16 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 					}
 				}
 			},
+			exclusions: {
+				description: "Manage the version control exclusions of the current Workspace",
+				aliases: ["ex", "excl"],
+				actions: {
+					list: {
+						aliases: ["ls", "l"],
+						description: "List the effective exclusions (builtin, overridden, custom) and their state"
+					}
+				}
+			},
 			config: {
 				description: "Configure WSC Core",
 				aliases: ["cfg", "settings"],
