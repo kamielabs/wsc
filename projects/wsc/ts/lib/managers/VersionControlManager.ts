@@ -1,7 +1,7 @@
 import { VersionControlManagerContext } from "@contexts";
 import { ManagedFileHeader } from "@data";
 import { VersionControlName } from "@providers/VersionControl";
-import { ExclusionReport, ExclusionSet } from "@types";
+import { ExclusionInspection, ExclusionPattern, ExclusionReport, ExclusionSet } from "@types";
 
 /**
  * Version control orchestration, whatever the version control.
@@ -72,5 +72,23 @@ export class VersionControlManager {
 			exists,
 			issues: ignore.check(content, sets.flatMap((set) => set.required))
 		};
+	}
+
+	/**
+	 * Inspects the exclusion file of a directory against patterns.
+	 * A missing file is inspected as empty.
+	 *
+	 * @returns the inspection, undefined when exclusions are unsupported.
+	 */
+	public inspectExclusions(dir: string, patterns: readonly ExclusionPattern[]): { file: string; exists: boolean; inspection: ExclusionInspection } | undefined {
+		const { fs, path, versionControl } = this._ctx.providers;
+		const ignore = versionControl.ignore;
+		if (ignore === undefined) return undefined;
+
+		const file = path.join(dir, ignore.fileName);
+		const exists = fs.exists(file);
+		const content = exists ? fs.readText(file) : "";
+
+		return { file, exists, inspection: ignore.inspect(content, patterns) };
 	}
 }

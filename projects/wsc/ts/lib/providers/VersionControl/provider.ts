@@ -1,5 +1,5 @@
 import type { VersionControlName } from "@providers/VersionControl";
-import type { ExclusionIssue, ExclusionRule, ExclusionSet } from "@types";
+import type { ExclusionInspection, ExclusionIssue, ExclusionPattern, ExclusionRule, ExclusionSet } from "@types";
 
 /**
  * Version Control Provider
@@ -51,4 +51,11 @@ export interface VersionControlIgnoreCapability {
 	 * Any other line is left alone and never reported.
 	 */
 	check(content: string, rules: readonly ExclusionRule[]): ExclusionIssue[];
+
+	/**
+	 * Inspects the content against patterns: how each pattern is applied,
+	 * and every meaningful line, flagged when it excludes one of the patterns.
+	 * Same matching rules as check().
+	 */
+	inspect(content: string, patterns: readonly ExclusionPattern[]): ExclusionInspection;
 }

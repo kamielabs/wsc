@@ -91,7 +91,16 @@ export type WorkspaceExclusionsConfig = {
 };
 
 /**
- * Where an effective exclusion comes from.
+ * How WSC knows an exclusion.
+ *
+ * - "managed": required by WSC, a provider or the workspace, with a severity, checked.
+ * - "recommended": written by WSC in its blocks, no severity, never checked.
+ * - "unmanaged": any other line of the exclusion file, never touched by WSC.
+ */
+export type ExclusionCategory = "managed" | "recommended" | "unmanaged";
+
+/**
+ * Where a managed exclusion comes from.
  *
  * - "builtin": WSC or a provider, unchanged.
  * - "override": builtin with a severity set by the workspace.
@@ -100,9 +109,41 @@ export type WorkspaceExclusionsConfig = {
 export type ExclusionSource = "builtin" | "override" | "custom";
 
 /**
- * State of one exclusion in its exclusion file.
+ * State of an exclusion in its exclusion file ("off": managed, not checked).
  */
 export type ExclusionStatus = "ok" | "missing" | "reincluded" | "off";
+
+/**
+ * How an exclusion file applies one pattern (lines are 1-based).
+ *
+ * - "ok": excluded, `line` is the line that excludes it.
+ * - "missing": nothing excludes it.
+ * - "reincluded": excluded, then included again at `line`.
+ */
+export type ExclusionCoverage =
+	| { state: "ok"; line: number }
+	| { state: "missing" }
+	| { state: "reincluded"; line: number };
+
+/**
+ * One meaningful line of an exclusion file (not blank, not a comment).
+ */
+export type ExclusionFileLine = {
+	line: number;
+	/** Line as written (trailing spaces removed). */
+	text: string;
+	/** The line excludes exactly one of the inspected patterns. */
+	known: boolean;
+};
+
+/**
+ * Inspection of an exclusion file content against patterns.
+ */
+export type ExclusionInspection = {
+	/** Same order as the inspected patterns. */
+	coverage: ExclusionCoverage[];
+	lines: ExclusionFileLine[];
+};
 
 /**
  * One line of `exclusions list`.
@@ -110,11 +151,18 @@ export type ExclusionStatus = "ok" | "missing" | "reincluded" | "off";
 export type ExclusionListEntry = {
 	/** Exclusion file, relative to the workspace root. */
 	file: string;
+	category: ExclusionCategory;
+	/** Pattern name, or the raw line for unmanaged entries. */
 	name: string;
 	directory: boolean;
-	severity: ExclusionOverrideSeverity;
-	source: ExclusionSource;
-	/** Title of the contributing set (WSC, pnpm, workspace...). */
-	origin: string;
-	status: ExclusionStatus;
+	/** Managed only. */
+	severity: ExclusionOverrideSeverity | undefined;
+	/** Managed only. */
+	source: ExclusionSource | undefined;
+	/** Title of the contributing set (WSC, pnpm, workspace...), undefined for unmanaged. */
+	origin: string | undefined;
+	/** Undefined for unmanaged entries. */
+	status: ExclusionStatus | undefined;
+	/** Line excluding (or re-including) the pattern, or the unmanaged line itself. */
+	line: number | undefined;
 };

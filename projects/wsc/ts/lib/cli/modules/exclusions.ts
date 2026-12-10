@@ -27,13 +27,16 @@ export const ExclusionsModule = () => {
 			return tools.message.throw(result.event, { values: { value: result.value } });
 		}
 
+		await tools.console.info(tools.i18n.text("exclusionsListRoot", { values: { root: result.root } }));
 		await tools.console.info(result.entries.map((entry) => ({
 			File: entry.file,
-			Name: entry.directory ? `${entry.name}/` : entry.name,
-			Severity: entry.severity,
-			Source: entry.source,
-			Origin: entry.origin,
-			Status: entry.status
+			Category: entry.category,
+			Name: entry.category !== "unmanaged" && entry.directory ? `${entry.name}/` : entry.name,
+			Severity: entry.severity ?? "-",
+			Source: entry.source ?? "-",
+			Origin: entry.origin ?? "-",
+			Status: entry.status ?? "-",
+			Line: entry.line === undefined ? "-" : String(entry.line)
 		})));
 	});
 

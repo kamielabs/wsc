@@ -25,7 +25,6 @@ import {
 	ExclusionListEntry,
 	ExclusionOverride,
 	ExclusionOverrideSeverity,
-	ExclusionReport,
 	ExclusionSet,
 	WorkspaceExclusionsConfig,
 	WSCheckResult,
@@ -184,10 +183,14 @@ export class WorkspacesManager {
 	}
 
 	/**
-	 * Lists every exclusion of the workspace with its effective severity,
-	 * its source and its state in the exclusion file. Read only.
+	 * Lists everything about the exclusion files of the workspace. Read only.
 	 *
-	 * Builtin exclusions turned "off" by the workspace are listed, not checked.
+	 * For each file (root, then `.ws/`):
+	 * - managed: required exclusions with their effective severity, source and
+	 *   state ("off" ones are listed, not checked);
+	 * - recommended: exclusions WSC writes in its blocks, informative state;
+	 * - unmanaged: every other meaningful line of the file, as written.
+	 *
 	 * The workspace configuration must have been validated with load() first.
 	 */
 	public exclusions(workspaceRoot: string, config: WSCWorkspaceConfig): WSExclusionsResult {
@@ -204,30 +207,64 @@ export class WorkspacesManager {
 		const entries: ExclusionListEntry[] = [];
 
 		for (const group of groups) {
-			const report = versionControl.checkExclusions(
-				group.dir,
-				group.overridable ? this._applyOverrides(group.sets, overrides) : group.sets
-			);
-			if (report === undefined) {
+			const managed = group.sets.flatMap((set) => set.required.map((rule) => ({ set, rule })));
+			const recommended = group.sets.flatMap((set) => set.recommended.map((pattern) => ({ set, pattern })));
+
+			const inspected = versionControl.inspectExclusions(group.dir, [
+				...managed.map((item) => item.rule),
+				...recommended.map((item) => item.pattern)
+			]);
+			if (inspected === undefined) {
 				return { ok: false, event: "versionControlExclusionsUnsupported", value: versionControl.name };
 			}
 
-			const file = path.relative(root, report.file);
+			const file = path.relative(root, inspected.file);
+			const coverage = inspected.inspection.coverage;
 
-			for (const set of group.sets) {
-				for (const rule of set.required) {
-					const override = group.overridable ? overrides.get(rule.name) : undefined;
-					const custom = set.title === CustomExclusionsTitle;
-					entries.push({
-						file,
-						name: rule.name,
-						directory: rule.directory,
-						severity: override ?? rule.severity,
-						source: custom ? "custom" : override === undefined ? "builtin" : "override",
-						origin: set.title,
-						status: override === "off" ? "off" : this._status(report, rule.name)
-					});
-				}
+			managed.forEach(({ set, rule }, index) => {
+				const override = group.overridable ? overrides.get(rule.name) : undefined;
+				const covered = coverage[index] ?? { state: "missing" };
+				entries.push({
+					file,
+					category: "managed",
+					name: rule.name,
+					directory: rule.directory,
+					severity: override ?? rule.severity,
+					source: set.title === CustomExclusionsTitle ? "custom" : override === undefined ? "builtin" : "override",
+					origin: set.title,
+					status: override === "off" ? "off" : covered.state,
+					line: covered.state === "missing" ? undefined : covered.line
+				});
+			});
+
+			recommended.forEach(({ set, pattern }, index) => {
+				const covered = coverage[managed.length + index] ?? { state: "missing" };
+				entries.push({
+					file,
+					category: "recommended",
+					name: pattern.name,
+					directory: pattern.directory,
+					severity: undefined,
+					source: undefined,
+					origin: set.title,
+					status: covered.state,
+					line: covered.state === "missing" ? undefined : covered.line
+				});
+			});
+
+			for (const line of inspected.inspection.lines) {
+				if (line.known) continue;
+				entries.push({
+					file,
+					category: "unmanaged",
+					name: line.text,
+					directory: false,
+					severity: undefined,
+					source: undefined,
+					origin: undefined,
+					status: undefined,
+					line: line.line
+				});
 			}
 		}
 
@@ -461,12 +498,6 @@ export class WorkspacesManager {
 		}
 
 		return undefined;
-	}
-
-	private _status(report: ExclusionReport, name: string): ExclusionListEntry["status"] {
-		if (!report.exists) return "missing";
-		const issue = report.issues.find((candidate) => candidate.rule.name === name);
-		return issue === undefined ? "ok" : issue.kind;
 	}
 
 	/**

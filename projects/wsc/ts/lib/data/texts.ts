@@ -44,5 +44,6 @@ export const WSC_TEXTS = {
 	exclusionReasonCustom: "required by the workspace configuration (.ws/wsc.json)",
 
 	// Exclusions list
-	exclusionsListRequest: "Exclusions of workspace: {workspace}"
+	exclusionsListRequest: "Exclusions of workspace: {workspace}",
+	exclusionsListRoot: "Exclusions of workspace {root}"
 } as const satisfies Record<string, string>;

@@ -11,6 +11,8 @@ export type VersionControlName = (typeof VersionControlNames)[number];
 export type GitIgnoreLine = {
 	/** 1-based line number in the file. */
 	number: number;
+	/** Line as written, trailing spaces removed. */
+	text: string;
 	/** Line starts with "!" (re-includes). */
 	negated: boolean;
 	/** Normalized pattern. */

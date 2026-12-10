@@ -3,7 +3,7 @@ import type {
 	VersionControlIgnoreCapability,
 	VersionControlProvider
 } from "@providers/VersionControl";
-import type { ExclusionIssue, ExclusionPattern, ExclusionRule, ExclusionSet } from "@types";
+import type { ExclusionCoverage, ExclusionInspection, ExclusionIssue, ExclusionPattern, ExclusionRule, ExclusionSet } from "@types";
 
 /**
  * git implementation of VersionControlProvider.
@@ -44,42 +44,61 @@ export class GitProvider implements VersionControlProvider, VersionControlIgnore
 		return [`# ${header}`, "", blocks.join("\n\n"), ""].join("\n");
 	}
 
-	/**
-	 * Lines are applied in order, like git does: a later `!` line
-	 * re-includes, a later positive line ignores again.
-	 */
 	public check(content: string, rules: readonly ExclusionRule[]): ExclusionIssue[] {
 		const lines = GitProvider._parse(content);
 		const issues: ExclusionIssue[] = [];
 
 		for (const rule of rules) {
-			const expected = GitProvider._normalize(GitProvider._pattern(rule));
-			const matcher = GitProvider._toRegExp(expected);
-			let ignored = false;
-			let reincludedAt: number | undefined;
-
-			for (const line of lines) {
-				if (!line.negated && line.pattern === expected) {
-					ignored = true;
-					reincludedAt = undefined;
-				} else if (
-					line.negated
-					&& ignored
-					&& (line.pattern === expected || (!GitProvider._hasGlob(line.pattern) && matcher.test(line.pattern)))
-				) {
-					ignored = false;
-					reincludedAt = line.number;
-				}
-			}
-
-			if (ignored) continue;
-
-			issues.push(reincludedAt === undefined
+			const coverage = GitProvider._cover(lines, rule);
+			if (coverage.state === "ok") continue;
+			issues.push(coverage.state === "missing"
 				? { rule, kind: "missing" }
-				: { rule, kind: "reincluded", line: reincludedAt });
+				: { rule, kind: "reincluded", line: coverage.line });
 		}
 
 		return issues;
+	}
+
+	public inspect(content: string, patterns: readonly ExclusionPattern[]): ExclusionInspection {
+		const lines = GitProvider._parse(content);
+		const expected = new Set(patterns.map((pattern) => GitProvider._normalize(GitProvider._pattern(pattern))));
+
+		return {
+			coverage: patterns.map((pattern) => GitProvider._cover(lines, pattern)),
+			lines: lines.map((line) => ({
+				line: line.number,
+				text: line.text,
+				known: !line.negated && expected.has(line.pattern)
+			}))
+		};
+	}
+
+	/**
+	 * Lines are applied in order, like git does: a later `!` line
+	 * re-includes, a later positive line ignores again.
+	 */
+	private static _cover(lines: readonly GitIgnoreLine[], pattern: ExclusionPattern): ExclusionCoverage {
+		const expected = GitProvider._normalize(GitProvider._pattern(pattern));
+		const matcher = GitProvider._toRegExp(expected);
+		let ignoredAt: number | undefined;
+		let reincludedAt: number | undefined;
+
+		for (const line of lines) {
+			if (!line.negated && line.pattern === expected) {
+				ignoredAt = line.number;
+				reincludedAt = undefined;
+			} else if (
+				line.negated
+				&& ignoredAt !== undefined
+				&& (line.pattern === expected || (!GitProvider._hasGlob(line.pattern) && matcher.test(line.pattern)))
+			) {
+				ignoredAt = undefined;
+				reincludedAt = line.number;
+			}
+		}
+
+		if (ignoredAt !== undefined) return { state: "ok", line: ignoredAt };
+		return reincludedAt === undefined ? { state: "missing" } : { state: "reincluded", line: reincludedAt };
 	}
 
 	/**
@@ -103,6 +122,7 @@ export class GitProvider implements VersionControlProvider, VersionControlIgnore
 
 			parsed.push({
 				number: index + 1,
+				text,
 				negated,
 				pattern: GitProvider._normalize(unescaped)
 			});
