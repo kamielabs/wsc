@@ -5,6 +5,7 @@ export * from "./LangTypes";
 export * from "./LoggerTypes";
 export * from "./WSCAppTypes";
 export * from "./WSCConfig";
+export * from "./WSCConfirmation";
 export * from "./WSCExclusions";
 export * from "./WSCGlobalConfig";
 export * from "./WSCTargets";

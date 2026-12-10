@@ -45,6 +45,7 @@ export const globalOptionsHook = () => {
 		const consoleSettings: Required<ConsoleManagerSettings> = { ...options.console };
 
 		runtime.app.data.config.console = consoleSettings;
+		runtime.app.data.yes = options.wsc.yes;
 		runtime.app.console.updateSettings(consoleSettings);
 		await tools.outputs.set(runtime.app.console.print, {
 			channel: "default",

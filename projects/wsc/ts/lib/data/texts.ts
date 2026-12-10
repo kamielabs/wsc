@@ -14,6 +14,17 @@ export const WSC_TEXTS = {
 	targetResolvedWorkspace: "Target resolved: [workspace] {workspace}",
 	targetResolvedProject: "Target resolved: [project] {project} (workspace: {workspace})",
 
+	// Confirmation (C2): questions end with the accepted answers, "no" by default
+	confirmedByYes: "Confirmed by --yes",
+	confirmedByUser: "Confirmed by the user",
+	confirmWorkspaceInit: "Create workspace \"{name}\" in {root} (projects: {projects})? [y/N]",
+	confirmExclusionSet: "Set exclusion \"{name}\" to {value} in {file}? [y/N]",
+	confirmExclusionAdd: "Add custom exclusion \"{name}\" ({value}) to {file}? [y/N]",
+	confirmExclusionRemove: "Remove exclusion \"{name}\" from {file}? [y/N]",
+	confirmExclusionsSync: "Apply these changes to {count} file(s)? [y/N]",
+	confirmGlobalConfigSet: "Set {name} ({env}) to \"{value}\" in {file}? [y/N]",
+	confirmGlobalConfigReset: "Reset every setting to its default value in {file}? [y/N]",
+
 	// Module config
 	configTargetGlobal: "Target: Global Config",
 	configTargetWorkspace: "Target: Workspace Config {file}",

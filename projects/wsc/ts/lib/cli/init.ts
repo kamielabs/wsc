@@ -387,6 +387,30 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				scope: CoreEventScope.app,
 				template: "Log file could not be written, logging is disabled for this run: {file} ({detail})"
 			},
+			confirmationRequired: {
+				name: "confirmation.required",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Confirmation required but nobody can be asked (quiet console or no interactive terminal): run again with -y/--yes before the module, nothing was written"
+			},
+			confirmationDeclined: {
+				name: "confirmation.declined",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Aborted, nothing was written"
+			},
+			globalConfigResetDone: {
+				name: "global.config.reset.done",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.info,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Global configuration reset to defaults: {file}"
+			},
 			sandboxInvalidPath: {
 				name: "sandbox.invalid.path",
 				phase: CoreEventPhase.runtime,
@@ -472,6 +496,16 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 						short: "t",
 						aliases: ["tp"],
 						valueHint: "<path>"
+					}]
+				},
+				// Script mode: every change is confirmed without asking.
+				yes: {
+					env: GlobalConfigEnv.yes,
+					default: false,
+					cli: [{
+						long: "yes",
+						short: "y",
+						value: true
 					}]
 				}
 			},
@@ -675,20 +709,6 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 						aliases: ["i"],
 						description: "Init a new WSC Workspace",
 						options: {
-							noInteractive: {
-								description: "Init with default configuration and perform action silently, no user interaction",
-								long: "no-interactive",
-								short: "y",
-								aliases: ["yes"],
-								value: true
-							},
-							forceInteractive: {
-								description: "Force User Interactions before any init action",
-								long: "interactive",
-								short: "i",
-								aliases: ["ask"],
-								value: true
-							},
 							name: {
 								description: "Defines Workspace name",
 								long: "name",
@@ -770,28 +790,10 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 					},
 					set: {
 						description: "Update Persistent WSC Setting",
-						options: {
-							script: {
-								long: "script",
-								short: "s",
-								aliases: ["yes", "y"],
-								description: "Do not ask for confirmation while overriding a persisted setting",
-								value: true
-							}
-						},
 						argsHint: ["<key> <value>"]
 					},
 					reset: {
-						description: "Reset settings to default of current target",
-						options: {
-							script: {
-								long: "script",
-								short: "s",
-								aliases: ["yes", "y"],
-								description: "Do not ask for confirmation before reseting settings",
-								value: true
-							}
-						}
+						description: "Reset settings to default of current target"
 					}
 				}
 			},

@@ -1,5 +1,5 @@
 import { cli } from "@app";
-import { targetWorkspace } from "@helpers";
+import { confirmChange, targetWorkspace } from "@helpers";
 
 export const initModule = () => {
 	cli.hooks().onModuleAction("workspaces", "init", async ({ tools, runtime, options }) => {
@@ -26,14 +26,29 @@ export const initModule = () => {
 		const projectsOption = typeof options["projects-path"] === "string" ? options["projects-path"] : "projects";
 
 		// Defaults: root = WSC working directory, name = root directory name (manager).
-		const result = runtime.app.workspaces.init({
+		const request = {
 			cwd: runtime.app.data.cwd,
 			root: tools.paths.resolve(rootOption),
 			name: nameOption,
 			projectsPath: projectsOption,
 			sandbox: runtime.app.data.sandbox
-		});
+		};
 
+		// Validate first (nothing created), confirm, then create.
+		const plan = runtime.app.workspaces.init({ ...request, dryRun: true });
+		if (!plan.ok) {
+			return tools.message.throw(plan.event, { values: { value: plan.value } });
+		}
+
+		const confirmation = await confirmChange(runtime.app, tools.i18n.text("confirmWorkspaceInit", {
+			values: { name: plan.config.name, root: plan.root, projects: plan.config.paths.projects }
+		}));
+		if (!confirmation.ok) {
+			return tools.message.throw(confirmation.event);
+		}
+		await tools.console.debug(tools.i18n.text(confirmation.by === "yes" ? "confirmedByYes" : "confirmedByUser"));
+
+		const result = runtime.app.workspaces.init({ ...request, dryRun: false });
 		if (!result.ok) {
 			return tools.message.throw(result.event, { values: { value: result.value } });
 		}

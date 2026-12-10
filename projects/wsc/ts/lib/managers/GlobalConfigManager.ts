@@ -116,7 +116,8 @@ export class GlobalConfigManager {
 	 * Persist one configuration value.
 	 *
 	 * The whole file is validated with the new value first:
-	 * nothing is written when it would become invalid.
+	 * nothing is written when it would become invalid, nor when `dryRun`
+	 * (validation only).
 	 */
 	public set(
 		file: string,
@@ -124,6 +125,7 @@ export class GlobalConfigManager {
 		entries: GlobalConfigEntries,
 		name: string,
 		value: string,
+		dryRun: boolean,
 	): GlobalConfigSetResult {
 
 		const entry = entries.find((entry) => entry.key === name);
@@ -145,6 +147,10 @@ export class GlobalConfigManager {
 		const candidate: GlobalConfigValues = { ...current.value, [entry.env]: value };
 		if (!this._ctx.providers.validator.validate(schemas.file, candidate).ok) {
 			return { ok: false, event: "globalConfigSetInvalidValue", name, value };
+		}
+
+		if (dryRun) {
+			return { ok: true, event: "globalConfigSetDone", name, env: entry.env, value, file, entries };
 		}
 
 		this._ctx.providers.env.set(

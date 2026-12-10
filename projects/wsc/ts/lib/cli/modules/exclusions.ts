@@ -1,5 +1,5 @@
 import { cli } from "@app";
-import { targetWorkspace } from "@helpers";
+import { confirmChange, targetWorkspace } from "@helpers";
 import { WSExclusionChange } from "@types";
 
 export const ExclusionsModule = () => {
@@ -65,7 +65,24 @@ export const ExclusionsModule = () => {
 			return tools.message.throw(loaded.event, { values: { file: loaded.file, detail: loaded.detail } });
 		}
 
-		const result = runtime.app.workspaces.changeExclusions(loaded.root, loaded.config, request);
+		// Validate first (nothing written), confirm, then write.
+		const plan = runtime.app.workspaces.changeExclusions(loaded.root, loaded.config, request, true);
+		if (!plan.ok) {
+			return tools.message.throw(plan.event, {
+				values: { name: plan.name, value: plan.value, file: plan.file, detail: "exclusions" }
+			});
+		}
+
+		const confirmation = await confirmChange(runtime.app, tools.i18n.text(
+			"confirmExclusionSet",
+			{ values: { name: plan.name, value: plan.value, file: plan.file } }
+		));
+		if (!confirmation.ok) {
+			return tools.message.throw(confirmation.event);
+		}
+		await tools.console.debug(tools.i18n.text(confirmation.by === "yes" ? "confirmedByYes" : "confirmedByUser"));
+
+		const result = runtime.app.workspaces.changeExclusions(loaded.root, loaded.config, request, false);
 		if (!result.ok) {
 			return tools.message.throw(result.event, {
 				values: { name: result.name, value: result.value, file: result.file, detail: "exclusions" }
@@ -102,7 +119,24 @@ export const ExclusionsModule = () => {
 			return tools.message.throw(loaded.event, { values: { file: loaded.file, detail: loaded.detail } });
 		}
 
-		const result = runtime.app.workspaces.changeExclusions(loaded.root, loaded.config, request);
+		// Validate first (nothing written), confirm, then write.
+		const plan = runtime.app.workspaces.changeExclusions(loaded.root, loaded.config, request, true);
+		if (!plan.ok) {
+			return tools.message.throw(plan.event, {
+				values: { name: plan.name, value: plan.value, file: plan.file, detail: "exclusions" }
+			});
+		}
+
+		const confirmation = await confirmChange(runtime.app, tools.i18n.text(
+			"confirmExclusionAdd",
+			{ values: { name: plan.name, value: plan.value, file: plan.file } }
+		));
+		if (!confirmation.ok) {
+			return tools.message.throw(confirmation.event);
+		}
+		await tools.console.debug(tools.i18n.text(confirmation.by === "yes" ? "confirmedByYes" : "confirmedByUser"));
+
+		const result = runtime.app.workspaces.changeExclusions(loaded.root, loaded.config, request, false);
 		if (!result.ok) {
 			return tools.message.throw(result.event, {
 				values: { name: result.name, value: result.value, file: result.file, detail: "exclusions" }
@@ -139,7 +173,24 @@ export const ExclusionsModule = () => {
 			return tools.message.throw(loaded.event, { values: { file: loaded.file, detail: loaded.detail } });
 		}
 
-		const result = runtime.app.workspaces.changeExclusions(loaded.root, loaded.config, request);
+		// Validate first (nothing written), confirm, then write.
+		const plan = runtime.app.workspaces.changeExclusions(loaded.root, loaded.config, request, true);
+		if (!plan.ok) {
+			return tools.message.throw(plan.event, {
+				values: { name: plan.name, value: plan.value, file: plan.file, detail: "exclusions" }
+			});
+		}
+
+		const confirmation = await confirmChange(runtime.app, tools.i18n.text(
+			"confirmExclusionRemove",
+			{ values: { name: plan.name, value: plan.value, file: plan.file } }
+		));
+		if (!confirmation.ok) {
+			return tools.message.throw(confirmation.event);
+		}
+		await tools.console.debug(tools.i18n.text(confirmation.by === "yes" ? "confirmedByYes" : "confirmedByUser"));
+
+		const result = runtime.app.workspaces.changeExclusions(loaded.root, loaded.config, request, false);
 		if (!result.ok) {
 			return tools.message.throw(result.event, {
 				values: { name: result.name, value: result.value, file: result.file, detail: "exclusions" }
@@ -172,13 +223,15 @@ export const ExclusionsModule = () => {
 		}
 
 		const dryRun = options["dry-run"] === true;
-		const result = runtime.app.workspaces.syncExclusions(loaded.root, loaded.config, dryRun);
-		if (!result.ok) {
-			return tools.message.throw(result.event, { values: { value: result.value } });
+
+		// Always plan first (nothing written): the plan is what the user confirms.
+		const plan = runtime.app.workspaces.syncExclusions(loaded.root, loaded.config, true);
+		if (!plan.ok) {
+			return tools.message.throw(plan.event, { values: { value: plan.value } });
 		}
 
 		let count = 0;
-		for (const report of result.reports) {
+		for (const report of plan.reports) {
 			if (!report.changed) {
 				await tools.console.debug(tools.i18n.text("exclusionsSyncFileUnchanged", { values: { file: report.file } }));
 				continue;
@@ -197,8 +250,27 @@ export const ExclusionsModule = () => {
 			}
 		}
 
-		await tools.message.info(dryRun ? "exclusionsSyncDryRun" : "exclusionsSyncDone", {
-			values: { count: String(count), root: result.root }
+		// Dry run, or nothing to write: no confirmation needed.
+		if (dryRun || count === 0) {
+			await tools.message.info(dryRun ? "exclusionsSyncDryRun" : "exclusionsSyncDone", {
+				values: { count: String(count), root: plan.root }
+			});
+			return;
+		}
+
+		const confirmation = await confirmChange(runtime.app, tools.i18n.text("confirmExclusionsSync", { values: { count: String(count) } }));
+		if (!confirmation.ok) {
+			return tools.message.throw(confirmation.event);
+		}
+		await tools.console.debug(tools.i18n.text(confirmation.by === "yes" ? "confirmedByYes" : "confirmedByUser"));
+
+		const result = runtime.app.workspaces.syncExclusions(loaded.root, loaded.config, false);
+		if (!result.ok) {
+			return tools.message.throw(result.event, { values: { value: result.value } });
+		}
+
+		await tools.message.info("exclusionsSyncDone", {
+			values: { count: String(result.reports.filter((report) => report.changed).length), root: result.root }
 		});
 	});
 }

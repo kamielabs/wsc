@@ -1,9 +1,14 @@
 import { ConsoleManager, GlobalConfigManager, LoggerManager, TargetManager, WorkspacesManager } from "@managers"
+import type { PromptProvider } from "@providers/Prompt"
 import { ConsoleManagerSettings, GlobalConfigEntries, LoggerManagerSettings, WSCTarget } from "@types"
 
 export type WSCAppType = {
 	console: ConsoleManager;
 	logger: LoggerManager;
+	/**
+	 * Terminal prompt, used only through the confirmChange helper.
+	 */
+	prompt: PromptProvider;
 	config: {
 		global: GlobalConfigManager;
 	};
@@ -20,6 +25,10 @@ export type WSCAppType = {
 		 */
 		sandbox?: string | undefined;
 		target?: WSCTarget;
+		/**
+		 * --yes global (script mode): every change is confirmed without asking.
+		 */
+		yes: boolean;
 		config: {
 			globalFile: string;
 			global: GlobalConfigEntries;

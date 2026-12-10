@@ -6,6 +6,7 @@ import { FsNodeProvider } from "@providers/FS";
 import { JSONFileNodeProvider } from "@providers/JSONFile";
 import { LogFileNodeProvider } from "@providers/LogFile";
 import { PnpmProvider } from "@providers/PackageManager";
+import { PromptNodeProvider } from "@providers/Prompt";
 import { PathNodeProvider } from "@providers/Path";
 import { SystemNodeProvider } from "@providers/System";
 import { ZodValidatorProvider } from "@providers/Validator";
@@ -73,6 +74,7 @@ const globalCfgMgrCtx: GlobalConfigManagerContext = {
 export const WSCApp: WSCAppType = {
 	console,
 	logger,
+	prompt: PromptNodeProvider.create(),
 	config: {
 		global: GlobalConfigManager.create(globalCfgMgrCtx)
 	},
@@ -97,6 +99,7 @@ export const WSCApp: WSCAppType = {
 	}),
 	data: {
 		cwd: '',
+		yes: false,
 		config: {
 			globalFile: '',
 			global: [],

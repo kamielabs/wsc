@@ -108,13 +108,6 @@ export class WorkspacesManager {
 			}
 		}
 
-		// 2. Creation
-		const created: string[] = [];
-		const wsDir = path.join(root, WorkspaceMarker);
-		const stateDir = path.join(wsDir, WorkspaceStateDir);
-		const configFile = path.join(wsDir, WorkspaceConfigFile);
-		const envFile = path.join(root, WorkspaceEnvFile);
-
 		const config: WSCWorkspaceConfig = {
 			version: WSC_WORKSPACE_CONFIG_VERSION,
 			name,
@@ -124,6 +117,17 @@ export class WorkspacesManager {
 				projects: projectsRelative
 			}
 		};
+
+		if (request.dryRun) {
+			return { ok: true, root, config, created: [] };
+		}
+
+		// 2. Creation
+		const created: string[] = [];
+		const wsDir = path.join(root, WorkspaceMarker);
+		const stateDir = path.join(wsDir, WorkspaceStateDir);
+		const configFile = path.join(wsDir, WorkspaceConfigFile);
+		const envFile = path.join(root, WorkspaceEnvFile);
 
 		fs.ensureDir(stateDir);
 		if (!rootExists) created.push(root);
@@ -321,11 +325,11 @@ export class WorkspacesManager {
 	 * Changes the workspace exclusions in `.ws/wsc.json`.
 	 *
 	 * The new configuration is fully validated before being written:
-	 * nothing is written on failure. Empty lists, and an empty exclusions
+	 * nothing is written on failure, nor when `dryRun` (validation only). Empty lists, and an empty exclusions
 	 * section, are removed. The exclusion file itself is not touched.
 	 * The workspace configuration must have been validated with load() first.
 	 */
-	public changeExclusions(workspaceRoot: string, config: WSCWorkspaceConfig, change: WSExclusionChange): WSExclusionChangeResult {
+	public changeExclusions(workspaceRoot: string, config: WSCWorkspaceConfig, change: WSExclusionChange, dryRun: boolean): WSExclusionChangeResult {
 		const { json, path, validator } = this._ctx.providers;
 		const root = path.resolve(workspaceRoot);
 		const file = path.join(root, WorkspaceMarker, WorkspaceConfigFile);
@@ -406,7 +410,7 @@ export class WorkspacesManager {
 			return fail("workspaceConfigInvalid");
 		}
 
-		json.write(file, next);
+		if (!dryRun) json.write(file, next);
 		return { ok: true, event: done, name, value: severity, file };
 	}
 

@@ -1,5 +1,5 @@
 import { cli } from "@app";
-import { flattenConfig, targetWorkspace } from "@helpers";
+import { confirmChange, flattenConfig, targetWorkspace } from "@helpers";
 
 export const ConfigModule = () => {
 
@@ -101,14 +101,28 @@ export const ConfigModule = () => {
 						return tools.message.throw("globalConfigSetArgsMissing");
 					}
 
-					const result = runtime.app.config.global.set(
-						tools.paths.resolve(runtime.app.data.config.globalFile),
-						runtime.stage.name,
-						runtime.app.data.config.global,
-						setting,
-						value
-					);
+					const file = tools.paths.resolve(runtime.app.data.config.globalFile);
+					const entries = runtime.app.data.config.global;
 
+					// Validate first (nothing written), confirm, then write.
+					const plan = runtime.app.config.global.set(file, runtime.stage.name, entries, setting, value, true);
+					if (!plan.ok) {
+						return tools.message.throw(plan.event, {
+							values: "file" in plan
+								? { name: plan.name, value: plan.value, file: plan.file, detail: plan.detail }
+								: { name: plan.name, value: plan.value }
+						});
+					}
+
+					const confirmation = await confirmChange(runtime.app, tools.i18n.text("confirmGlobalConfigSet", {
+						values: { name: plan.name, env: plan.env, value: plan.value, file: plan.file }
+					}));
+					if (!confirmation.ok) {
+						return tools.message.throw(confirmation.event);
+					}
+					await tools.console.debug(tools.i18n.text(confirmation.by === "yes" ? "confirmedByYes" : "confirmedByUser"));
+
+					const result = runtime.app.config.global.set(file, runtime.stage.name, entries, setting, value, false);
 					if (!result.ok) {
 						return tools.message.throw(result.event, {
 							values: "file" in result
@@ -141,10 +155,16 @@ export const ConfigModule = () => {
 
 			switch (target.target) {
 				case "[global]": {
-					runtime.app.config.global.reset(
-						tools.paths.resolve(runtime.app.data.config.globalFile),
-						runtime.app.data.config.global,
-					);
+					const file = tools.paths.resolve(runtime.app.data.config.globalFile);
+
+					const confirmation = await confirmChange(runtime.app, tools.i18n.text("confirmGlobalConfigReset", { values: { file } }));
+					if (!confirmation.ok) {
+						return tools.message.throw(confirmation.event);
+					}
+					await tools.console.debug(tools.i18n.text(confirmation.by === "yes" ? "confirmedByYes" : "confirmedByUser"));
+
+					runtime.app.config.global.reset(file, runtime.app.data.config.global);
+					await tools.message.info("globalConfigResetDone", { values: { file } });
 					return;
 				}
 				default: {

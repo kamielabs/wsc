@@ -14,6 +14,8 @@ export type WSInitRequest = {
 	projectsPath: string;
 	/** Sandbox root, never exceeded when sandboxed. */
 	sandbox: string | undefined;
+	/** Validate only: nothing is created, `created` is empty. */
+	dryRun: boolean;
 };
 
 /**
