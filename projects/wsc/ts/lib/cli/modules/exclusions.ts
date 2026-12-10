@@ -27,7 +27,7 @@ export const ExclusionsModule = () => {
 			return tools.message.throw(result.event, { values: { value: result.value } });
 		}
 
-		await tools.console.info(tools.i18n.text("exclusionsListRoot", { values: { root: result.root } }));
+		await tools.console.info(tools.i18n.text("exclusionsListRoot", { values: { root: result.root } }), { channel: "default" });
 		await tools.console.info(result.entries.map((entry) => ({
 			File: entry.file,
 			Category: entry.category,
@@ -37,7 +37,7 @@ export const ExclusionsModule = () => {
 			Origin: entry.origin ?? "-",
 			Status: entry.status ?? "-",
 			Line: entry.line === undefined ? "-" : String(entry.line)
-		})), { prefix: false });
+		})), { channel: "default", prefix: false });
 	});
 
 	cli.hooks().onModuleAction("exclusions", "set", async ({ tools, runtime, args }) => {

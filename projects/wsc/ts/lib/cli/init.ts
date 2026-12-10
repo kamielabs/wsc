@@ -379,6 +379,14 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				scope: CoreEventScope.app,
 				template: "Action \"{action}\" is not available for target {target}"
 			},
+			loggerWriteFailed: {
+				name: "logger.write.failed",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.warning,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Log file could not be written, logging is disabled for this run: {file} ({detail})"
+			},
 			sandboxInvalidPath: {
 				name: "sandbox.invalid.path",
 				phase: CoreEventPhase.runtime,

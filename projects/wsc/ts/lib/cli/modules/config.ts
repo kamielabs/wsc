@@ -31,7 +31,7 @@ export const ConfigModule = () => {
 							Key: entry.key,
 							"Environment Variable": entry.env,
 							Persisted: String(entry.file ?? ""),
-						})), { prefix: false });
+						})), { channel: "default", prefix: false });
 						return;
 					}
 
@@ -42,7 +42,7 @@ export const ConfigModule = () => {
 						});
 					}
 
-					await tools.console.info(entry, { prefix: false });
+					await tools.console.info(entry, { channel: "default", prefix: false });
 					return;
 				}
 
@@ -66,7 +66,7 @@ export const ConfigModule = () => {
 						await tools.console.info(settings.map((setting) => ({
 							Key: setting.key,
 							Value: setting.value
-						})), { prefix: false });
+						})), { channel: "default", prefix: false });
 						return;
 					}
 
@@ -77,7 +77,7 @@ export const ConfigModule = () => {
 						});
 					}
 
-					await tools.console.info({ Key: setting.key, Value: setting.value }, { prefix: false });
+					await tools.console.info({ Key: setting.key, Value: setting.value }, { channel: "default", prefix: false });
 					return;
 				}
 			}

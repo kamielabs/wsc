@@ -30,6 +30,10 @@ export class FsNodeProvider implements FsProvider {
 		fs.writeFileSync(target, content, "utf8");
 	}
 
+	public appendText(target: string, content: string): void {
+		fs.appendFileSync(target, content, "utf8");
+	}
+
 	public ensureDir(target: string): void {
 		fs.mkdirSync(path.resolve(target), {
 			recursive: true,

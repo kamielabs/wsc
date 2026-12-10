@@ -7,6 +7,7 @@
  * - Check file and directory existence.
  * - Read text files.
  * - Write text files.
+ * - Append to text files.
  * - Create directories.
  * - Set permissions.
  *
@@ -37,6 +38,13 @@ export interface FsProvider {
 	 * the implementation documents otherwise.
 	 */
 	writeText(path: string, content: string): void;
+
+	/**
+	 * Appends UTF-8 text to a file, creating it when missing.
+	 *
+	 * Parent directories are expected to exist.
+	 */
+	appendText(path: string, content: string): void;
 
 	/**
 	 * Creates a directory recursively if needed.

@@ -1,9 +1,10 @@
 import { GlobalConfigManagerContext } from "@contexts";
-import { ConsoleDefaultSettings } from "@data";
-import { ConsoleManager, GlobalConfigManager, TargetManager, VersionControlManager, WorkspacesManager } from "@managers";
+import { ConsoleDefaultSettings, LoggerDefaultSettings } from "@data";
+import { ConsoleManager, GlobalConfigManager, LoggerManager, TargetManager, VersionControlManager, WorkspacesManager } from "@managers";
 import { ENVFileNodeProvider } from "@providers/ENVFile";
 import { FsNodeProvider } from "@providers/FS";
 import { JSONFileNodeProvider } from "@providers/JSONFile";
+import { LogFileNodeProvider } from "@providers/LogFile";
 import { PnpmProvider } from "@providers/PackageManager";
 import { PathNodeProvider } from "@providers/Path";
 import { SystemNodeProvider } from "@providers/System";
@@ -17,6 +18,17 @@ const validator = ZodValidatorProvider.create();
 const system = SystemNodeProvider.create();
 
 const console = ConsoleManager.create();
+
+const logger = LoggerManager.create({
+	providers: {
+		logFile: LogFileNodeProvider.create({
+			providers: {
+				fs,
+				path,
+			},
+		}),
+	},
+});
 
 const env = ENVFileNodeProvider.create({
 	providers: {
@@ -60,6 +72,7 @@ const globalCfgMgrCtx: GlobalConfigManagerContext = {
 
 export const WSCApp: WSCAppType = {
 	console,
+	logger,
 	config: {
 		global: GlobalConfigManager.create(globalCfgMgrCtx)
 	},
@@ -87,7 +100,8 @@ export const WSCApp: WSCAppType = {
 		config: {
 			globalFile: '',
 			global: [],
-			console: { ...ConsoleDefaultSettings }
+			console: { ...ConsoleDefaultSettings },
+			log: { ...LoggerDefaultSettings }
 		}
 	}
 }

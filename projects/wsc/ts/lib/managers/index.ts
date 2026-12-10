@@ -3,6 +3,7 @@
 export * from "./ConsoleManager";
 export * from "./DevLangManager";
 export * from "./GlobalConfigManager";
+export * from "./LoggerManager";
 export * from "./TargetManager";
 export * from "./VersionControlManager";
 export * from "./WorkspacesManager";

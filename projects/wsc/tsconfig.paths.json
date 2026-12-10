@@ -23,6 +23,7 @@
 			"@providers/Path": [ "ts/lib/providers/Path" ],
 			"@providers/System": [ "ts/lib/providers/System" ],
 			"@providers/JSONFile": [ "ts/lib/providers/JSONFile" ],
+			"@providers/LogFile": [ "ts/lib/providers/LogFile" ],
 			"@providers/PackageManager": [ "ts/lib/providers/PackageManager" ],
 			"@providers/Validator": [ "ts/lib/providers/Validator" ],
 			"@providers/VersionControl": [ "ts/lib/providers/VersionControl" ]

@@ -2,6 +2,7 @@
 
 export * from "./ConsoleTypes";
 export * from "./LangTypes";
+export * from "./LoggerTypes";
 export * from "./WSCAppTypes";
 export * from "./WSCConfig";
 export * from "./WSCExclusions";

@@ -1,10 +1,33 @@
 import { cli } from "@app"
-import { ConsoleManagerSettings, TargetResolution } from "@types";
+import { ConsoleManagerSettings, LoggerManagerSettings, TargetResolution } from "@types";
 
 export const globalOptionsHook = () => {
 
 
 	cli.hooks().onGlobals(async ({ runtime, options, tools }) => {
+
+		// Logger first: everything below, config errors included, is logged.
+		// Earlier events (stage, parsing) are replayed: those not yet dispatched on "log".
+		const logSettings: Required<LoggerManagerSettings> = {
+			...options.log,
+			file: tools.paths.resolve(options.log.file)
+		};
+
+		runtime.app.data.config.log = logSettings;
+		runtime.app.logger.updateSettings(logSettings);
+		if (logSettings.enabled) {
+			runtime.app.logger.onWriteFailed(async (failure) => {
+				await tools.message.warn("loggerWriteFailed", {
+					values: { file: failure.file, detail: failure.detail }
+				});
+			});
+			await tools.outputs.set(runtime.app.logger.write, {
+				channel: "log",
+				scope: logSettings.scope,
+				level: logSettings.level,
+				replayPastEvents: "missing"
+			});
+		}
 
 		// Global configuration first: Core already read it, invalid values must stop here.
 		const config = runtime.app.config.global.validate(

@@ -1,8 +1,9 @@
-import { ConsoleManager, GlobalConfigManager, TargetManager, WorkspacesManager } from "@managers"
-import { ConsoleManagerSettings, GlobalConfigEntries, WSCTarget } from "@types"
+import { ConsoleManager, GlobalConfigManager, LoggerManager, TargetManager, WorkspacesManager } from "@managers"
+import { ConsoleManagerSettings, GlobalConfigEntries, LoggerManagerSettings, WSCTarget } from "@types"
 
 export type WSCAppType = {
 	console: ConsoleManager;
+	logger: LoggerManager;
 	config: {
 		global: GlobalConfigManager;
 	};
@@ -23,6 +24,7 @@ export type WSCAppType = {
 			globalFile: string;
 			global: GlobalConfigEntries;
 			console: Required<ConsoleManagerSettings>;
+			log: Required<LoggerManagerSettings>;
 		}
 	}
 }
