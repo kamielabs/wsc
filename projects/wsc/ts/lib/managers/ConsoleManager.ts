@@ -64,7 +64,8 @@ export class ConsoleManager {
 	 * Core output listener handler.
 	 *
 	 * - Events are rendered with their optional prefix (time, level, phase).
-	 * - Console outputs are rendered according to their value type.
+	 * - Console outputs are rendered according to their value type,
+	 *   with the optional time prefix on every line (unless prefix: false).
 	 * - Returns undefined when quiet: nothing is printed.
 	 */
 	public readonly print: OutputListenerHandler = (content: OutputContent): string | undefined => {
@@ -76,7 +77,15 @@ export class ConsoleManager {
 			return this._renderEvent(content);
 		}
 
-		return this._renderValue(content.content, content.level);
+		// prefix: false (e.g. Core help and version): nothing prepended, neither icon nor time.
+		if (!content.prefix) return this._renderValue(content.content, content.level, false);
+
+		const rendered = this._renderValue(content.content, content.level, true);
+		if (!this._settings.showTS) return rendered;
+
+		// Every line of a multi-line value (table, properties, JSON) gets the same time.
+		const time = `${this._colorize(ConsoleManager._localTime(content.ts), chalk.gray)} `;
+		return rendered.split("\n").map((line) => `${time}${line}`).join("\n");
 	};
 
 	// ---------------------------------------------------------------------
@@ -103,7 +112,7 @@ export class ConsoleManager {
 	}
 
 	private _formatEventPrefix(event: RuntimeCoreEvent<string>): string {
-		const time = this._settings.showTS ? `[${new Date(event.ts).toISOString()}] ` : "";
+		const time = this._settings.showTS ? `${this._colorize(ConsoleManager._localTime(event.ts), chalk.gray)} ` : "";
 		const level = this._settings.showLevel ? `${this._pad(CoreLevel[event.level].toUpperCase(), 7)} ` : "";
 		const phase = this._settings.showPhase ? `${this._pad(CoreEventPhase[event.phase].toUpperCase(), 10)} ` : "";
 
@@ -119,25 +128,25 @@ export class ConsoleManager {
 	 * - Arrays and plain objects: neutral block, no icon.
 	 * - Anything else: util.format().
 	 */
-	private _renderValue(value: unknown, level: CoreLevel): string {
+	private _renderValue(value: unknown, level: CoreLevel, icon: boolean): string {
 		if (this._isPrintableResult(value)) {
 			if (value.success) {
-				return this._renderWithStyle(value.data, { icon: "✅", color: chalk.green });
+				return this._renderWithStyle(value.data, { icon: "✅", color: chalk.green }, icon);
 			}
-			return this._renderWithStyle(value.data, this._levelStyle(CoreLevel.error));
+			return this._renderWithStyle(value.data, this._levelStyle(CoreLevel.error), icon);
 		}
 
-		return this._renderWithStyle(value, this._levelStyle(level));
+		return this._renderWithStyle(value, this._levelStyle(level), icon);
 	}
 
-	private _renderWithStyle(value: unknown, style: ConsoleLevelStyle): string {
+	private _renderWithStyle(value: unknown, style: ConsoleLevelStyle, icon: boolean): string {
 		if (
 			typeof value === "string"
 			|| typeof value === "number"
 			|| typeof value === "boolean"
 			|| typeof value === "bigint"
 		) {
-			return this._colorize(`${style.icon} ${String(value)}`, style.color);
+			return this._colorize(icon ? `${style.icon} ${String(value)}` : String(value), style.color);
 		}
 
 		if (Array.isArray(value) || this._isPlainObject(value)) {
@@ -287,6 +296,16 @@ export class ConsoleManager {
 	private _canUseColors(): boolean {
 		return this._settings.colorMode === true
 			&& this._settings.displayMode === "pretty";
+	}
+
+	/**
+	 * Local wall-clock time, millisecond precision: "09:27:14.479".
+	 * The console shows the time only, the date belongs to logs.
+	 */
+	private static _localTime(ts: number): string {
+		const date = new Date(ts);
+		const two = (value: number) => String(value).padStart(2, "0");
+		return `${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}.${String(date.getMilliseconds()).padStart(3, "0")}`;
 	}
 
 	private _colorize(value: string, color: (value: string) => string): string {

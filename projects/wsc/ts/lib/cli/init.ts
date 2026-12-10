@@ -478,18 +478,6 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 						long: "info",
 						short: "I",
 						value: "info"
-					}, {
-						long: "warning",
-						short: "W",
-						value: "warning"
-					}, {
-						long: "error",
-						short: "E",
-						value: "error"
-					}, {
-						long: "fatal",
-						short: "F",
-						value: "fatal"
 					}]
 				},
 				quiet: {

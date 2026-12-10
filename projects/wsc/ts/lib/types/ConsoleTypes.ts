@@ -1,4 +1,4 @@
-import { CoreLevelLabel } from "@kamie-oss/core";
+import { CoreLevelLabel, OutputListenerLevel } from "@kamie-oss/core";
 
 export type ConsoleDisplayMode = "pretty" | "raw";
 
@@ -10,7 +10,7 @@ export type ConsoleManagerSettings = {
 	 * Minimum level accepted by the WSC console listener.
 	 * Applied through Core output listener options.
 	 */
-	level?: keyof typeof CoreLevelLabel;
+	level?: OutputListenerLevel;
 
 	/**
 	 * Suppresses every console output.

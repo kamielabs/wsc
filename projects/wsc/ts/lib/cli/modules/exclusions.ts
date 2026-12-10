@@ -37,7 +37,7 @@ export const ExclusionsModule = () => {
 			Origin: entry.origin ?? "-",
 			Status: entry.status ?? "-",
 			Line: entry.line === undefined ? "-" : String(entry.line)
-		})));
+		})), { prefix: false });
 	});
 
 	cli.hooks().onModuleAction("exclusions", "set", async ({ tools, runtime, args }) => {

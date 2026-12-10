@@ -409,7 +409,7 @@ packages:
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
   '@kamie-oss/core@file:projects/wsc/kamie-oss-core-0.1.0-rc.5.tgz':
-    resolution: {integrity: sha512-QLqtXBxSAPGzzztuoAq5jje3nCfzFCc5TsUG8sRzMBfQGdZkuVCMv4ehFX8BpBmcVAa8oJFiAW/J4rr9+6C69Q==, tarball: file:projects/wsc/kamie-oss-core-0.1.0-rc.5.tgz}
+    resolution: {integrity: sha512-uyDMf4HIjUNWIvHP3UeDQ0ACFWik7hbdp9qz9bMz+ISkxaXA3rkVr3S+ie4yVQBX30AoItX8sxzgS0OpTPePGw==, tarball: file:projects/wsc/kamie-oss-core-0.1.0-rc.5.tgz}
     version: 0.1.0-rc.5
 
   '@rollup/rollup-android-arm-eabi@4.60.1':

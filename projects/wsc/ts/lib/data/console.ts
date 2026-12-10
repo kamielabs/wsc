@@ -1,10 +1,11 @@
-import type { CoreLevelLabel } from "@kamie-oss/core";
+import type { OutputListenerLevel } from "@kamie-oss/core";
 import type { ConsoleDisplayMode, ConsoleManagerSettings } from "@types";
 
 /**
- * Levels accepted by the WSC console (Core levels).
+ * Minimum levels accepted by the WSC console: at most "info" (Core rule,
+ * a listener never hides info and above; silence is the quiet setting).
  */
-export const ConsoleLevels = ["trace", "debug", "info", "warning", "error", "fatal"] as const satisfies readonly (keyof typeof CoreLevelLabel)[];
+export const ConsoleLevels = ["trace", "debug", "info"] as const satisfies readonly OutputListenerLevel[];
 
 /**
  * Display modes of the WSC console.
