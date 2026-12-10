@@ -1,5 +1,5 @@
 import type { VersionControlName } from "@providers/VersionControl";
-import type { ExclusionInspection, ExclusionIssue, ExclusionPattern, ExclusionRule, ExclusionSet } from "@types";
+import type { ExclusionBlockText, ExclusionInspection, ExclusionIssue, ExclusionPattern, ExclusionRule, ExclusionSet, ExclusionSyncResult } from "@types";
 
 /**
  * Version Control Provider
@@ -42,9 +42,21 @@ export interface VersionControlIgnoreCapability {
 	readonly fileName: string;
 
 	/**
-	 * Renders a new exclusion file: header comment, then one block per set.
+	 * Renders a new exclusion file: the WSC block (markers, header, one
+	 * section per set), nothing else.
 	 */
-	render(sets: readonly ExclusionSet[], header: string): string;
+	render(sets: readonly ExclusionSet[], block: ExclusionBlockText): string;
+
+	/**
+	 * Replaces the WSC block of an existing content by the sets.
+	 * Lines outside the block are kept as they are.
+	 *
+	 * Without block (file written before blocks existed): the block is
+	 * inserted at the top, and the lines it now holds (same pattern), the
+	 * legacy headers and the section titles of the sets are removed from
+	 * the rest. Any other line is kept.
+	 */
+	sync(content: string, sets: readonly ExclusionSet[], block: ExclusionBlockText): ExclusionSyncResult;
 
 	/**
 	 * Returns the required exclusions the content does not apply.

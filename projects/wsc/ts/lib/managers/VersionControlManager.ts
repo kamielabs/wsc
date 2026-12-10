@@ -1,7 +1,7 @@
 import { VersionControlManagerContext } from "@contexts";
-import { ManagedFileHeader } from "@data";
+import { ExclusionBlock } from "@data";
 import { VersionControlName } from "@providers/VersionControl";
-import { ExclusionInspection, ExclusionPattern, ExclusionReport, ExclusionSet } from "@types";
+import { ExclusionInspection, ExclusionPattern, ExclusionReport, ExclusionSet, ExclusionSyncReport } from "@types";
 
 /**
  * Version control orchestration, whatever the version control.
@@ -48,7 +48,7 @@ export class VersionControlManager {
 		if (ignore === undefined) return undefined;
 
 		const file = path.join(dir, ignore.fileName);
-		fs.writeText(file, ignore.render(sets, ManagedFileHeader));
+		fs.writeText(file, ignore.render(sets, ExclusionBlock));
 		return file;
 	}
 
@@ -90,5 +90,32 @@ export class VersionControlManager {
 		const content = exists ? fs.readText(file) : "";
 
 		return { file, exists, inspection: ignore.inspect(content, patterns) };
+	}
+
+	/**
+	 * Synchronizes the WSC block of the exclusion file of a directory.
+	 * A missing file is created. Nothing is written when `dryRun`,
+	 * when nothing changes, or when the markers are invalid.
+	 *
+	 * @returns the report, undefined when exclusions are unsupported.
+	 */
+	public syncExclusions(dir: string, sets: readonly ExclusionSet[], dryRun: boolean): ExclusionSyncReport | undefined {
+		const { fs, path, versionControl } = this._ctx.providers;
+		const ignore = versionControl.ignore;
+		if (ignore === undefined) return undefined;
+
+		const file = path.join(dir, ignore.fileName);
+		const exists = fs.exists(file);
+		const content = exists ? fs.readText(file) : "";
+		const synced = ignore.sync(content, sets, ExclusionBlock);
+
+		if (!synced.ok) {
+			return { ok: false, file, line: synced.line };
+		}
+
+		const changed = synced.content !== content;
+		if (changed && !dryRun) fs.writeText(file, synced.content);
+
+		return { ok: true, file, created: !exists, changed, added: synced.added, removed: synced.removed };
 	}
 }

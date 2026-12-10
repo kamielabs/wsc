@@ -150,4 +150,55 @@ export const ExclusionsModule = () => {
 			values: { name: result.name, value: result.value, file: result.file }
 		});
 	});
+
+	cli.hooks().onModuleAction("exclusions", "sync", async ({ tools, runtime, args, options }) => {
+
+		const target = runtime.app.data.target;
+		const workspace = target === undefined ? undefined : targetWorkspace(target);
+
+		if (workspace === undefined) {
+			return tools.message.throw("targetNotSupported", {
+				values: { action: "exclusions sync", target: target?.target ?? "[unknown]" }
+			});
+		}
+
+		if (args.length > 0) {
+			return tools.message.throw("exclusionArgsInvalid", { values: { usage: "wsc exclusions sync [--dry-run]" } });
+		}
+
+		const loaded = runtime.app.workspaces.load(workspace);
+		if (!loaded.ok) {
+			return tools.message.throw(loaded.event, { values: { file: loaded.file, detail: loaded.detail } });
+		}
+
+		const dryRun = options["dry-run"] === true;
+		const result = runtime.app.workspaces.syncExclusions(loaded.root, loaded.config, dryRun);
+		if (!result.ok) {
+			return tools.message.throw(result.event, { values: { value: result.value } });
+		}
+
+		let count = 0;
+		for (const report of result.reports) {
+			if (!report.changed) {
+				await tools.console.debug(tools.i18n.text("exclusionsSyncFileUnchanged", { values: { file: report.file } }));
+				continue;
+			}
+
+			count++;
+			await tools.console.info(tools.i18n.text(
+				report.created ? "exclusionsSyncFileCreated" : "exclusionsSyncFileChanged",
+				{ values: { file: report.file } }
+			));
+			for (const pattern of report.added) {
+				await tools.console.info(tools.i18n.text("exclusionsSyncAdded", { values: { pattern } }));
+			}
+			for (const pattern of report.removed) {
+				await tools.console.info(tools.i18n.text("exclusionsSyncRemoved", { values: { pattern } }));
+			}
+		}
+
+		await tools.message.info(dryRun ? "exclusionsSyncDryRun" : "exclusionsSyncDone", {
+			values: { count: String(count), root: result.root }
+		});
+	});
 }

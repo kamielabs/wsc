@@ -166,3 +166,33 @@ export type ExclusionListEntry = {
 	/** Line excluding (or re-including) the pattern, or the unmanaged line itself. */
 	line: number | undefined;
 };
+
+/**
+ * Texts of the block WSC manages inside an exclusion file
+ * (file content: English, never translated).
+ */
+export type ExclusionBlockText = {
+	/** Marker label, identifies the block. */
+	label: string;
+	/** Explanation written at the top of the block. */
+	header: string;
+	/** Headers written by older WSC versions (before blocks), removed on migration. */
+	legacyHeaders: readonly string[];
+};
+
+/**
+ * Result of a block synchronization: the file is written only when ok.
+ *
+ * - added/removed: patterns entering/leaving the WSC block, as written.
+ * - "markers.invalid": unbalanced, duplicated or misordered markers (1-based line).
+ */
+export type ExclusionSyncResult =
+	| { ok: true; content: string; added: string[]; removed: string[] }
+	| { ok: false; reason: "markers.invalid"; line: number };
+
+/**
+ * Synchronization report of one exclusion file.
+ */
+export type ExclusionSyncReport =
+	| { ok: true; file: string; created: boolean; changed: boolean; added: string[]; removed: string[] }
+	| { ok: false; file: string; line: number };

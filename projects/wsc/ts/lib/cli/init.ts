@@ -321,7 +321,7 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				level: CoreLevel.info,
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
-				template: "Exclusion \"{name}\" severity set to {value}: {file}"
+				template: "Exclusion \"{name}\" severity set to {value}: {file} (apply with: wsc exclusions sync)"
 			},
 			exclusionResetDone: {
 				name: "exclusion.reset.done",
@@ -329,7 +329,7 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				level: CoreLevel.info,
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
-				template: "Exclusion \"{name}\" back to its builtin severity ({value}): {file}"
+				template: "Exclusion \"{name}\" back to its builtin severity ({value}): {file} (apply with: wsc exclusions sync)"
 			},
 			exclusionAddDone: {
 				name: "exclusion.add.done",
@@ -337,7 +337,7 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				level: CoreLevel.info,
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
-				template: "Custom exclusion \"{name}\" added ({value}): {file}"
+				template: "Custom exclusion \"{name}\" added ({value}): {file} (apply with: wsc exclusions sync)"
 			},
 			exclusionRemoveDone: {
 				name: "exclusion.remove.done",
@@ -345,7 +345,31 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				level: CoreLevel.info,
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
-				template: "Custom exclusion \"{name}\" removed: {file}"
+				template: "Custom exclusion \"{name}\" removed: {file} (apply with: wsc exclusions sync)"
+			},
+			exclusionsSyncInvalidMarkers: {
+				name: "exclusions.sync.invalid.markers",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Invalid WSC block markers in {value}: fix or remove them by hand, nothing was written"
+			},
+			exclusionsSyncDone: {
+				name: "exclusions.sync.done",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.info,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Exclusions synchronized: {count} file(s) updated in {root}"
+			},
+			exclusionsSyncDryRun: {
+				name: "exclusions.sync.dry.run",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.info,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Dry run: {count} file(s) would be updated in {root}, nothing written"
 			},
 			targetNotSupported: {
 				name: "target.not.supported",
@@ -616,6 +640,18 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 					remove: {
 						aliases: ["rm", "r"],
 						description: "Remove a custom exclusion, or reset a builtin one to its severity: <name>"
+					},
+					sync: {
+						aliases: ["sy"],
+						description: "Rewrite the WSC block of the exclusion files from the effective exclusions (lines outside are kept)",
+						options: {
+							dryRun: {
+								description: "Show what would change, write nothing",
+								long: "dry-run",
+								short: "n",
+								value: true
+							}
+						}
 					}
 				}
 			},

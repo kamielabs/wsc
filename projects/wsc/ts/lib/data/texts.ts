@@ -45,5 +45,10 @@ export const WSC_TEXTS = {
 
 	// Exclusions list
 	exclusionsListRequest: "Exclusions of workspace: {workspace}",
-	exclusionsListRoot: "Exclusions of workspace {root}"
+	exclusionsListRoot: "Exclusions of workspace {root}",
+	exclusionsSyncFileUnchanged: "{file}: already in sync",
+	exclusionsSyncFileCreated: "{file}: created",
+	exclusionsSyncFileChanged: "{file}: WSC block updated",
+	exclusionsSyncAdded: "  + {pattern}",
+	exclusionsSyncRemoved: "  - {pattern}"
 } as const satisfies Record<string, string>;

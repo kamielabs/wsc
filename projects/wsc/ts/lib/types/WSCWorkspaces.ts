@@ -1,4 +1,4 @@
-import type { ExclusionListEntry, ExclusionReport, WSCWorkspaceConfig } from "@types";
+import type { ExclusionListEntry, ExclusionReport, ExclusionSyncReport, WSCWorkspaceConfig } from "@types";
 
 /**
  * Workspace initialization request.
@@ -48,6 +48,15 @@ export type WSCheckResult =
 export type WSExclusionsResult =
 	| { ok: true; root: string; entries: ExclusionListEntry[] }
 	| { ok: false; event: "versionControlExclusionsUnsupported"; value: string };
+
+/**
+ * Synchronization of the WSC blocks of the workspace exclusion files.
+ * Nothing is written when one file has invalid markers.
+ */
+export type WSExclusionsSyncResult =
+	| { ok: true; root: string; reports: Extract<ExclusionSyncReport, { ok: true }>[] }
+	| { ok: false; event: "versionControlExclusionsUnsupported"; value: string }
+	| { ok: false; event: "exclusionsSyncInvalidMarkers"; value: string };
 
 /**
  * Change of the workspace exclusions (`.ws/wsc.json`), values as typed by the user.

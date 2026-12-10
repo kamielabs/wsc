@@ -32,6 +32,7 @@ import {
 	WSExclusionChange,
 	WSExclusionChangeResult,
 	WSExclusionsResult,
+	WSExclusionsSyncResult,
 	WSInitRequest,
 	WSInitResult,
 	WSLoadResult
@@ -269,6 +270,51 @@ export class WorkspacesManager {
 		}
 
 		return { ok: true, root, entries };
+	}
+
+	/**
+	 * Rewrites the WSC block of every exclusion file of the workspace from the
+	 * effective exclusions (builtins, overrides, custom; "off" ones are left
+	 * out). Lines outside the blocks are never touched.
+	 *
+	 * Every file is analysed before any write: invalid markers in one file
+	 * stop the whole synchronization. `dryRun` reports without writing.
+	 * The workspace configuration must have been validated with load() first.
+	 */
+	public syncExclusions(workspaceRoot: string, config: WSCWorkspaceConfig, dryRun: boolean): WSExclusionsSyncResult {
+		const { path } = this._ctx.providers;
+		const { versionControl } = this._ctx.managers;
+		const root = path.resolve(workspaceRoot);
+
+		const groups: { dir: string; sets: ExclusionSet[] }[] = [
+			{ dir: root, sets: this._rootExclusions(config.exclusions) },
+			{ dir: path.join(root, WorkspaceMarker), sets: [WorkspaceStateExclusions] }
+		];
+
+		// Dry run first: nothing is written unless every file can be synchronized.
+		for (const group of groups) {
+			const report = versionControl.syncExclusions(group.dir, group.sets, true);
+			if (report === undefined) {
+				return { ok: false, event: "versionControlExclusionsUnsupported", value: versionControl.name };
+			}
+			if (!report.ok) {
+				return { ok: false, event: "exclusionsSyncInvalidMarkers", value: `${report.file}:${report.line}` };
+			}
+		}
+
+		const reports: Extract<WSExclusionsSyncResult, { ok: true }>["reports"] = [];
+		for (const group of groups) {
+			const report = versionControl.syncExclusions(group.dir, group.sets, dryRun);
+			if (report === undefined) {
+				return { ok: false, event: "versionControlExclusionsUnsupported", value: versionControl.name };
+			}
+			if (!report.ok) {
+				return { ok: false, event: "exclusionsSyncInvalidMarkers", value: `${report.file}:${report.line}` };
+			}
+			reports.push(report);
+		}
+
+		return { ok: true, root, reports };
 	}
 
 	/**

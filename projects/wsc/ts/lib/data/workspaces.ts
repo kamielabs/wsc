@@ -1,4 +1,4 @@
-import type { ExclusionOverrideSeverity, ExclusionSet, ExclusionSeverity } from "@types";
+import type { ExclusionBlockText, ExclusionOverrideSeverity, ExclusionSet, ExclusionSeverity } from "@types";
 
 // Markers identifying WSC managed directories
 export const WorkspaceMarker = ".ws";
@@ -52,6 +52,16 @@ export const ForbiddenPaths = [
  * File content, versioned with the workspace: never translated.
  */
 export const ManagedFileHeader = "MANAGED_FILE: WSC — check with \"wsc workspaces check\"";
+
+/**
+ * Texts of the block WSC manages in exclusion files (`.gitignore`...).
+ * File content, versioned with the workspace: never translated.
+ */
+export const ExclusionBlock: ExclusionBlockText = {
+	label: "WSC managed exclusions",
+	header: "Edit with \"wsc exclusions\" then \"wsc exclusions sync\". Lines outside this block are yours.",
+	legacyHeaders: [ManagedFileHeader]
+};
 
 /**
  * Content of the `.env` created on workspace init.
