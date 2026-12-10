@@ -3,6 +3,9 @@ import { isRecord } from "@helpers";
 import {
 	CommonExclusions,
 	CustomExclusionsTitle,
+	ExclusionNamePattern,
+	ExclusionOverrideSeverities,
+	ExclusionSeverities,
 	ForbiddenPaths,
 	UsersHomeRoot,
 	WorkspaceConfigFile,
@@ -18,13 +21,17 @@ import {
 } from "@data";
 import { WorkspaceConfigSchema } from "@schemas";
 import {
+	ExclusionCustom,
 	ExclusionListEntry,
+	ExclusionOverride,
 	ExclusionOverrideSeverity,
 	ExclusionReport,
 	ExclusionSet,
 	WorkspaceExclusionsConfig,
 	WSCheckResult,
 	WSCWorkspaceConfig,
+	WSExclusionChange,
+	WSExclusionChangeResult,
 	WSExclusionsResult,
 	WSInitRequest,
 	WSInitResult,
@@ -225,6 +232,99 @@ export class WorkspacesManager {
 		}
 
 		return { ok: true, root, entries };
+	}
+
+	/**
+	 * Changes the workspace exclusions in `.ws/wsc.json`.
+	 *
+	 * The new configuration is fully validated before being written:
+	 * nothing is written on failure. Empty lists, and an empty exclusions
+	 * section, are removed. The exclusion file itself is not touched.
+	 * The workspace configuration must have been validated with load() first.
+	 */
+	public changeExclusions(workspaceRoot: string, config: WSCWorkspaceConfig, change: WSExclusionChange): WSExclusionChangeResult {
+		const { json, path, validator } = this._ctx.providers;
+		const root = path.resolve(workspaceRoot);
+		const file = path.join(root, WorkspaceMarker, WorkspaceConfigFile);
+		const { name } = change;
+		const value = change.kind === "remove" ? "" : change.severity;
+		const fail = (event: Extract<WSExclusionChangeResult, { ok: false }>["event"]): WSExclusionChangeResult =>
+			({ ok: false, event, name, value, file });
+
+		const builtin = this._builtinRootExclusions().flatMap((set) => set.required).find((rule) => rule.name === name);
+		const overrides: ExclusionOverride[] = [...(config.exclusions?.overrides ?? [])];
+		const custom: ExclusionCustom[] = [...(config.exclusions?.custom ?? [])];
+		const overrideIndex = overrides.findIndex((override) => override.name === name);
+		const customIndex = custom.findIndex((rule) => rule.name === name);
+
+		let done: Extract<WSExclusionChangeResult, { ok: true }>["event"];
+		let severity = value;
+
+		switch (change.kind) {
+			case "set": {
+				if (builtin !== undefined) {
+					const next = ExclusionOverrideSeverities.find((candidate) => candidate === change.severity);
+					if (next === undefined) return fail("exclusionInvalidSeverity");
+					if (overrideIndex >= 0) overrides.splice(overrideIndex, 1);
+					if (next === builtin.severity) {
+						done = "exclusionResetDone";
+					} else {
+						overrides.push({ name, severity: next });
+						done = "exclusionSetDone";
+					}
+					break;
+				}
+				const current = custom[customIndex];
+				if (current === undefined) return fail("exclusionNotFound");
+				if (change.severity === "off") return fail("exclusionCustomOff");
+				const next = ExclusionSeverities.find((candidate) => candidate === change.severity);
+				if (next === undefined) return fail("exclusionInvalidSeverity");
+				custom[customIndex] = { ...current, severity: next };
+				done = "exclusionSetDone";
+				break;
+			}
+			case "add": {
+				if (builtin !== undefined) return fail("exclusionIsBuiltin");
+				if (customIndex >= 0) return fail("exclusionAlreadyExists");
+				if (!ExclusionNamePattern.test(name)) return fail("exclusionInvalidName");
+				const next = ExclusionSeverities.find((candidate) => candidate === change.severity);
+				if (next === undefined) return fail("exclusionInvalidSeverity");
+				custom.push({ name, directory: change.directory, severity: next });
+				done = "exclusionAddDone";
+				break;
+			}
+			case "remove": {
+				const removed = custom[customIndex];
+				if (removed !== undefined) {
+					custom.splice(customIndex, 1);
+					severity = removed.severity;
+					done = "exclusionRemoveDone";
+					break;
+				}
+				if (builtin === undefined) return fail("exclusionNotFound");
+				if (overrideIndex < 0) return fail("exclusionBuiltinNotRemovable");
+				overrides.splice(overrideIndex, 1);
+				severity = builtin.severity;
+				done = "exclusionResetDone";
+				break;
+			}
+		}
+
+		const exclusions = {
+			...(overrides.length > 0 ? { overrides } : {}),
+			...(custom.length > 0 ? { custom } : {})
+		};
+		const next: WSCWorkspaceConfig = {
+			...config,
+			exclusions: Object.keys(exclusions).length > 0 ? exclusions : undefined
+		};
+
+		if (!validator.validate(WorkspaceConfigSchema, next).ok || this._exclusionsIssue(next.exclusions) !== undefined) {
+			return fail("workspaceConfigInvalid");
+		}
+
+		json.write(file, next);
+		return { ok: true, event: done, name, value: severity, file };
 	}
 
 	/**

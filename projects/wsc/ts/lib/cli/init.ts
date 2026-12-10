@@ -251,6 +251,102 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				scope: CoreEventScope.app,
 				template: "Option --{option} expects a text value"
 			},
+			exclusionArgsInvalid: {
+				name: "exclusion.args.invalid",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Invalid arguments, expected: {usage}"
+			},
+			exclusionNotFound: {
+				name: "exclusion.not.found",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "No exclusion named \"{name}\" in this workspace (see: wsc exclusions list)"
+			},
+			exclusionAlreadyExists: {
+				name: "exclusion.already.exists",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Custom exclusion \"{name}\" already exists: {file}"
+			},
+			exclusionIsBuiltin: {
+				name: "exclusion.is.builtin",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "\"{name}\" is a builtin exclusion: change its severity with: wsc exclusions set {name} <severity>"
+			},
+			exclusionBuiltinNotRemovable: {
+				name: "exclusion.builtin.not.removable",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Builtin exclusion \"{name}\" cannot be removed, turn it off with: wsc exclusions set {name} off"
+			},
+			exclusionCustomOff: {
+				name: "exclusion.custom.off",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Custom exclusion \"{name}\" cannot be turned off, remove it with: wsc exclusions remove {name}"
+			},
+			exclusionInvalidName: {
+				name: "exclusion.invalid.name",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Invalid exclusion name \"{name}\" (one path segment, no slash, no space)"
+			},
+			exclusionInvalidSeverity: {
+				name: "exclusion.invalid.severity",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Invalid severity \"{value}\" for exclusion \"{name}\""
+			},
+			exclusionSetDone: {
+				name: "exclusion.set.done",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.info,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Exclusion \"{name}\" severity set to {value}: {file}"
+			},
+			exclusionResetDone: {
+				name: "exclusion.reset.done",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.info,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Exclusion \"{name}\" back to its builtin severity ({value}): {file}"
+			},
+			exclusionAddDone: {
+				name: "exclusion.add.done",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.info,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Custom exclusion \"{name}\" added ({value}): {file}"
+			},
+			exclusionRemoveDone: {
+				name: "exclusion.remove.done",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.info,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Custom exclusion \"{name}\" removed: {file}"
+			},
 			targetNotSupported: {
 				name: "target.not.supported",
 				phase: CoreEventPhase.runtime,
@@ -499,6 +595,27 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 					list: {
 						aliases: ["ls", "l"],
 						description: "List the effective exclusions (builtin, overridden, custom) and their state"
+					},
+					set: {
+						aliases: ["s"],
+						description: "Set the severity of an exclusion: <name> <error|warning|off> (off: builtin only)"
+					},
+					add: {
+						aliases: ["a"],
+						description: "Add a custom exclusion: [--directory] <name> [error|warning] (default error)",
+						options: {
+							directory: {
+								description: "The exclusion matches directories only",
+								long: "directory",
+								short: "d",
+								aliases: ["dir"],
+								value: true
+							}
+						}
+					},
+					remove: {
+						aliases: ["rm", "r"],
+						description: "Remove a custom exclusion, or reset a builtin one to its severity: <name>"
 					}
 				}
 			},
