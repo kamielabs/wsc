@@ -28,7 +28,7 @@ export const ConfigModule = () => {
 						if (!Array.isArray(rows)) return;
 
 						await tools.console.info(rows.map((entry) => ({
-							Key: entry.name,
+							Key: entry.key,
 							"Environment Variable": entry.env,
 							Persisted: String(entry.file ?? ""),
 						})), { prefix: false });

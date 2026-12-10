@@ -2,6 +2,7 @@
 
 export * from "./config";
 export * from "./console";
+export * from "./logger";
 export * from "./packageManagers";
 export * from "./paths";
 export * from "./texts";

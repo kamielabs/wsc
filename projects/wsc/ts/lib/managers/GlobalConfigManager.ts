@@ -108,7 +108,7 @@ export class GlobalConfigManager {
 			return config;
 		}
 
-		return config.find((entry) => entry.name === name);
+		return config.find((entry) => entry.key === name);
 
 	}
 
@@ -126,7 +126,7 @@ export class GlobalConfigManager {
 		value: string,
 	): GlobalConfigSetResult {
 
-		const entry = entries.find((entry) => entry.name === name);
+		const entry = entries.find((entry) => entry.key === name);
 
 		if (!entry) {
 			return { ok: false, event: "globalConfigSettingNotFound", name, value };

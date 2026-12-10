@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ConsoleDisplayModes, ConsoleLevels, GlobalConfigBooleanValues, GlobalConfigEnv, GlobalConfigLangPattern } from "@data";
+import { ConsoleDisplayModes, ConsoleLevels, GlobalConfigBooleanValues, GlobalConfigEnv, GlobalConfigLangPattern, LogLevels, LogScopes } from "@data";
 import type { GlobalConfigStageName, GlobalConfigStageSchemas } from "@types";
 
 /**
@@ -33,6 +33,15 @@ const GlobalsShape = {
 	[GlobalConfigEnv.consoleShowPhase]: ConfigBoolean,
 	[GlobalConfigEnv.consoleDisplayMode]: z.enum(ConsoleDisplayModes),
 	[GlobalConfigEnv.consoleColors]: ConfigBoolean,
+	[GlobalConfigEnv.logEnabled]: ConfigBoolean,
+	[GlobalConfigEnv.logLevel]: z.enum(LogLevels),
+	[GlobalConfigEnv.logScope]: z.enum(LogScopes),
+	[GlobalConfigEnv.logFile]: z.string().min(1),
+	[GlobalConfigEnv.logColors]: ConfigBoolean,
+	[GlobalConfigEnv.logShowTimestamp]: ConfigBoolean,
+	[GlobalConfigEnv.logShowLevel]: ConfigBoolean,
+	[GlobalConfigEnv.logShowScope]: ConfigBoolean,
+	[GlobalConfigEnv.logShowPhase]: ConfigBoolean
 };
 
 const DefaultStageShape = { ...LangShape, ...SandboxShape, ...GlobalsShape };

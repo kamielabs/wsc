@@ -1,6 +1,11 @@
 import type { ValidatorSchema } from "@providers/Validator";
 
 type GlobalConfigEntryBase = {
+	/**
+	 * Setting key used by config show/set: the stage option name,
+	 * or "group.name" for a global option (console.level, log.level).
+	 */
+	key: string;
 	name: string;
 	env: string;
 	default: string | number | boolean;

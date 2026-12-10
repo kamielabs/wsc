@@ -15,7 +15,16 @@ export const GlobalConfigEnv = {
 	consoleShowTimestamp: "CONSOLE_SHOW_TIMESTAMP",
 	consoleShowPhase: "CONSOLE_SHOW_PHASE",
 	consoleDisplayMode: "CONSOLE_DISPLAY_MODE",
-	consoleColors: "CONSOLE_COLORS"
+	consoleColors: "CONSOLE_COLORS",
+	logEnabled: "LOG_ENABLED",
+	logLevel: "LOG_LEVEL",
+	logScope: "LOG_SCOPE",
+	logFile: "LOG_FILE",
+	logColors: "LOG_COLORS",
+	logShowTimestamp: "LOG_SHOW_TIMESTAMP",
+	logShowLevel: "LOG_SHOW_LEVEL",
+	logShowScope: "LOG_SHOW_SCOPE",
+	logShowPhase: "LOG_SHOW_PHASE"
 } as const;
 
 /**
