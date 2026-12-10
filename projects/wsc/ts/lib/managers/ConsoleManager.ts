@@ -6,12 +6,11 @@ import {
 	CoreEventKind,
 	CoreEventPhase,
 	CoreLevel,
-	CoreLevelLabel,
 	OutputContent,
 	OutputListenerHandler,
 	RuntimeCoreEvent
 } from "@kamie-oss/core";
-import { ConsoleDisplayMode, ConsoleLevelStyle, ConsoleManagerSettings, ConsolePlainObject, PrintableResult } from "@types";
+import { ConsoleLevelStyle, ConsoleManagerSettings, ConsolePlainObject, PrintableResult } from "@types";
 
 /**
  * WSC console renderer.
@@ -56,21 +55,6 @@ export class ConsoleManager {
 
 	public updateSettings(settings: Required<ConsoleManagerSettings>): void {
 		this._settings = settings;
-	}
-
-	// ---------------------------------------------------------------------
-	// 🧩 Settings validation
-	// ---------------------------------------------------------------------
-	/**
-	 * Global option values are resolved as plain strings (CLI, env, file).
-	 * These guards narrow them to the values accepted by the console.
-	 */
-	public static isLevel(value: string): value is keyof typeof CoreLevelLabel {
-		return Object.hasOwn(CoreLevelLabel, value);
-	}
-
-	public static isDisplayMode(value: string): value is ConsoleDisplayMode {
-		return value === "pretty" || value === "raw";
 	}
 
 	// ---------------------------------------------------------------------

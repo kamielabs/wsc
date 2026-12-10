@@ -298,14 +298,6 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
 				template: "Project does not belong to any WSC workspace: {path}"
-			},
-			consoleInvalidSetting: {
-				name: "console.invalid.setting",
-				phase: CoreEventPhase.runtime,
-				level: CoreLevel.fatal,
-				kind: CoreEventKind.message,
-				scope: CoreEventScope.app,
-				template: "Invalid console setting {name}: \"{value}\""
 			}
 		},
 		texts: WSC_TEXTS,

@@ -1,5 +1,4 @@
 import { cli } from "@app"
-import { ConsoleManager } from "@managers";
 import { ConsoleManagerSettings, TargetResolution } from "@types";
 
 export const globalOptionsHook = () => {
@@ -19,32 +18,15 @@ export const globalOptionsHook = () => {
 			});
 		}
 
-		const { level, displayMode } = options.console;
-
-		if (!ConsoleManager.isLevel(level)) {
-			return tools.message.throw("consoleInvalidSetting", {
-				values: { name: "level", value: level }
-			});
-		}
-
-		if (!ConsoleManager.isDisplayMode(displayMode)) {
-			return tools.message.throw("consoleInvalidSetting", {
-				values: { name: "displayMode", value: displayMode }
-			});
-		}
-
-		const consoleSettings: Required<ConsoleManagerSettings> = {
-			...options.console,
-			level,
-			displayMode
-		};
+		// Closed value sets (Core): level and displayMode are already typed and checked.
+		const consoleSettings: Required<ConsoleManagerSettings> = { ...options.console };
 
 		runtime.app.data.config.console = consoleSettings;
 		runtime.app.console.updateSettings(consoleSettings);
 		await tools.outputs.set(runtime.app.console.print, {
 			channel: "default",
 			scope: "app",
-			level
+			level: consoleSettings.level
 		});
 
 		// WSC working directory: sandbox path when sandboxed (dev), process cwd otherwise.
