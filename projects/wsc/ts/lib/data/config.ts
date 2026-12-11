@@ -29,6 +29,21 @@ export const GlobalConfigEnv = {
 } as const;
 
 /**
+ * Actions that run even on an invalid global configuration:
+ * the recovery action (config reset) and Core help/version.
+ */
+export const GlobalConfigRecoveryActions: readonly { module: string; action?: string }[] = [
+	{ module: "config", action: "reset" },
+	{ module: "help" },
+	{ module: "version" }
+];
+
+/**
+ * Suffix of the copy of the previous global configuration file kept by config reset.
+ */
+export const GlobalConfigBackupSuffix = ".bak";
+
+/**
  * Accepted text of a boolean setting.
  *
  * Stricter than Core, which also reads "1"/"0" and silently falls back to

@@ -29,17 +29,15 @@ export const globalOptionsHook = () => {
 			});
 		}
 
-		// Global configuration first: Core already read it, invalid values must stop here.
+		// Global configuration: Core already read it, WSC validates the raw file strictly.
 		const config = runtime.app.config.global.validate(
 			tools.paths.resolve(runtime.app.data.config.globalFile),
 			runtime.stage.name,
 			runtime.bootstrap.envs
 		);
-		if (!config.ok) {
-			return tools.message.throw(config.event, {
-				values: { file: config.file, detail: config.detail }
-			});
-		}
+		// Invalid: kept, not thrown here. The before-action guard stops every
+		// action but the recovery ones (config reset, help, version).
+		runtime.app.data.config.invalid = config.ok ? undefined : config;
 
 		// Closed value sets (Core): level and displayMode are already typed and checked.
 		const consoleSettings: Required<ConsoleManagerSettings> = { ...options.console };

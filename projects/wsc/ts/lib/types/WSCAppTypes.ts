@@ -1,6 +1,6 @@
 import { ConsoleManager, GlobalConfigManager, LoggerManager, TargetManager, WorkspacesManager } from "@managers"
 import type { PromptProvider } from "@providers/Prompt"
-import { ConsoleManagerSettings, GlobalConfigEntries, LoggerManagerSettings, WSCTarget } from "@types"
+import { ConsoleManagerSettings, GlobalConfigEntries, GlobalConfigFailure, LoggerManagerSettings, WSCTarget } from "@types"
 
 export type WSCAppType = {
 	console: ConsoleManager;
@@ -32,6 +32,10 @@ export type WSCAppType = {
 		config: {
 			globalFile: string;
 			global: GlobalConfigEntries;
+			/**
+			 * Validation failure of the global configuration, when invalid.
+			 */
+			invalid?: GlobalConfigFailure | undefined;
 			console: Required<ConsoleManagerSettings>;
 			log: Required<LoggerManagerSettings>;
 		}

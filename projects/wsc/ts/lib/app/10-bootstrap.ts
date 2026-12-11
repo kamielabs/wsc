@@ -1,4 +1,5 @@
 import { cliInstance } from "@cli";
+import { beforeActionHook } from "@cli/actions";
 import { setDevStageDefaults } from "@cli/defaults";
 import { globalOptionsHook } from "@cli/globals";
 import { ConfigModule, ExclusionsModule, initModule } from "@cli/modules";
@@ -18,6 +19,9 @@ export async function wscBootstrap() {
 
 	// GlobalsHook
 	globalOptionsHook();
+
+	// Before every action: invalid global configuration guard
+	beforeActionHook();
 
 	// load initModule Hook for core
 	initModule();

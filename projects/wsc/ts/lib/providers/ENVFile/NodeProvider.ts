@@ -164,6 +164,11 @@ export class ENVFileNodeProvider implements ENVFileProvider {
 		return this.parse(file, [key])[key];
 	}
 
+	public write(file: string, values: ENVRecord): void {
+		const lines = Object.entries(values).map(([key, value]) => `${key}=${value}`);
+		this.writeText(file, `${lines.join("\n")}\n`);
+	}
+
 	public set(file: string, key: string, value: string): void {
 		this.merge(file, {
 			[key]: value,

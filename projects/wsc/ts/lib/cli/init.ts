@@ -57,7 +57,7 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				level: CoreLevel.error,
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
-				template: "Invalid line {detail} in global configuration (expected KEY=VALUE). Fix it, or delete the file to restore the defaults: {file}"
+				template: "Invalid line {detail} in global configuration (expected KEY=VALUE). Fix it, or restore the defaults with: wsc -g config reset ({file})"
 			},
 			globalConfigDuplicateKey: {
 				name: "global.config.duplicate.key",
@@ -65,7 +65,7 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				level: CoreLevel.error,
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
-				template: "Variable {detail} is defined twice in global configuration. Fix it, or delete the file to restore the defaults: {file}"
+				template: "Variable {detail} is defined twice in global configuration. Fix it, or restore the defaults with: wsc -g config reset ({file})"
 			},
 			globalConfigUnknownKey: {
 				name: "global.config.unknown.key",
@@ -73,7 +73,7 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				level: CoreLevel.error,
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
-				template: "Unknown variable {detail} in global configuration. Fix it, or delete the file to restore the defaults: {file}"
+				template: "Unknown variable {detail} in global configuration. Fix it, or restore the defaults with: wsc -g config reset ({file})"
 			},
 			globalConfigInvalidValue: {
 				name: "global.config.invalid.value",
@@ -81,7 +81,7 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				level: CoreLevel.error,
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
-				template: "Invalid or missing value of {detail} in global configuration. Fix it, or delete the file to restore the defaults: {file}"
+				template: "Invalid or missing value of {detail} in global configuration. Fix it, or restore the defaults with: wsc -g config reset ({file})"
 			},
 			globalConfigInvalidEnv: {
 				name: "global.config.invalid.env",
@@ -402,6 +402,14 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
 				template: "Aborted, nothing was written"
+			},
+			globalConfigResetBackup: {
+				name: "global.config.reset.backup",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.info,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Previous global configuration saved as {file}"
 			},
 			globalConfigResetDone: {
 				name: "global.config.reset.done",

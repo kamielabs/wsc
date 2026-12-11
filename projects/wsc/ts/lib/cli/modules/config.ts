@@ -163,8 +163,11 @@ export const ConfigModule = () => {
 					}
 					await tools.console.debug(tools.i18n.text(confirmation.by === "yes" ? "confirmedByYes" : "confirmedByUser"));
 
-					runtime.app.config.global.reset(file, runtime.app.data.config.global);
-					await tools.message.info("globalConfigResetDone", { values: { file } });
+					const reset = runtime.app.config.global.reset(file, runtime.app.data.config.global);
+					if (reset.backup !== undefined) {
+						await tools.message.info("globalConfigResetBackup", { values: { file: reset.backup } });
+					}
+					await tools.message.info("globalConfigResetDone", { values: { file: reset.file } });
 					return;
 				}
 				default: {

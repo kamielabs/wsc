@@ -29,6 +29,12 @@ export interface ENVFileProvider {
 	read<T>(file: string, schema: ValidatorSchema<T>): ENVReadResult<T>;
 
 	/**
+	 * Rewrite the whole ENV file with these values only, in order.
+	 * Comments, invalid lines and other variables are dropped.
+	 */
+	write(file: string, values: ENVRecord): void;
+
+	/**
 	 * Merge provided values into the ENV file.
 	 *
 	 * Existing comments, blank lines, invalid lines and unknown variables are preserved.

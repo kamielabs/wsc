@@ -61,6 +61,22 @@ export type GlobalConfigValidateResult =
 	| { ok: false; event: GlobalConfigErrorEvent; file: string; detail: string };
 
 /**
+ * Global configuration validation failure, kept by the globals hook:
+ * every action but the recovery ones (config reset, help, version) stops on it.
+ */
+export type GlobalConfigFailure = Extract<GlobalConfigValidateResult, { ok: false }>;
+
+/**
+ * Global configuration reset result: the whole file is rewritten from the
+ * defaults; the previous file, when there was one, is saved as `backup`.
+ */
+export type GlobalConfigResetResult = {
+	file: string;
+	backup?: string | undefined;
+	entries: GlobalConfigEntries;
+};
+
+/**
  * Global configuration update result.
  */
 export type GlobalConfigSetResult =

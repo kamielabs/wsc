@@ -1,9 +1,11 @@
 import { GlobalConfigManagerContext } from "@contexts";
+import { GlobalConfigBackupSuffix } from "@data";
 import { ENVReadResult, ENVRecord } from "@providers/ENVFile";
 import { GlobalConfigSchemas } from "@schemas";
 import {
 	GlobalConfigEntries,
 	GlobalConfigEntry,
+	GlobalConfigResetResult,
 	GlobalConfigSetResult,
 	GlobalConfigStageSchemas,
 	GlobalConfigValidateResult,
@@ -164,21 +166,27 @@ export class GlobalConfigManager {
 	}
 
 	/**
-	 * Restore every managed variable to its default value.
+	 * Rewrite the whole file with the default value of every managed variable.
 	 *
-	 * Unknown variables and comments are preserved.
+	 * Works on an invalid file (its recovery action): nothing of it is kept,
+	 * except a copy of the previous content (`<file>.bak`) when there was one.
 	 */
 	public reset(
 		file: string,
 		entries: GlobalConfigEntries,
-	): GlobalConfigEntries {
+	): GlobalConfigResetResult {
 
-		this._ctx.providers.env.setDefaults(
-			file,
-			this.toDefaults(entries),
-		);
+		const { env } = this._ctx.providers;
+		const previous = env.readText(file);
+		const backup = previous === "" ? undefined : `${file}${GlobalConfigBackupSuffix}`;
 
-		return this.read(file, entries);
+		if (backup !== undefined) {
+			env.writeText(backup, previous);
+		}
+
+		env.write(file, this.toDefaults(entries));
+
+		return { file, backup, entries: this.read(file, entries) };
 
 	}
 
