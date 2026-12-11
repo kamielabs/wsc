@@ -1,4 +1,4 @@
-import type { PackageManagerName, PackageManagerWorkspaceInit } from "@providers/PackageManager";
+import type { PackageManagerName, PackageManagerProjectInit, PackageManagerWorkspaceInit } from "@providers/PackageManager";
 import type { ExclusionSet } from "@types";
 
 /**
@@ -33,4 +33,12 @@ export interface PackageManagerProvider {
 	 * The workspace root directory already exists.
 	 */
 	initWorkspace(ctx: PackageManagerWorkspaceInit): string[];
+
+	/**
+	 * Creates the package manager files of a new project: its package
+	 * manifest, carrying the project name (kept identical to WSC's).
+	 *
+	 * The project root directory already exists.
+	 */
+	initProject(ctx: PackageManagerProjectInit): string[];
 }

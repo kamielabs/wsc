@@ -18,3 +18,14 @@ export type PackageManagerWorkspaceInit = {
 	/** Projects directory, relative to the workspace root. */
 	projectsPath: string;
 };
+
+/**
+ * Input of PackageManagerProvider.initProject().
+ */
+export type PackageManagerProjectInit = {
+	/** Absolute project root. */
+	root: string;
+
+	/** Project name, the same as in `.pj/project.json`. */
+	name: string;
+};

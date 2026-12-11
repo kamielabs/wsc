@@ -1,6 +1,14 @@
 import type { ConfirmChangeResult, WSCAppType } from "@types";
 
 /**
+ * Whether WSC may ask the user anything (confirmation, values):
+ * an interactive terminal, neither --yes (script mode) nor a quiet console.
+ * When it may not, actions take their default values without asking.
+ */
+export const canPrompt = (app: WSCAppType): boolean =>
+	!app.data.yes && !app.data.config.console.quiet && app.prompt.isInteractive();
+
+/**
  * Decides and asks the confirmation of a change, before anything is written.
  *
  * - --yes: confirmed, nobody is asked.
@@ -14,7 +22,7 @@ export const confirmChange = async (app: WSCAppType, question: string): Promise<
 		return { ok: true, by: "yes" };
 	}
 
-	if (app.data.config.console.quiet || !app.prompt.isInteractive()) {
+	if (!canPrompt(app)) {
 		return { ok: false, event: "confirmationRequired" };
 	}
 

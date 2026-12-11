@@ -49,3 +49,32 @@ export type PJListResult = {
 	exists: boolean;
 	entries: PJListEntry[];
 };
+
+/**
+ * Project creation request, values as typed or chosen by the user.
+ */
+export type PJInitRequest = {
+	name: string;
+	type: string;
+	/** Validate only: nothing is created, `created` is empty. */
+	dryRun: boolean;
+};
+
+/**
+ * Core event keys a project creation can fail with.
+ * Every one of them takes a single `{value}` placeholder.
+ */
+export type PJInitErrorEvent =
+	| "projectInitInvalidName"
+	| "projectInitInvalidType"
+	| "projectInitNameTaken"
+	| "projectInitNotDirectory"
+	| "projectInitNotEmpty";
+
+/**
+ * Project creation result. `root`: absolute project directory,
+ * `path`: relative to the workspace root, "/" separated.
+ */
+export type PJInitResult =
+	| { ok: true; root: string; path: string; config: WSCProjectConfig; created: string[] }
+	| { ok: false; event: PJInitErrorEvent; value: string };

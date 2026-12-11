@@ -2,6 +2,7 @@ import { PnpmExclusions } from "@data";
 import type { ExclusionSet } from "@types";
 import type {
 	PackageManagerContext,
+	PackageManagerProjectInit,
 	PackageManagerProvider,
 	PackageManagerWorkspaceInit
 } from "@providers/PackageManager";
@@ -47,5 +48,22 @@ export class PnpmProvider implements PackageManagerProvider {
 		].join("\n"));
 
 		return [packageJson, workspaceYaml];
+	}
+
+	/**
+	 * Creates:
+	 * - package.json (private package, same name as the WSC project)
+	 */
+	public initProject(ctx: PackageManagerProjectInit): string[] {
+		const { fs, path } = this._ctx.providers;
+
+		const packageJson = path.join(ctx.root, "package.json");
+
+		fs.writeText(packageJson, JSON.stringify({
+			name: ctx.name,
+			private: true
+		}, null, 2) + "\n");
+
+		return [packageJson];
 	}
 }

@@ -22,11 +22,35 @@ export class PromptNodeProvider implements PromptProvider {
 	}
 
 	public async confirm(question: string): Promise<boolean> {
+		const answer = await this._question(question);
+		return ["y", "yes"].includes(answer.toLowerCase());
+	}
+
+	public async ask(question: string, defaultValue?: string): Promise<string> {
+		for (; ;) {
+			const answer = await this._question(question);
+			if (answer !== "") return answer;
+			if (defaultValue !== undefined) return defaultValue;
+		}
+	}
+
+	public async choose<T extends string>(question: string, choices: readonly T[], defaultValue: T): Promise<T> {
+		for (; ;) {
+			const answer = await this._question(question);
+			if (answer === "") return defaultValue;
+			const chosen = choices.find((choice) => choice === answer);
+			if (chosen !== undefined) return chosen;
+		}
+	}
+
+	/**
+	 * One question, one trimmed answer.
+	 */
+	private async _question(question: string): Promise<string> {
 		const readline = createInterface({ input: stdin, output: stdout });
 
 		try {
-			const answer = await readline.question(`${question} `);
-			return ["y", "yes"].includes(answer.trim().toLowerCase());
+			return (await readline.question(`${question} `)).trim();
 		} finally {
 			readline.close();
 		}

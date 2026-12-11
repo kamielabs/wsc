@@ -100,6 +100,7 @@ export const WSCApp: WSCAppType = {
 			fs,
 			path,
 			json,
+			packageManager,
 			validator
 		}
 	}),

@@ -219,6 +219,62 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				scope: CoreEventScope.app,
 				template: "Invalid or missing \"{detail}\" in workspace configuration: {file}"
 			},
+			projectInitInvalidName: {
+				name: "project.init.invalid.name",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Invalid project name (lowercase letters, digits, \".\", \"_\", \"-\"): {value}"
+			},
+			projectInitInvalidType: {
+				name: "project.init.invalid.type",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Unknown project type \"{value}\" (see: wsc help projects init)"
+			},
+			projectInitNameTaken: {
+				name: "project.init.name.taken",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "A project with this name already exists in the workspace: {value}"
+			},
+			projectInitNotDirectory: {
+				name: "project.init.not.directory",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Project path exists and is not a directory: {value}"
+			},
+			projectInitNotEmpty: {
+				name: "project.init.not.empty",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Project directory is not empty, nothing was touched: {value}"
+			},
+			projectInitArgsInvalid: {
+				name: "project.init.args.invalid",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Usage: {usage}"
+			},
+			projectInitNameRequired: {
+				name: "project.init.name.required",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Project name required without an interactive terminal: wsc projects init <name>"
+			},
 			projectConfigMissing: {
 				name: "project.config.missing",
 				phase: CoreEventPhase.runtime,
@@ -788,6 +844,24 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				description: "Manage the Projects of the current Workspace",
 				aliases: ["pj"],
 				actions: {
+					init: {
+						aliases: ["i"],
+						description: "Create a new project in the projects directory (asks for missing values in an interactive terminal, defaults otherwise)",
+						argsHint: ["<name>"],
+						options: {
+							type: {
+								description: "Project type (default: ts)",
+								long: "type",
+								valueHint: "<type>"
+							},
+							dryRun: {
+								description: "Show what would be created, write nothing",
+								long: "dry-run",
+								short: "n",
+								value: true
+							}
+						}
+					},
 					list: {
 						aliases: ["ls", "l"],
 						description: "List the directories of the projects directory and their state (ok, invalid, unmanaged)"

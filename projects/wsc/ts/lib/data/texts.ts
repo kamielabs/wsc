@@ -22,6 +22,7 @@ export const WSC_TEXTS = {
 	confirmExclusionAdd: "Add custom exclusion \"{name}\" ({value}) to {file}? [y/N]",
 	confirmExclusionRemove: "Remove exclusion \"{name}\" from {file}? [y/N]",
 	confirmExclusionsSync: "Apply these changes to {count} file(s)? [y/N]",
+	confirmProjectInit: "Create project \"{name}\" ({type}) in {path}? [y/N]",
 	confirmGlobalConfigSet: "Set {name} ({env}) to \"{value}\" in {file}? [y/N]",
 	confirmGlobalConfigReset: "Reset every setting to its default value in {file}? [y/N]",
 
@@ -62,6 +63,14 @@ export const WSC_TEXTS = {
 	exclusionsSyncFileChanged: "{file}: WSC block updated",
 	exclusionsSyncAdded: "  + {pattern}",
 	exclusionsSyncRemoved: "  - {pattern}",
+
+	// Module projects: init
+	projectInitAskName: "Project name:",
+	projectInitAskType: "Project type ({choices}) [{default}]:",
+	projectInitRequest: "Project init request: name={name} type={type} workspace={workspace}",
+	projectInitCreated: "Created: {path}",
+	projectInitDryRun: "Dry run: project \"{name}\" ({type}) would be created in {path}, nothing written",
+	projectInitDone: "Project \"{name}\" ({type}) created in {path}",
 
 	// Module projects: list
 	projectsListRequest: "Projects of workspace: {workspace}",

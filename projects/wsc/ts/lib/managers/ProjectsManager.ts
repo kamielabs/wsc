@@ -1,8 +1,8 @@
 import { ProjectsManagerContext } from "@contexts";
 import { isRecord } from "@helpers";
-import { ProjectConfigFile, ProjectMarker, WSC_PROJECT_CONFIG_VERSION } from "@data";
+import { ProjectConfigFile, ProjectMarker, ProjectNamePattern, ProjectTypes, WSC_PROJECT_CONFIG_VERSION } from "@data";
 import { ProjectConfigSchema } from "@schemas";
-import { PJListEntry, PJListResult, PJLoadResult, WSCWorkspaceConfig } from "@types";
+import { PJInitRequest, PJInitResult, PJListEntry, PJListResult, PJLoadResult, WSCProjectConfig, WSCWorkspaceConfig } from "@types";
 
 /**
  * Projects of a workspace (`wsc projects`).
@@ -25,6 +25,73 @@ export class ProjectsManager {
 
 	public static createTest(ctx: ProjectsManagerContext) {
 		return new ProjectsManager(ctx);
+	}
+
+	/**
+	 * Creates a new project in the workspace projects directory:
+	 * `<projects>/<name>/`, which must be missing or empty.
+	 *
+	 * Validation happens entirely before any write. Creates:
+	 * - <project>/.pj/project.json
+	 * - package manager files (provider: package manifest, same name)
+	 */
+	public init(workspaceRoot: string, config: WSCWorkspaceConfig, request: PJInitRequest): PJInitResult {
+		const { fs, json, packageManager, path } = this._ctx.providers;
+		const root = path.resolve(workspaceRoot);
+		const { name } = request;
+
+		// 1. Validation (no side effect)
+		if (!ProjectNamePattern.test(name)) {
+			return { ok: false, event: "projectInitInvalidName", value: name };
+		}
+
+		const type = ProjectTypes.find((candidate) => candidate === request.type);
+		if (type === undefined) {
+			return { ok: false, event: "projectInitInvalidType", value: request.type };
+		}
+
+		const taken = this.list(root, config).entries.find((entry) => entry.state === "ok" && entry.config.name === name);
+		if (taken !== undefined) {
+			return { ok: false, event: "projectInitNameTaken", value: `${name} (${taken.path})` };
+		}
+
+		const projectRoot = path.resolve(root, config.paths.projects, name);
+		const projectExists = fs.exists(projectRoot);
+		if (projectExists) {
+			if (!fs.isDirectory(projectRoot)) {
+				return { ok: false, event: "projectInitNotDirectory", value: projectRoot };
+			}
+			if (fs.readDir(projectRoot).length > 0) {
+				return { ok: false, event: "projectInitNotEmpty", value: projectRoot };
+			}
+		}
+
+		const project: WSCProjectConfig = {
+			version: WSC_PROJECT_CONFIG_VERSION,
+			name,
+			type
+		};
+		const relative = path.toPortable(path.relative(root, projectRoot));
+
+		if (request.dryRun) {
+			return { ok: true, root: projectRoot, path: relative, config: project, created: [] };
+		}
+
+		// 2. Creation
+		const created: string[] = [];
+		const marker = path.join(projectRoot, ProjectMarker);
+		const file = path.join(marker, ProjectConfigFile);
+
+		fs.ensureDir(marker);
+		if (!projectExists) created.push(projectRoot);
+		created.push(marker);
+
+		json.write(file, project);
+		created.push(file);
+
+		created.push(...packageManager.initProject({ root: projectRoot, name }));
+
+		return { ok: true, root: projectRoot, path: relative, config: project, created };
 	}
 
 	/**
