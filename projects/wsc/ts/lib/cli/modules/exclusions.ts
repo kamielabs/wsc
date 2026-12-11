@@ -1,6 +1,6 @@
 import { cli } from "@app";
 import { confirmChange, targetWorkspace } from "@helpers";
-import { WSExclusionChange } from "@types";
+import { VCSExclusionChange } from "@types";
 
 export const ExclusionsModule = () => {
 
@@ -22,7 +22,7 @@ export const ExclusionsModule = () => {
 			return tools.message.throw(loaded.event, { values: { file: loaded.file, detail: loaded.detail } });
 		}
 
-		const result = runtime.app.workspaces.exclusions(loaded.root, loaded.config);
+		const result = runtime.app.vcs.listExclusions(loaded.root, loaded.config);
 		if (!result.ok) {
 			return tools.message.throw(result.event, { values: { value: result.value } });
 		}
@@ -52,7 +52,7 @@ export const ExclusionsModule = () => {
 		}
 
 		const [name, severity] = args;
-		const request: WSExclusionChange | undefined = args.length === 2 && name !== undefined && severity !== undefined
+		const request: VCSExclusionChange | undefined = args.length === 2 && name !== undefined && severity !== undefined
 			? { kind: "set", name, severity }
 			: undefined;
 		// Action flags go before the arguments: a late flag reaches us as an argument.
@@ -66,7 +66,7 @@ export const ExclusionsModule = () => {
 		}
 
 		// Validate first (nothing written), confirm, then write.
-		const plan = runtime.app.workspaces.changeExclusions(loaded.root, loaded.config, request, true);
+		const plan = runtime.app.vcs.changeExclusions(loaded.root, loaded.config, request, true);
 		if (!plan.ok) {
 			return tools.message.throw(plan.event, {
 				values: { name: plan.name, value: plan.value, file: plan.file, detail: "exclusions" }
@@ -82,7 +82,7 @@ export const ExclusionsModule = () => {
 		}
 		await tools.console.debug(tools.i18n.text(confirmation.by === "yes" ? "confirmedByYes" : "confirmedByUser"));
 
-		const result = runtime.app.workspaces.changeExclusions(loaded.root, loaded.config, request, false);
+		const result = runtime.app.vcs.changeExclusions(loaded.root, loaded.config, request, false);
 		if (!result.ok) {
 			return tools.message.throw(result.event, {
 				values: { name: result.name, value: result.value, file: result.file, detail: "exclusions" }
@@ -106,7 +106,7 @@ export const ExclusionsModule = () => {
 		}
 
 		const [name, severity = "error"] = args;
-		const request: WSExclusionChange | undefined = args.length >= 1 && args.length <= 2 && name !== undefined
+		const request: VCSExclusionChange | undefined = args.length >= 1 && args.length <= 2 && name !== undefined
 			? { kind: "add", name, directory: options.directory === true, severity }
 			: undefined;
 		// Action flags go before the arguments: a late flag reaches us as an argument.
@@ -120,7 +120,7 @@ export const ExclusionsModule = () => {
 		}
 
 		// Validate first (nothing written), confirm, then write.
-		const plan = runtime.app.workspaces.changeExclusions(loaded.root, loaded.config, request, true);
+		const plan = runtime.app.vcs.changeExclusions(loaded.root, loaded.config, request, true);
 		if (!plan.ok) {
 			return tools.message.throw(plan.event, {
 				values: { name: plan.name, value: plan.value, file: plan.file, detail: "exclusions" }
@@ -136,7 +136,7 @@ export const ExclusionsModule = () => {
 		}
 		await tools.console.debug(tools.i18n.text(confirmation.by === "yes" ? "confirmedByYes" : "confirmedByUser"));
 
-		const result = runtime.app.workspaces.changeExclusions(loaded.root, loaded.config, request, false);
+		const result = runtime.app.vcs.changeExclusions(loaded.root, loaded.config, request, false);
 		if (!result.ok) {
 			return tools.message.throw(result.event, {
 				values: { name: result.name, value: result.value, file: result.file, detail: "exclusions" }
@@ -160,7 +160,7 @@ export const ExclusionsModule = () => {
 		}
 
 		const [name] = args;
-		const request: WSExclusionChange | undefined = args.length === 1 && name !== undefined
+		const request: VCSExclusionChange | undefined = args.length === 1 && name !== undefined
 			? { kind: "remove", name }
 			: undefined;
 		// Action flags go before the arguments: a late flag reaches us as an argument.
@@ -174,7 +174,7 @@ export const ExclusionsModule = () => {
 		}
 
 		// Validate first (nothing written), confirm, then write.
-		const plan = runtime.app.workspaces.changeExclusions(loaded.root, loaded.config, request, true);
+		const plan = runtime.app.vcs.changeExclusions(loaded.root, loaded.config, request, true);
 		if (!plan.ok) {
 			return tools.message.throw(plan.event, {
 				values: { name: plan.name, value: plan.value, file: plan.file, detail: "exclusions" }
@@ -190,7 +190,7 @@ export const ExclusionsModule = () => {
 		}
 		await tools.console.debug(tools.i18n.text(confirmation.by === "yes" ? "confirmedByYes" : "confirmedByUser"));
 
-		const result = runtime.app.workspaces.changeExclusions(loaded.root, loaded.config, request, false);
+		const result = runtime.app.vcs.changeExclusions(loaded.root, loaded.config, request, false);
 		if (!result.ok) {
 			return tools.message.throw(result.event, {
 				values: { name: result.name, value: result.value, file: result.file, detail: "exclusions" }
@@ -225,7 +225,7 @@ export const ExclusionsModule = () => {
 		const dryRun = options["dry-run"] === true;
 
 		// Always plan first (nothing written): the plan is what the user confirms.
-		const plan = runtime.app.workspaces.syncExclusions(loaded.root, loaded.config, true);
+		const plan = runtime.app.vcs.syncExclusions(loaded.root, loaded.config, true);
 		if (!plan.ok) {
 			return tools.message.throw(plan.event, { values: { value: plan.value } });
 		}
@@ -264,7 +264,7 @@ export const ExclusionsModule = () => {
 		}
 		await tools.console.debug(tools.i18n.text(confirmation.by === "yes" ? "confirmedByYes" : "confirmedByUser"));
 
-		const result = runtime.app.workspaces.syncExclusions(loaded.root, loaded.config, false);
+		const result = runtime.app.vcs.syncExclusions(loaded.root, loaded.config, false);
 		if (!result.ok) {
 			return tools.message.throw(result.event, { values: { value: result.value } });
 		}

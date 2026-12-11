@@ -58,6 +58,9 @@ const versionControl = VersionControlManager.create({
 	providers: {
 		fs,
 		path,
+		json,
+		packageManager,
+		validator,
 		versionControl: GitProvider.create(),
 	},
 });
@@ -91,6 +94,7 @@ export const WSCApp: WSCAppType = {
 			versionControl
 		}
 	}),
+	vcs: versionControl,
 	targets: TargetManager.create({
 		providers: {
 			fs,

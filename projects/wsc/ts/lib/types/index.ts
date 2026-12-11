@@ -10,5 +10,6 @@ export * from "./WSCExclusions";
 export * from "./WSCGlobalConfig";
 export * from "./WSCTargets";
 export * from "./WSCTexts";
+export * from "./WSCVersionControl";
 export * from "./WSCWorkspaceConfig";
 export * from "./WSCWorkspaces";

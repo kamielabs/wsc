@@ -1,4 +1,4 @@
-import type { ExclusionListEntry, ExclusionReport, ExclusionSyncReport, WSCWorkspaceConfig } from "@types";
+import type { ExclusionReport, WSCWorkspaceConfig } from "@types";
 
 /**
  * Workspace initialization request.
@@ -43,59 +43,6 @@ export type WSInitResult =
 export type WSCheckResult =
 	| { ok: true; root: string; exclusions: ExclusionReport[] }
 	| { ok: false; event: "versionControlExclusionsUnsupported"; value: string };
-
-/**
- * Effective exclusions of a workspace, with their state.
- */
-export type WSExclusionsResult =
-	| { ok: true; root: string; entries: ExclusionListEntry[] }
-	| { ok: false; event: "versionControlExclusionsUnsupported"; value: string };
-
-/**
- * Synchronization of the WSC blocks of the workspace exclusion files.
- * Nothing is written when one file has invalid markers.
- */
-export type WSExclusionsSyncResult =
-	| { ok: true; root: string; reports: Extract<ExclusionSyncReport, { ok: true }>[] }
-	| { ok: false; event: "versionControlExclusionsUnsupported"; value: string }
-	| { ok: false; event: "exclusionsSyncInvalidMarkers"; value: string };
-
-/**
- * Change of the workspace exclusions (`.ws/wsc.json`), values as typed by the user.
- *
- * - set: severity of a builtin (error|warning|off, the builtin one resets it)
- *   or of a custom exclusion (error|warning).
- * - add: new custom exclusion.
- * - remove: custom exclusion, or override of a builtin (back to its severity).
- */
-export type WSExclusionChange =
-	| { kind: "set"; name: string; severity: string }
-	| { kind: "add"; name: string; directory: boolean; severity: string }
-	| { kind: "remove"; name: string };
-
-export type WSExclusionChangeDoneEvent =
-	| "exclusionSetDone"
-	| "exclusionResetDone"
-	| "exclusionAddDone"
-	| "exclusionRemoveDone";
-
-export type WSExclusionChangeErrorEvent =
-	| "exclusionNotFound"
-	| "exclusionAlreadyExists"
-	| "exclusionIsBuiltin"
-	| "exclusionBuiltinNotRemovable"
-	| "exclusionCustomOff"
-	| "exclusionInvalidName"
-	| "exclusionInvalidSeverity"
-	| "workspaceConfigInvalid";
-
-/**
- * Exclusions change result: `.ws/wsc.json` is written only when ok.
- * Every event takes `{name}`, `{value}` (severity) and `{file}` placeholders.
- */
-export type WSExclusionChangeResult =
-	| { ok: true; event: WSExclusionChangeDoneEvent; name: string; value: string; file: string }
-	| { ok: false; event: WSExclusionChangeErrorEvent; name: string; value: string; file: string };
 
 /**
  * Core event keys a workspace configuration load can fail with.

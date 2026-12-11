@@ -59,7 +59,7 @@ export const ManagedFileHeader = "MANAGED_FILE: WSC — check with \"wsc workspa
  */
 export const ExclusionBlock: ExclusionBlockText = {
 	label: "WSC managed exclusions",
-	header: "Edit with \"wsc exclusions\" then \"wsc exclusions sync\". Lines outside this block are yours.",
+	header: "Edit with \"wsc vcs exclusions\" then \"wsc vcs exclusions sync\". Lines outside this block are yours.",
 	legacyHeaders: [ManagedFileHeader]
 };
 
