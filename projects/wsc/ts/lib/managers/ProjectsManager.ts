@@ -1,8 +1,8 @@
 import { ProjectsManagerContext } from "@contexts";
-import { isRecord } from "@helpers";
+import { isRecord, manifestIssue } from "@helpers";
 import { ProjectConfigFile, ProjectMarker, ProjectNamePattern, ProjectTypes, WSC_PROJECT_CONFIG_VERSION } from "@data";
 import { ProjectConfigSchema } from "@schemas";
-import { PJInitRequest, PJInitResult, PJListEntry, PJListResult, PJLoadResult, WSCProjectConfig, WSCWorkspaceConfig } from "@types";
+import { PJCheckEntry, PJCheckResult, PJInitRequest, PJInitResult, PJListEntry, PJListResult, PJLoadResult, WSCProjectConfig, WSCWorkspaceConfig } from "@types";
 
 /**
  * Projects of a workspace (`wsc projects`).
@@ -92,6 +92,52 @@ export class ProjectsManager {
 		created.push(...packageManager.initProject({ root: projectRoot, name }));
 
 		return { ok: true, root: projectRoot, path: relative, config: project, created };
+	}
+
+	/**
+	 * Checks the projects of the workspace. Read only.
+	 *
+	 * - every project (no `projectRoot`): every directory of the projects
+	 *   directory; the ones without `.pj/` are reported as unmanaged;
+	 * - one project (`projectRoot`, e.g. the target project).
+	 *
+	 * Errors per project: invalid configuration or duplicate name, location
+	 * outside the projects directory, package manifest name different from
+	 * the WSC name.
+	 */
+	public check(workspaceRoot: string, config: WSCWorkspaceConfig, projectRoot?: string): PJCheckResult {
+		const { packageManager, path } = this._ctx.providers;
+		const listed = this.list(workspaceRoot, config);
+		const { root, projectsDir } = listed;
+
+		const entries = projectRoot === undefined
+			? listed.entries
+			: listed.entries.filter((entry) => entry.path === path.toPortable(path.relative(root, path.resolve(projectRoot))));
+
+		const projects: PJCheckEntry[] = entries.flatMap((entry): PJCheckEntry[] => {
+			switch (entry.state) {
+				case "unmanaged": return [];
+				case "invalid": return [{ path: entry.path, issues: [{ kind: "invalid", issue: entry.issue }] }];
+				case "ok": {
+					const manifest = manifestIssue(packageManager, path.resolve(root, entry.path), entry.config.name);
+					return [{ path: entry.path, issues: manifest === undefined ? [] : [manifest] }];
+				}
+			}
+		});
+
+		// The target project is not a direct sub-directory of the projects directory.
+		if (projectRoot !== undefined && entries.length === 0) {
+			projects.push({
+				path: path.toPortable(path.relative(root, path.resolve(projectRoot))),
+				issues: [{ kind: "outside", projectsDir: path.toPortable(path.relative(root, projectsDir)) }]
+			});
+		}
+
+		const unmanaged = projectRoot === undefined
+			? listed.entries.filter((entry) => entry.state === "unmanaged").map((entry) => entry.path)
+			: [];
+
+		return { root, projectsDir, projects, unmanaged };
 	}
 
 	/**

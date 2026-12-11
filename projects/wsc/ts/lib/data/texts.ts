@@ -84,5 +84,17 @@ export const WSC_TEXTS = {
 	projectIssueUnsupportedVersion: "invalid: unsupported version {detail}",
 	projectIssueUnknownKey: "invalid: unknown key \"{detail}\"",
 	projectIssueInvalid: "invalid: invalid or missing \"{detail}\"",
-	projectIssueDuplicateName: "invalid: name already used by {detail}"
+	projectIssueDuplicateName: "invalid: name already used by {detail}",
+
+	// Module projects: check (also part of workspaces check)
+	projectsCheckRequest: "Projects check: {scope}",
+	projectsCheckNone: "No project to check in {projectsDir}",
+	projectsCheckHealthy: "{count} project(s) checked: healthy",
+	projectsCheckWarnings: "{count} project(s) checked with {warnings} warning(s)",
+	checkItemProjectInvalid: "{path}: {reason}",
+	checkItemProjectOutside: "{path}: not a direct sub-directory of the projects directory ({projectsDir})",
+	checkItemManifestMissing: "{path}: {file} is missing (it must declare the same name as WSC)",
+	checkItemManifestInvalid: "{path}: {file} has no valid \"name\" (it must declare the same name as WSC)",
+	checkItemManifestMismatch: "{path}: {file} declares \"{found}\", WSC declares \"{expected}\" (both must be identical)",
+	checkItemLine: "  - {item}"
 } as const satisfies Record<string, string>;

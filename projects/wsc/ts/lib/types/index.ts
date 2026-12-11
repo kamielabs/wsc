@@ -8,6 +8,7 @@ export * from "./WSCConfig";
 export * from "./WSCConfirmation";
 export * from "./WSCExclusions";
 export * from "./WSCGlobalConfig";
+export * from "./WSCManifests";
 export * from "./WSCProjectConfig";
 export * from "./WSCProjects";
 export * from "./WSCTargets";

@@ -10,6 +10,7 @@ export const PATHS: AliasMap = {
   "@contexts": ["ts/lib/contexts"],
   "@types": ["ts/lib/types"],
   "@cli": ["ts/lib/cli"],
+  "@cli/actions": ["ts/lib/cli/actions"],
   "@cli/globals": ["ts/lib/cli/globals"],
   "@cli/defaults": ["ts/lib/cli/defaults"],
   "@cli/modules": ["ts/lib/cli/modules"],

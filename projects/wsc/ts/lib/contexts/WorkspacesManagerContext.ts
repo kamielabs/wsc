@@ -1,4 +1,4 @@
-import { VersionControlManager } from "@managers";
+import { ProjectsManager, VersionControlManager } from "@managers";
 import { FsNodeProvider } from "@providers/FS"
 import { JSONFileNodeProvider } from "@providers/JSONFile";
 import { PackageManagerProvider } from "@providers/PackageManager";
@@ -16,6 +16,8 @@ export interface WorkspacesManagerProvidersContext {
 }
 
 export interface WorkspacesManagerManagersContext {
+	/** Child: projects of the workspace (checked by check()). */
+	projects: ProjectsManager;
 	versionControl: VersionControlManager;
 }
 

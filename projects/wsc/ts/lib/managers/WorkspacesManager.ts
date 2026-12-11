@@ -1,5 +1,5 @@
 import { WorkspacesManagerContext } from "@contexts";
-import { isRecord } from "@helpers";
+import { isRecord, manifestIssue } from "@helpers";
 import {
 	ForbiddenPaths,
 	UsersHomeRoot,
@@ -141,20 +141,27 @@ export class WorkspacesManager {
 	/**
 	 * Checks the workspace health. Read only.
 	 *
-	 * For now: the version control exclusions WSC guarantees
-	 * (VersionControlManager.checkExclusions).
+	 * - the version control exclusions WSC guarantees (VersionControlManager);
+	 * - the root package manifest declares the workspace name;
+	 * - every project (ProjectsManager.check).
 	 *
 	 * The workspace configuration must have been validated with load() first.
 	 */
 	public check(workspaceRoot: string, config: WSCWorkspaceConfig): WSCheckResult {
-		const { path } = this._ctx.providers;
-		const { versionControl } = this._ctx.managers;
+		const { packageManager, path } = this._ctx.providers;
+		const { projects, versionControl } = this._ctx.managers;
 		const root = path.resolve(workspaceRoot);
 
 		const exclusions = versionControl.checkExclusions(root, config);
 		if (!exclusions.ok) return exclusions;
 
-		return { ok: true, root, exclusions: exclusions.reports };
+		return {
+			ok: true,
+			root,
+			exclusions: exclusions.reports,
+			manifest: manifestIssue(packageManager, root, config.name),
+			projects: projects.check(root, config)
+		};
 	}
 
 	/**

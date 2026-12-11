@@ -1,5 +1,5 @@
 import { cli } from "@app";
-import { confirmChange, targetWorkspace } from "@helpers";
+import { confirmChange, manifestIssueText, projectsCheckItems, targetWorkspace } from "@helpers";
 
 export const initModule = () => {
 	cli.hooks().onModuleAction("workspaces", "init", async ({ tools, runtime, options }) => {
@@ -143,9 +143,29 @@ export const initModule = () => {
 			}
 		}
 
+		// Root package manifest: same name as the workspace.
+		if (result.manifest !== undefined) {
+			const item = manifestIssueText(".", result.manifest);
+			errors.push(tools.i18n.text(item.key, { values: item.values }));
+		}
+
+		// Projects: errors, and directories that are not WSC projects (warnings).
+		for (const path of result.projects.unmanaged) {
+			warnings++;
+			await tools.message.warn("projectUnmanagedWarning", { values: { path } });
+		}
+		for (const { item, reason } of projectsCheckItems(result.projects.projects)) {
+			errors.push(tools.i18n.text(item.key, {
+				values: reason === undefined ? item.values : { ...item.values, reason: tools.i18n.text(reason.key, { values: reason.values }) }
+			}));
+		}
+
 		if (errors.length > 0) {
-			return tools.message.throw("workspaceExclusionRulesMissing", {
-				values: { rules: errors.join("; ") }
+			return tools.message.throw("workspaceCheckFailed", {
+				values: {
+					count: String(errors.length),
+					issues: errors.map((item) => tools.i18n.text("checkItemLine", { values: { item } })).join("\n")
+				}
 			});
 		}
 

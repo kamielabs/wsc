@@ -51,6 +51,7 @@ const packageManager = PnpmProvider.create({
 	providers: {
 		fs,
 		path,
+		json,
 	},
 });
 
@@ -63,6 +64,16 @@ const versionControl = VersionControlManager.create({
 		validator,
 		versionControl: GitProvider.create(),
 	},
+});
+
+const projects = ProjectsManager.create({
+	providers: {
+		fs,
+		path,
+		json,
+		packageManager,
+		validator
+	}
 });
 
 const globalCfgMgrCtx: GlobalConfigManagerContext = {
@@ -91,19 +102,12 @@ export const WSCApp: WSCAppType = {
 			validator
 		},
 		managers: {
+			projects,
 			versionControl
 		}
 	}),
 	vcs: versionControl,
-	projects: ProjectsManager.create({
-		providers: {
-			fs,
-			path,
-			json,
-			packageManager,
-			validator
-		}
-	}),
+	projects,
 	targets: TargetManager.create({
 		providers: {
 			fs,

@@ -3,5 +3,7 @@
 export * from "./config";
 export * from "./confirm";
 export * from "./json";
+export * from "./manifests";
+export * from "./projects";
 export * from "./targets";
 export * from "./ts";

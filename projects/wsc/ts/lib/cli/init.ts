@@ -259,8 +259,8 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				scope: CoreEventScope.app,
 				template: "Project directory is not empty, nothing was touched: {value}"
 			},
-			projectInitArgsInvalid: {
-				name: "project.init.args.invalid",
+			projectArgsInvalid: {
+				name: "project.args.invalid",
 				phase: CoreEventPhase.runtime,
 				level: CoreLevel.error,
 				kind: CoreEventKind.message,
@@ -274,6 +274,30 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
 				template: "Project name required without an interactive terminal: wsc projects init <name>"
+			},
+			projectsCheckFailed: {
+				name: "projects.check.failed",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Projects check failed, {count} error(s):\n{issues}"
+			},
+			workspaceCheckFailed: {
+				name: "workspace.check.failed",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Workspace check failed, {count} error(s):\n{issues}"
+			},
+			projectUnmanagedWarning: {
+				name: "project.unmanaged.warning",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.warning,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "{path}: not a WSC project (no .pj/), only WSC projects belong to the projects directory"
 			},
 			projectConfigMissing: {
 				name: "project.config.missing",
@@ -322,14 +346,6 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
 				template: "{file}: \"{pattern}\" is NOT excluded from version control ({issue}). Risk: {reason}"
-			},
-			workspaceExclusionRulesMissing: {
-				name: "workspace.exclusion.rules.missing",
-				phase: CoreEventPhase.runtime,
-				level: CoreLevel.error,
-				kind: CoreEventKind.message,
-				scope: CoreEventScope.app,
-				template: "Workspace is unsafe, required version control exclusions are not applied: {rules}"
 			},
 			versionControlExclusionsUnsupported: {
 				name: "version.control.exclusions.unsupported",
@@ -865,6 +881,10 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 					list: {
 						aliases: ["ls", "l"],
 						description: "List the directories of the projects directory and their state (ok, invalid, unmanaged)"
+					},
+					check: {
+						aliases: ["c"],
+						description: "Check the target project, or every project from the workspace (configuration, location, package manifest name)"
 					}
 				}
 			},

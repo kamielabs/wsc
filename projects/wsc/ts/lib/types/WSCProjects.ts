@@ -1,4 +1,4 @@
-import type { WSCProjectConfig } from "@types";
+import type { ManifestIssue, WSCProjectConfig } from "@types";
 
 /**
  * Core event keys a project configuration load can fail with.
@@ -78,3 +78,34 @@ export type PJInitErrorEvent =
 export type PJInitResult =
 	| { ok: true; root: string; path: string; config: WSCProjectConfig; created: string[] }
 	| { ok: false; event: PJInitErrorEvent; value: string };
+
+/**
+ * Error found on a project by check.
+ * - invalid: its configuration cannot be loaded, or its name is duplicated;
+ * - outside: the project is not a direct sub-directory of the projects directory;
+ * - manifest*: its package manifest does not declare the same name.
+ */
+export type PJCheckIssue =
+	| { kind: "invalid"; issue: PJListIssue }
+	| { kind: "outside"; projectsDir: string }
+	| ManifestIssue;
+
+/**
+ * One checked project. `path`: relative to the workspace root, "/" separated.
+ */
+export type PJCheckEntry = {
+	path: string;
+	issues: PJCheckIssue[];
+};
+
+/**
+ * Projects check: every checked project with its errors, and the
+ * directories of the projects directory that are not WSC projects
+ * (warnings; listed only when the whole workspace is checked).
+ */
+export type PJCheckResult = {
+	root: string;
+	projectsDir: string;
+	projects: PJCheckEntry[];
+	unmanaged: string[];
+};

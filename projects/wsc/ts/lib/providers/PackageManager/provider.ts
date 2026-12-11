@@ -1,4 +1,4 @@
-import type { PackageManagerName, PackageManagerProjectInit, PackageManagerWorkspaceInit } from "@providers/PackageManager";
+import type { PackageManagerManifestName, PackageManagerName, PackageManagerProjectInit, PackageManagerWorkspaceInit } from "@providers/PackageManager";
 import type { ExclusionSet } from "@types";
 
 /**
@@ -28,6 +28,12 @@ export interface PackageManagerProvider {
 	readonly exclusions: ExclusionSet;
 
 	/**
+	 * File name of the package manifest of a workspace root or a project
+	 * (e.g. "package.json"), the one carrying its name.
+	 */
+	readonly manifestFile: string;
+
+	/**
 	 * Creates the package manager files of a new workspace.
 	 *
 	 * The workspace root directory already exists.
@@ -41,4 +47,10 @@ export interface PackageManagerProvider {
 	 * The project root directory already exists.
 	 */
 	initProject(ctx: PackageManagerProjectInit): string[];
+
+	/**
+	 * Reads the name declared by the package manifest of a directory
+	 * (workspace root or project). Read only.
+	 */
+	manifestName(root: string): PackageManagerManifestName;
 }

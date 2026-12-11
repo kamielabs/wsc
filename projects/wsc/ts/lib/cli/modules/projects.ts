@@ -1,28 +1,6 @@
 import { cli } from "@app";
 import { ProjectTypes } from "@data";
-import { canPrompt, confirmChange, targetWorkspace } from "@helpers";
-import { PJListEntry, WSCTextKey } from "@types";
-
-/**
- * State column of a listed project, as a text key and its detail.
- */
-const projectState = (entry: PJListEntry): { key: WSCTextKey; detail: string } => {
-	switch (entry.state) {
-		case "ok": return { key: "projectStateOk", detail: "" };
-		case "unmanaged": return { key: "projectStateUnmanaged", detail: "" };
-		case "invalid": {
-			const { issue } = entry;
-			if (issue.kind === "duplicateName") return { key: "projectIssueDuplicateName", detail: issue.detail };
-			switch (issue.event) {
-				case "projectConfigMissing": return { key: "projectIssueMissing", detail: issue.detail };
-				case "projectConfigInvalidJson": return { key: "projectIssueInvalidJson", detail: issue.detail };
-				case "projectConfigUnsupportedVersion": return { key: "projectIssueUnsupportedVersion", detail: issue.detail };
-				case "projectConfigUnknownKey": return { key: "projectIssueUnknownKey", detail: issue.detail };
-				case "projectConfigInvalid": return { key: "projectIssueInvalid", detail: issue.detail };
-			}
-		}
-	}
-};
+import { canPrompt, confirmChange, projectsCheckItems, projectStateText, targetWorkspace } from "@helpers";
 
 export const ProjectsModule = () => {
 
@@ -39,7 +17,7 @@ export const ProjectsModule = () => {
 
 		// Action flags go before the arguments: a late flag reaches us as an argument.
 		if (args.length > 1 || args.some((arg) => arg.startsWith("-"))) {
-			return tools.message.throw("projectInitArgsInvalid", { values: { usage: "wsc projects init [--type=<type>] [--dry-run] <name>" } });
+			return tools.message.throw("projectArgsInvalid", { values: { usage: "wsc projects init [--type=<type>] [--dry-run] <name>" } });
 		}
 
 		// Value options are parsed as text: anything else is a contract violation.
@@ -151,13 +129,72 @@ export const ProjectsModule = () => {
 			values: { root: result.root, projectsDir: result.projectsDir }
 		}), { channel: "default" });
 		await tools.console.info(result.entries.map((entry) => {
-			const state = projectState(entry);
+			const state = projectStateText(entry);
 			return {
 				Name: entry.state === "ok" ? entry.config.name : "-",
 				Type: entry.state === "ok" ? entry.config.type : "-",
 				Path: entry.path,
-				State: tools.i18n.text(state.key, { values: { detail: state.detail } })
+				State: tools.i18n.text(state.key, { values: state.values })
 			};
 		}), { channel: "default", prefix: false });
+	});
+
+	cli.hooks().onModuleAction("projects", "check", async ({ tools, runtime, args }) => {
+
+		const target = runtime.app.data.target;
+		const workspace = target === undefined ? undefined : targetWorkspace(target);
+
+		if (workspace === undefined) {
+			return tools.message.throw("targetNotSupported", {
+				values: { action: "projects check", target: target?.target ?? "[unknown]" }
+			});
+		}
+
+		if (args.length > 0) {
+			return tools.message.throw("projectArgsInvalid", { values: { usage: "wsc projects check (from a project: this project, from the workspace: every project)" } });
+		}
+
+		const loaded = runtime.app.workspaces.load(workspace);
+		if (!loaded.ok) {
+			return tools.message.throw(loaded.event, { values: { file: loaded.file, detail: loaded.detail } });
+		}
+
+		// From a project: this project only. From the workspace: every project.
+		const project = target?.target === "[project]" ? target.project : undefined;
+		await tools.console.debug(tools.i18n.text("projectsCheckRequest", { values: { scope: project ?? loaded.root } }));
+
+		const result = runtime.app.projects.check(loaded.root, loaded.config, project);
+
+		for (const path of result.unmanaged) {
+			await tools.message.warn("projectUnmanagedWarning", { values: { path } });
+		}
+
+		const errors = projectsCheckItems(result.projects).map(({ item, reason }) => tools.i18n.text("checkItemLine", {
+			values: {
+				item: tools.i18n.text(item.key, {
+					values: reason === undefined ? item.values : { ...item.values, reason: tools.i18n.text(reason.key, { values: reason.values }) }
+				})
+			}
+		}));
+
+		if (errors.length > 0) {
+			return tools.message.throw("projectsCheckFailed", {
+				values: { count: String(errors.length), issues: errors.join("\n") }
+			});
+		}
+
+		if (result.projects.length === 0) {
+			await tools.console.info(tools.i18n.text("projectsCheckNone", { values: { projectsDir: result.projectsDir } }));
+			return;
+		}
+
+		await tools.console.info({
+			success: true,
+			data: result.unmanaged.length === 0
+				? tools.i18n.text("projectsCheckHealthy", { values: { count: String(result.projects.length) } })
+				: tools.i18n.text("projectsCheckWarnings", {
+					values: { count: String(result.projects.length), warnings: String(result.unmanaged.length) }
+				})
+		});
 	});
 }
