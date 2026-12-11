@@ -61,5 +61,19 @@ export const WSC_TEXTS = {
 	exclusionsSyncFileCreated: "{file}: created",
 	exclusionsSyncFileChanged: "{file}: WSC block updated",
 	exclusionsSyncAdded: "  + {pattern}",
-	exclusionsSyncRemoved: "  - {pattern}"
+	exclusionsSyncRemoved: "  - {pattern}",
+
+	// Module projects: list
+	projectsListRequest: "Projects of workspace: {workspace}",
+	projectsListRoot: "Projects of workspace {root} ({projectsDir})",
+	projectsListNoDir: "No projects directory yet: {projectsDir}",
+	projectsListEmpty: "No project in {projectsDir}",
+	projectStateOk: "ok",
+	projectStateUnmanaged: "unmanaged (no .pj/)",
+	projectIssueMissing: "invalid: .pj/project.json is missing",
+	projectIssueInvalidJson: "invalid: .pj/project.json is not valid JSON",
+	projectIssueUnsupportedVersion: "invalid: unsupported version {detail}",
+	projectIssueUnknownKey: "invalid: unknown key \"{detail}\"",
+	projectIssueInvalid: "invalid: invalid or missing \"{detail}\"",
+	projectIssueDuplicateName: "invalid: name already used by {detail}"
 } as const satisfies Record<string, string>;

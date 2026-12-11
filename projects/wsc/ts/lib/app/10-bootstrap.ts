@@ -2,7 +2,7 @@ import { cliInstance } from "@cli";
 import { beforeActionHook } from "@cli/actions";
 import { setDevStageDefaults } from "@cli/defaults";
 import { globalOptionsHook } from "@cli/globals";
-import { ConfigModule, ExclusionsModule, initModule } from "@cli/modules";
+import { ConfigModule, ExclusionsModule, initModule, ProjectsModule } from "@cli/modules";
 import { devStageHook, releaseStageHook } from "@cli/stages";
 import { WSCApp } from "@app";
 
@@ -27,6 +27,7 @@ export async function wscBootstrap() {
 	initModule();
 	ConfigModule();
 	ExclusionsModule();
+	ProjectsModule();
 
 
 	// We should init WSC Classes here ig

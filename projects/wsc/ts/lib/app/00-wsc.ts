@@ -1,6 +1,6 @@
 import { GlobalConfigManagerContext } from "@contexts";
 import { ConsoleDefaultSettings, LoggerDefaultSettings } from "@data";
-import { ConsoleManager, GlobalConfigManager, LoggerManager, TargetManager, VersionControlManager, WorkspacesManager } from "@managers";
+import { ConsoleManager, GlobalConfigManager, LoggerManager, ProjectsManager, TargetManager, VersionControlManager, WorkspacesManager } from "@managers";
 import { ENVFileNodeProvider } from "@providers/ENVFile";
 import { FsNodeProvider } from "@providers/FS";
 import { JSONFileNodeProvider } from "@providers/JSONFile";
@@ -95,6 +95,14 @@ export const WSCApp: WSCAppType = {
 		}
 	}),
 	vcs: versionControl,
+	projects: ProjectsManager.create({
+		providers: {
+			fs,
+			path,
+			json,
+			validator
+		}
+	}),
 	targets: TargetManager.create({
 		providers: {
 			fs,

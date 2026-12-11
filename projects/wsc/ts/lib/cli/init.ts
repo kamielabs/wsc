@@ -219,6 +219,46 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				scope: CoreEventScope.app,
 				template: "Invalid or missing \"{detail}\" in workspace configuration: {file}"
 			},
+			projectConfigMissing: {
+				name: "project.config.missing",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Project found but {file} is missing: not a WSC project"
+			},
+			projectConfigInvalidJson: {
+				name: "project.config.invalid.json",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Project configuration is not valid JSON: {file}"
+			},
+			projectConfigUnsupportedVersion: {
+				name: "project.config.unsupported.version",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Unsupported project configuration version {detail}: {file}"
+			},
+			projectConfigUnknownKey: {
+				name: "project.config.unknown.key",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Unknown key \"{detail}\" in project configuration (managed by WSC): {file}"
+			},
+			projectConfigInvalid: {
+				name: "project.config.invalid",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Invalid or missing \"{detail}\" in project configuration: {file}"
+			},
 			workspaceExclusionRuleWarning: {
 				name: "workspace.exclusion.rule.warning",
 				phase: CoreEventPhase.runtime,
@@ -741,6 +781,16 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 					check: {
 						aliases: ["c"],
 						description: "Check the health of the current Workspace (version control exclusions for now)"
+					}
+				}
+			},
+			projects: {
+				description: "Manage the Projects of the current Workspace",
+				aliases: ["pj"],
+				actions: {
+					list: {
+						aliases: ["ls", "l"],
+						description: "List the directories of the projects directory and their state (ok, invalid, unmanaged)"
 					}
 				}
 			},
