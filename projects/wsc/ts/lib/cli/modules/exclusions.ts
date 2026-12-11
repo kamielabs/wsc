@@ -4,14 +4,14 @@ import { WSExclusionChange } from "@types";
 
 export const ExclusionsModule = () => {
 
-	cli.hooks().onModuleAction("exclusions", "list", async ({ tools, runtime }) => {
+	cli.hooks().onModuleAction("vcs.exclusions", "list", async ({ tools, runtime }) => {
 
 		const target = runtime.app.data.target;
 		const workspace = target === undefined ? undefined : targetWorkspace(target);
 
 		if (workspace === undefined) {
 			return tools.message.throw("targetNotSupported", {
-				values: { action: "exclusions list", target: target?.target ?? "[unknown]" }
+				values: { action: "vcs exclusions list", target: target?.target ?? "[unknown]" }
 			});
 		}
 
@@ -40,14 +40,14 @@ export const ExclusionsModule = () => {
 		})), { channel: "default", prefix: false });
 	});
 
-	cli.hooks().onModuleAction("exclusions", "set", async ({ tools, runtime, args }) => {
+	cli.hooks().onModuleAction("vcs.exclusions", "set", async ({ tools, runtime, args }) => {
 
 		const target = runtime.app.data.target;
 		const workspace = target === undefined ? undefined : targetWorkspace(target);
 
 		if (workspace === undefined) {
 			return tools.message.throw("targetNotSupported", {
-				values: { action: "exclusions set", target: target?.target ?? "[unknown]" }
+				values: { action: "vcs exclusions set", target: target?.target ?? "[unknown]" }
 			});
 		}
 
@@ -57,7 +57,7 @@ export const ExclusionsModule = () => {
 			: undefined;
 		// Action flags go before the arguments: a late flag reaches us as an argument.
 		if (request === undefined || args.some((arg) => arg.startsWith("-"))) {
-			return tools.message.throw("exclusionArgsInvalid", { values: { usage: "wsc exclusions set <name> <error|warning|off>" } });
+			return tools.message.throw("exclusionArgsInvalid", { values: { usage: "wsc vcs exclusions set <name> <error|warning|off>" } });
 		}
 
 		const loaded = runtime.app.workspaces.load(workspace);
@@ -94,14 +94,14 @@ export const ExclusionsModule = () => {
 		});
 	});
 
-	cli.hooks().onModuleAction("exclusions", "add", async ({ tools, runtime, args, options }) => {
+	cli.hooks().onModuleAction("vcs.exclusions", "add", async ({ tools, runtime, args, options }) => {
 
 		const target = runtime.app.data.target;
 		const workspace = target === undefined ? undefined : targetWorkspace(target);
 
 		if (workspace === undefined) {
 			return tools.message.throw("targetNotSupported", {
-				values: { action: "exclusions add", target: target?.target ?? "[unknown]" }
+				values: { action: "vcs exclusions add", target: target?.target ?? "[unknown]" }
 			});
 		}
 
@@ -111,7 +111,7 @@ export const ExclusionsModule = () => {
 			: undefined;
 		// Action flags go before the arguments: a late flag reaches us as an argument.
 		if (request === undefined || args.some((arg) => arg.startsWith("-"))) {
-			return tools.message.throw("exclusionArgsInvalid", { values: { usage: "wsc exclusions add [--directory] <name> [error|warning]" } });
+			return tools.message.throw("exclusionArgsInvalid", { values: { usage: "wsc vcs exclusions add [--directory] <name> [error|warning]" } });
 		}
 
 		const loaded = runtime.app.workspaces.load(workspace);
@@ -148,14 +148,14 @@ export const ExclusionsModule = () => {
 		});
 	});
 
-	cli.hooks().onModuleAction("exclusions", "remove", async ({ tools, runtime, args }) => {
+	cli.hooks().onModuleAction("vcs.exclusions", "remove", async ({ tools, runtime, args }) => {
 
 		const target = runtime.app.data.target;
 		const workspace = target === undefined ? undefined : targetWorkspace(target);
 
 		if (workspace === undefined) {
 			return tools.message.throw("targetNotSupported", {
-				values: { action: "exclusions remove", target: target?.target ?? "[unknown]" }
+				values: { action: "vcs exclusions remove", target: target?.target ?? "[unknown]" }
 			});
 		}
 
@@ -165,7 +165,7 @@ export const ExclusionsModule = () => {
 			: undefined;
 		// Action flags go before the arguments: a late flag reaches us as an argument.
 		if (request === undefined || args.some((arg) => arg.startsWith("-"))) {
-			return tools.message.throw("exclusionArgsInvalid", { values: { usage: "wsc exclusions remove <name>" } });
+			return tools.message.throw("exclusionArgsInvalid", { values: { usage: "wsc vcs exclusions remove <name>" } });
 		}
 
 		const loaded = runtime.app.workspaces.load(workspace);
@@ -202,19 +202,19 @@ export const ExclusionsModule = () => {
 		});
 	});
 
-	cli.hooks().onModuleAction("exclusions", "sync", async ({ tools, runtime, args, options }) => {
+	cli.hooks().onModuleAction("vcs.exclusions", "sync", async ({ tools, runtime, args, options }) => {
 
 		const target = runtime.app.data.target;
 		const workspace = target === undefined ? undefined : targetWorkspace(target);
 
 		if (workspace === undefined) {
 			return tools.message.throw("targetNotSupported", {
-				values: { action: "exclusions sync", target: target?.target ?? "[unknown]" }
+				values: { action: "vcs exclusions sync", target: target?.target ?? "[unknown]" }
 			});
 		}
 
 		if (args.length > 0) {
-			return tools.message.throw("exclusionArgsInvalid", { values: { usage: "wsc exclusions sync [--dry-run]" } });
+			return tools.message.throw("exclusionArgsInvalid", { values: { usage: "wsc vcs exclusions sync [--dry-run]" } });
 		}
 
 		const loaded = runtime.app.workspaces.load(workspace);

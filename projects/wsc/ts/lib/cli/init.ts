@@ -265,7 +265,7 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				level: CoreLevel.error,
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
-				template: "No exclusion named \"{name}\" in this workspace (see: wsc exclusions list)"
+				template: "No exclusion named \"{name}\" in this workspace (see: wsc vcs exclusions list)"
 			},
 			exclusionAlreadyExists: {
 				name: "exclusion.already.exists",
@@ -281,7 +281,7 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				level: CoreLevel.error,
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
-				template: "\"{name}\" is a builtin exclusion: change its severity with: wsc exclusions set {name} <severity>"
+				template: "\"{name}\" is a builtin exclusion: change its severity with: wsc vcs exclusions set {name} <severity>"
 			},
 			exclusionBuiltinNotRemovable: {
 				name: "exclusion.builtin.not.removable",
@@ -289,7 +289,7 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				level: CoreLevel.error,
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
-				template: "Builtin exclusion \"{name}\" cannot be removed, turn it off with: wsc exclusions set {name} off"
+				template: "Builtin exclusion \"{name}\" cannot be removed, turn it off with: wsc vcs exclusions set {name} off"
 			},
 			exclusionCustomOff: {
 				name: "exclusion.custom.off",
@@ -297,7 +297,7 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				level: CoreLevel.error,
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
-				template: "Custom exclusion \"{name}\" cannot be turned off, remove it with: wsc exclusions remove {name}"
+				template: "Custom exclusion \"{name}\" cannot be turned off, remove it with: wsc vcs exclusions remove {name}"
 			},
 			exclusionInvalidName: {
 				name: "exclusion.invalid.name",
@@ -321,7 +321,7 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				level: CoreLevel.info,
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
-				template: "Exclusion \"{name}\" severity set to {value}: {file} (apply with: wsc exclusions sync)"
+				template: "Exclusion \"{name}\" severity set to {value}: {file} (apply with: wsc vcs exclusions sync)"
 			},
 			exclusionResetDone: {
 				name: "exclusion.reset.done",
@@ -329,7 +329,7 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				level: CoreLevel.info,
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
-				template: "Exclusion \"{name}\" back to its builtin severity ({value}): {file} (apply with: wsc exclusions sync)"
+				template: "Exclusion \"{name}\" back to its builtin severity ({value}): {file} (apply with: wsc vcs exclusions sync)"
 			},
 			exclusionAddDone: {
 				name: "exclusion.add.done",
@@ -337,7 +337,7 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				level: CoreLevel.info,
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
-				template: "Custom exclusion \"{name}\" added ({value}): {file} (apply with: wsc exclusions sync)"
+				template: "Custom exclusion \"{name}\" added ({value}): {file} (apply with: wsc vcs exclusions sync)"
 			},
 			exclusionRemoveDone: {
 				name: "exclusion.remove.done",
@@ -345,7 +345,7 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				level: CoreLevel.info,
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
-				template: "Custom exclusion \"{name}\" removed: {file} (apply with: wsc exclusions sync)"
+				template: "Custom exclusion \"{name}\" removed: {file} (apply with: wsc vcs exclusions sync)"
 			},
 			exclusionsSyncInvalidMarkers: {
 				name: "exclusions.sync.invalid.markers",
@@ -744,44 +744,50 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 					}
 				}
 			},
-			exclusions: {
-				description: "Manage the version control exclusions of the current Workspace",
-				aliases: ["ex", "excl"],
-				actions: {
-					list: {
-						aliases: ["ls", "l"],
-						description: "List the effective exclusions (builtin, overridden, custom) and their state"
-					},
-					set: {
-						aliases: ["s"],
-						description: "Set the severity of an exclusion: <name> <error|warning|off> (off: builtin only)"
-					},
-					add: {
-						aliases: ["a"],
-						description: "Add a custom exclusion: [--directory] <name> [error|warning] (default error)",
-						options: {
-							directory: {
-								description: "The exclusion matches directories only",
-								long: "directory",
-								short: "d",
-								aliases: ["dir"],
-								value: true
-							}
-						}
-					},
-					remove: {
-						aliases: ["rm", "r"],
-						description: "Remove a custom exclusion, or reset a builtin one to its severity: <name>"
-					},
-					sync: {
-						aliases: ["sy"],
-						description: "Rewrite the WSC block of the exclusion files from the effective exclusions (lines outside are kept)",
-						options: {
-							dryRun: {
-								description: "Show what would change, write nothing",
-								long: "dry-run",
-								short: "n",
-								value: true
+			vcs: {
+				description: "Version control of the current Workspace",
+				aliases: ["vc"],
+				modules: {
+					exclusions: {
+						description: "Manage the version control exclusions of the current Workspace",
+						aliases: ["ex", "excl"],
+						actions: {
+							list: {
+								aliases: ["ls", "l"],
+								description: "List the effective exclusions (builtin, overridden, custom) and their state"
+							},
+							set: {
+								aliases: ["s"],
+								description: "Set the severity of an exclusion: <name> <error|warning|off> (off: builtin only)"
+							},
+							add: {
+								aliases: ["a"],
+								description: "Add a custom exclusion: [--directory] <name> [error|warning] (default error)",
+								options: {
+									directory: {
+										description: "The exclusion matches directories only",
+										long: "directory",
+										short: "d",
+										aliases: ["dir"],
+										value: true
+									}
+								}
+							},
+							remove: {
+								aliases: ["rm", "r"],
+								description: "Remove a custom exclusion, or reset a builtin one to its severity: <name>"
+							},
+							sync: {
+								aliases: ["sy"],
+								description: "Rewrite the WSC block of the exclusion files from the effective exclusions (lines outside are kept)",
+								options: {
+									dryRun: {
+										description: "Show what would change, write nothing",
+										long: "dry-run",
+										short: "n",
+										value: true
+									}
+								}
 							}
 						}
 					}
