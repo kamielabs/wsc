@@ -1,4 +1,4 @@
-import type { ProjectType, ToolName } from "@types";
+import type { ProjectType, ToolName, ToolSetup } from "@types";
 
 /**
  * Tool Provider
@@ -9,6 +9,8 @@ import type { ProjectType, ToolName } from "@types";
  *
  * Responsibilities:
  * - Give the command of the package script running the tool on a project.
+ * - Declare what the tool needs at the workspace root (configuration file,
+ *   dev dependencies).
  *
  * Design principles:
  * - Pure declarations: no file access, no process.
@@ -27,4 +29,11 @@ export interface ToolProvider {
 	 * `language`, as a developer would write it in package.json.
 	 */
 	scriptCommand(language: ProjectType): string;
+
+	/**
+	 * What the tool needs at the workspace root for projects of `language`.
+	 *
+	 * @param projectsPath - Projects directory, relative to the workspace root.
+	 */
+	setup(language: ProjectType, projectsPath: string): ToolSetup;
 }

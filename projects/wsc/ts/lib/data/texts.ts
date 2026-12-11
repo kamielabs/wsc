@@ -23,6 +23,7 @@ export const WSC_TEXTS = {
 	confirmExclusionRemove: "Remove exclusion \"{name}\" from {file}? [y/N]",
 	confirmExclusionsSync: "Apply these changes to {count} file(s)? [y/N]",
 	confirmToolchainWorkspace: "Run {capability} on the {count} project(s) of workspace {root} ({projects})? [y/N]",
+	confirmProjectInitSetup: "Create project \"{name}\" ({type}) in {path}, and add to the workspace root: {items}? [y/N]",
 	confirmProjectInit: "Create project \"{name}\" ({type}) in {path}? [y/N]",
 	confirmGlobalConfigSet: "Set {name} ({env}) to \"{value}\" in {file}? [y/N]",
 	confirmGlobalConfigReset: "Reset every setting to its default value in {file}? [y/N]",
@@ -108,6 +109,11 @@ export const WSC_TEXTS = {
 	toolchainDone: "{capability} passed: {count} project(s)",
 	toolchainItemScriptMissing: "{path}: script \"{script}\" missing in {file} ({capability} is required for {type} projects, tool: {tool})",
 	toolchainItemManifestUnreadable: "{path}: {file} cannot be read",
+	checkItemToolConfigMissing: ".: {file} is missing ({tool}, needed by the {type} projects)",
+	checkItemToolDevDependencyMissing: ".: {file} does not declare the dev dependency \"{name}\" ({tool}, needed by the {type} projects)",
+	checkItemToolScriptModified: "{path}: script \"{script}\" is \"{found}\", WSC declares \"{expected}\"",
+	toolchainSetupDryRun: "Workspace root: would add {items}",
+	toolchainSetupInstall: "New dev dependencies declared at the workspace root ({names}): run \"{packageManager} install\" to install them",
 	toolchainFailureExit: "exit code {code}",
 	toolchainFailureSignal: "stopped by {signal}"
 } as const satisfies Record<string, string>;

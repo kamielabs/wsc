@@ -1,4 +1,4 @@
-import type { ExclusionReport, ManifestIssue, PJCheckResult, WSCWorkspaceConfig } from "@types";
+import type { ExclusionReport, ManifestIssue, PJCheckResult, TCCheckResult, WSCWorkspaceConfig } from "@types";
 
 /**
  * Workspace initialization request.
@@ -38,7 +38,7 @@ export type WSInitResult =
  * Workspace health check result.
  */
 export type WSCheckResult =
-	| { ok: true; root: string; exclusions: ExclusionReport[]; manifest: ManifestIssue | undefined; projects: PJCheckResult }
+	| { ok: true; root: string; exclusions: ExclusionReport[]; manifest: ManifestIssue | undefined; projects: PJCheckResult; toolchain: TCCheckResult }
 	| { ok: false; event: "versionControlExclusionsUnsupported"; value: string };
 
 /**

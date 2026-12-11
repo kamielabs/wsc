@@ -315,6 +315,22 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				scope: CoreEventScope.app,
 				template: "Could not start {command}: {detail}"
 			},
+			toolchainCheckWarning: {
+				name: "toolchain.check.warning",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.warning,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "{item}"
+			},
+			toolchainSetupFailed: {
+				name: "toolchain.setup.failed",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Cannot set up the toolchain: {file} cannot be read, nothing was done"
+			},
 			projectUnmanagedWarning: {
 				name: "project.unmanaged.warning",
 				phase: CoreEventPhase.runtime,

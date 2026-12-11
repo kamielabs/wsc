@@ -1,5 +1,5 @@
 import { cli } from "@app";
-import { confirmChange, manifestIssueText, projectsCheckItems, targetWorkspace } from "@helpers";
+import { confirmChange, manifestIssueText, projectsCheckItems, targetWorkspace, toolchainCheckIssueText } from "@helpers";
 
 export const initModule = () => {
 	cli.hooks().onModuleAction("workspaces", "init", async ({ tools, runtime, options }) => {
@@ -157,6 +157,17 @@ export const initModule = () => {
 			errors.push(tools.i18n.text(item.key, {
 				values: reason === undefined ? item.values : { ...item.values, reason: tools.i18n.text(reason.key, { values: reason.values }) }
 			}));
+		}
+
+		// Toolchain: root setup of the project types in use, project scripts.
+		for (const issue of result.toolchain.errors) {
+			const item = toolchainCheckIssueText(issue);
+			errors.push(tools.i18n.text(item.key, { values: item.values }));
+		}
+		for (const issue of result.toolchain.warnings) {
+			warnings++;
+			const item = toolchainCheckIssueText(issue);
+			await tools.message.warn("toolchainCheckWarning", { values: { item: tools.i18n.text(item.key, { values: item.values }) } });
 		}
 
 		if (errors.length > 0) {

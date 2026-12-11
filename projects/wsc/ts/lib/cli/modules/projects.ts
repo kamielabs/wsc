@@ -1,6 +1,7 @@
 import { cli } from "@app";
 import { ProjectTypes } from "@data";
-import { canPrompt, confirmChange, projectsCheckItems, projectStateText, targetWorkspace } from "@helpers";
+import { canPrompt, confirmChange, projectsCheckItems, projectStateText, targetWorkspace, toolchainCheckIssueText } from "@helpers";
+import type { TCProject } from "@types";
 
 export const ProjectsModule = () => {
 
@@ -63,16 +64,33 @@ export const ProjectsModule = () => {
 			return tools.message.throw(plan.event, { values: { value: plan.value } });
 		}
 
+		// Toolchain of the type: what the workspace root misses (config files, dev dependencies).
+		const setup = runtime.app.toolchain.setupPlan(loaded.root, loaded.config, plan.config.type);
+		if (!setup.ok) {
+			return tools.message.throw("toolchainSetupFailed", { values: { file: setup.file } });
+		}
+		const setupItems = [
+			...setup.files.map((file) => file.path),
+			...Object.keys(setup.devDependencies).map((name) => `devDependencies "${name}"`)
+		].join(", ");
+
 		if (dryRun) {
 			await tools.console.info(tools.i18n.text("projectInitDryRun", {
 				values: { name: plan.config.name, type: plan.config.type, path: plan.path }
 			}));
+			if (setupItems !== "") {
+				await tools.console.info(tools.i18n.text("toolchainSetupDryRun", { values: { items: setupItems } }));
+			}
 			return;
 		}
 
-		const confirmation = await confirmChange(runtime.app, tools.i18n.text("confirmProjectInit", {
-			values: { name: plan.config.name, type: plan.config.type, path: plan.path }
-		}));
+		const confirmation = await confirmChange(runtime.app, setupItems === ""
+			? tools.i18n.text("confirmProjectInit", {
+				values: { name: plan.config.name, type: plan.config.type, path: plan.path }
+			})
+			: tools.i18n.text("confirmProjectInitSetup", {
+				values: { name: plan.config.name, type: plan.config.type, path: plan.path, items: setupItems }
+			}));
 		if (!confirmation.ok) {
 			return tools.message.throw(confirmation.event);
 		}
@@ -89,12 +107,26 @@ export const ProjectsModule = () => {
 			await tools.console.debug(tools.i18n.text("projectInitCreated", { values: { path: created } }));
 		}
 
+		const applied = runtime.app.toolchain.setup(loaded.root, setup);
+		if (!applied.ok) {
+			return tools.message.throw("toolchainSetupFailed", { values: { file: applied.file } });
+		}
+		for (const written of applied.written) {
+			await tools.console.debug(tools.i18n.text("projectInitCreated", { values: { path: written } }));
+		}
+
 		await tools.console.info({
 			success: true,
 			data: tools.i18n.text("projectInitDone", {
 				values: { name: result.config.name, type: result.config.type, path: result.path }
 			})
 		});
+
+		if (Object.keys(setup.devDependencies).length > 0) {
+			await tools.console.info(tools.i18n.text("toolchainSetupInstall", {
+				values: { packageManager: loaded.config.packageManager, names: Object.keys(setup.devDependencies).join(", ") }
+			}));
+		}
 	});
 
 	cli.hooks().onModuleAction("projects", "list", async ({ tools, runtime }) => {
@@ -179,6 +211,22 @@ export const ProjectsModule = () => {
 			}
 		}));
 
+		// Toolchain of the checked valid projects: root setup of their types, their scripts.
+		const paths = new Set(result.projects.map((entry) => entry.path));
+		const valid = runtime.app.projects.list(loaded.root, loaded.config).entries.flatMap((entry): TCProject[] =>
+			entry.state === "ok" && paths.has(entry.path) ? [{ path: entry.path, config: entry.config }] : []
+		);
+		const toolchain = runtime.app.toolchain.check(loaded.root, loaded.config, valid);
+
+		for (const issue of toolchain.errors) {
+			const item = toolchainCheckIssueText(issue);
+			errors.push(tools.i18n.text("checkItemLine", { values: { item: tools.i18n.text(item.key, { values: item.values }) } }));
+		}
+		for (const issue of toolchain.warnings) {
+			const item = toolchainCheckIssueText(issue);
+			await tools.message.warn("toolchainCheckWarning", { values: { item: tools.i18n.text(item.key, { values: item.values }) } });
+		}
+
 		if (errors.length > 0) {
 			return tools.message.throw("projectsCheckFailed", {
 				values: { count: String(errors.length), issues: errors.join("\n") }
@@ -192,10 +240,10 @@ export const ProjectsModule = () => {
 
 		await tools.console.info({
 			success: true,
-			data: result.unmanaged.length === 0
+			data: result.unmanaged.length + toolchain.warnings.length === 0
 				? tools.i18n.text("projectsCheckHealthy", { values: { count: String(result.projects.length) } })
 				: tools.i18n.text("projectsCheckWarnings", {
-					values: { count: String(result.projects.length), warnings: String(result.unmanaged.length) }
+					values: { count: String(result.projects.length), warnings: String(result.unmanaged.length + toolchain.warnings.length) }
 				})
 		});
 	});

@@ -82,6 +82,7 @@ const projects = ProjectsManager.create({
 
 const toolchain = ToolchainManager.create({
 	providers: {
+		fs,
 		packageManager,
 		path,
 		tools: {
@@ -117,6 +118,7 @@ export const WSCApp: WSCAppType = {
 		},
 		managers: {
 			projects,
+			toolchain,
 			versionControl
 		}
 	}),

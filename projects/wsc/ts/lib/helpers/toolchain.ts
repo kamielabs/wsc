@@ -1,4 +1,4 @@
-import type { TCIssue, TCSkip, TextRef } from "@types";
+import type { TCCheckIssue, TCIssue, TCSkip, TextRef } from "@types";
 
 /**
  * One error line of a toolchain plan.
@@ -20,5 +20,24 @@ export const toolchainSkipText = (capability: string, skip: TCSkip): TextRef => 
 	switch (skip.reason) {
 		case "notApplicable": return { key: "toolchainSkippedNotApplicable", values: { path: skip.path, capability, type: skip.type } };
 		case "optionalMissing": return { key: "toolchainSkippedOptional", values: { path: skip.path, script: skip.script, capability, type: skip.type } };
+	}
+};
+
+/**
+ * One line of a toolchain check (error or warning).
+ */
+export const toolchainCheckIssueText = (issue: TCCheckIssue): TextRef => {
+	switch (issue.kind) {
+		case "configMissing": return { key: "checkItemToolConfigMissing", values: { file: issue.file, tool: issue.tool, type: issue.type } };
+		case "devDependencyMissing": return {
+			key: "checkItemToolDevDependencyMissing",
+			values: { file: issue.file, name: issue.name, tool: issue.tool, type: issue.type }
+		};
+		case "scriptModified": return {
+			key: "checkItemToolScriptModified",
+			values: { path: issue.path, script: issue.script, found: issue.found, expected: issue.expected }
+		};
+		case "scriptMissing": return toolchainIssueText(issue.script, issue);
+		case "manifestUnreadable": return toolchainIssueText("", issue);
 	}
 };

@@ -1,5 +1,7 @@
 import type {
+	PackageManagerDevDependencies,
 	PackageManagerManifestName,
+	PackageManagerManifestUpdate,
 	PackageManagerName,
 	PackageManagerProjectInit,
 	PackageManagerRunScript,
@@ -69,6 +71,19 @@ export interface PackageManagerProvider {
 	 * (no `scripts` = none). Read only.
 	 */
 	scripts(root: string): PackageManagerScripts;
+
+	/**
+	 * Reads the dev dependencies declared by the package manifest of a
+	 * directory (no `devDependencies` = none). Read only.
+	 */
+	devDependencies(root: string): PackageManagerDevDependencies;
+
+	/**
+	 * Declares dev dependencies in the package manifest of a directory.
+	 * Only adds the missing names: a declared version is never changed.
+	 * Nothing is installed: installing stays the package manager command.
+	 */
+	addDevDependencies(root: string, devDependencies: Record<string, string>): PackageManagerManifestUpdate;
 
 	/**
 	 * Runs the script of the package at `root`, its output going straight

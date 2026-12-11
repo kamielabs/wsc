@@ -94,3 +94,42 @@ export type TCPlan = {
 	skipped: TCSkip[];
 	issues: TCIssue[];
 };
+
+/**
+ * What a tool needs at the workspace root for a language. Declarative:
+ * WSC writes what is missing, never rewrites what exists.
+ */
+export type ToolSetup = {
+	/** Standard configuration files, relative to the workspace root. */
+	files: { path: string; content: string }[];
+	/** Dev dependencies of the workspace root package: name → version range. */
+	devDependencies: Record<string, string>;
+};
+
+/**
+ * What the workspace root misses for the tools of a language.
+ * `files`: relative paths to create; `devDependencies`: missing ones only.
+ */
+export type TCSetupPlan =
+	| { ok: true; type: ProjectType; files: { path: string; content: string }[]; devDependencies: Record<string, string> }
+	| { ok: false; file: string };
+
+/**
+ * Toolchain finding of a check.
+ * Errors: a missing configuration file, dev dependency or required script,
+ * an unreadable package manifest. Warning: a script differing from the
+ * referential (it may be customised on purpose).
+ */
+export type TCCheckIssue =
+	| { kind: "configMissing"; type: ProjectType; tool: ToolName; file: string }
+	| { kind: "devDependencyMissing"; type: ProjectType; tool: ToolName; name: string; file: string }
+	| { kind: "scriptModified"; path: string; script: string; expected: string; found: string }
+	| TCIssue;
+
+/**
+ * Toolchain check of a workspace (root setup) and of its projects (scripts).
+ */
+export type TCCheckResult = {
+	errors: TCCheckIssue[];
+	warnings: TCCheckIssue[];
+};

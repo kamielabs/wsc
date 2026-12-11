@@ -1,7 +1,7 @@
 import { ToolchainManagerContext } from "@contexts";
-import { LanguageReferentialsData } from "@data";
+import { LanguageReferentialsData, ToolchainCapabilities } from "@data";
 import type { PackageManagerRunScriptResult } from "@providers/PackageManager";
-import type { ProjectType, TCPlan, TCProject, ToolchainCapability } from "@types";
+import type { ProjectType, TCCheckResult, TCPlan, TCProject, TCSetupPlan, ToolchainCapability, ToolName, ToolSetup, WSCWorkspaceConfig } from "@types";
 
 /**
  * Orchestrates the toolchain capabilities (`wsc lint`, ...).
@@ -43,6 +43,127 @@ export class ToolchainManager {
 		}
 
 		return scripts;
+	}
+
+	/**
+	 * What the workspace root misses for the tools of `type`. Read only.
+	 * Only missing files and missing dev dependency names are planned:
+	 * what exists (even edited by hand) is never rewritten.
+	 */
+	public setupPlan(workspaceRoot: string, config: WSCWorkspaceConfig, type: ProjectType): TCSetupPlan {
+		const { fs, packageManager, path } = this._ctx.providers;
+		const root = path.resolve(workspaceRoot);
+
+		const declared = packageManager.devDependencies(root);
+		if (!declared.ok) {
+			return { ok: false, file: declared.file };
+		}
+
+		const files: { path: string; content: string }[] = [];
+		const devDependencies: Record<string, string> = {};
+
+		for (const { setup } of this._tools(type, config)) {
+			for (const file of setup.files) {
+				if (!fs.exists(path.join(root, file.path)) && !files.some((planned) => planned.path === file.path)) {
+					files.push(file);
+				}
+			}
+			for (const [name, range] of Object.entries(setup.devDependencies)) {
+				if (declared.devDependencies[name] === undefined) devDependencies[name] = range;
+			}
+		}
+
+		return { ok: true, type, files, devDependencies };
+	}
+
+	/**
+	 * Applies a setup plan at the workspace root: writes the missing files,
+	 * declares the missing dev dependencies. Returns the written paths.
+	 * Nothing is installed (the package manager install stays the user's).
+	 */
+	public setup(workspaceRoot: string, plan: TCSetupPlan & { ok: true }): { ok: true; written: string[] } | { ok: false; file: string } {
+		const { fs, packageManager, path } = this._ctx.providers;
+		const root = path.resolve(workspaceRoot);
+		const written: string[] = [];
+
+		if (Object.keys(plan.devDependencies).length > 0) {
+			const updated = packageManager.addDevDependencies(root, plan.devDependencies);
+			if (!updated.ok) return { ok: false, file: updated.file };
+			written.push(updated.file);
+		}
+
+		for (const file of plan.files) {
+			const target = path.join(root, file.path);
+			fs.writeText(target, file.content);
+			written.push(target);
+		}
+
+		return { ok: true, written };
+	}
+
+	/**
+	 * Toolchain check of a workspace. Read only.
+	 * - errors: for each project type in use, a missing configuration file or
+	 *   dev dependency at the root; per project, a missing required script or
+	 *   an unreadable package manifest;
+	 * - warnings: a script differing from what the referential declares
+	 *   (it may be customised on purpose).
+	 */
+	public check(workspaceRoot: string, config: WSCWorkspaceConfig, projects: TCProject[]): TCCheckResult {
+		const { packageManager, path } = this._ctx.providers;
+		const root = path.resolve(workspaceRoot);
+		const result: TCCheckResult = { errors: [], warnings: [] };
+
+		const types = [...new Set(projects.map((project) => project.config.type))];
+		for (const type of types) {
+			const plan = this.setupPlan(root, config, type);
+			if (!plan.ok) {
+				result.errors.push({ kind: "manifestUnreadable", path: ".", file: packageManager.manifestFile });
+				continue;
+			}
+			for (const { tool, setup } of this._tools(type, config)) {
+				for (const file of setup.files) {
+					if (plan.files.some((missing) => missing.path === file.path)) {
+						result.errors.push({ kind: "configMissing", type, tool, file: file.path });
+					}
+				}
+				for (const name of Object.keys(setup.devDependencies)) {
+					if (plan.devDependencies[name] !== undefined) {
+						result.errors.push({ kind: "devDependencyMissing", type, tool, name, file: packageManager.manifestFile });
+					}
+				}
+			}
+		}
+
+		for (const project of projects) {
+			const declared = packageManager.scripts(path.resolve(root, project.path));
+			if (!declared.ok) {
+				result.errors.push({ kind: "manifestUnreadable", path: project.path, file: packageManager.manifestFile });
+				continue;
+			}
+
+			const { type } = project.config;
+			for (const script of ToolchainCapabilities) {
+				const entry = LanguageReferentialsData[type][script];
+				if (entry.requirement === "n/a") continue;
+
+				const expected = this._ctx.providers.tools[entry.tool].scriptCommand(type);
+				const found = declared.scripts[script];
+
+				if (found === undefined) {
+					if (entry.requirement === "required") {
+						result.errors.push({ kind: "scriptMissing", path: project.path, type, script, tool: entry.tool, file: packageManager.manifestFile });
+					}
+					continue;
+				}
+
+				if (found !== expected) {
+					result.warnings.push({ kind: "scriptModified", path: project.path, script, expected, found });
+				}
+			}
+		}
+
+		return result;
 	}
 
 	/**
@@ -96,6 +217,17 @@ export class ToolchainManager {
 		}
 
 		return plan;
+	}
+
+	/**
+	 * Tools of the referential of `type` (required or optional) and their setup.
+	 */
+	private _tools(type: ProjectType, config: WSCWorkspaceConfig): { tool: ToolName; setup: ToolSetup }[] {
+		const { tools } = this._ctx.providers;
+
+		return Object.values(LanguageReferentialsData[type]).flatMap((entry) => entry.requirement === "n/a"
+			? []
+			: [{ tool: entry.tool, setup: tools[entry.tool].setup(type, config.paths.projects) }]);
 	}
 
 	/**

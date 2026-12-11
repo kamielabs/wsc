@@ -66,3 +66,19 @@ export type PackageManagerRunScript = {
  * Outcome of a script run, with the command line used (for reporting).
  */
 export type PackageManagerRunScriptResult = ProcessResult & { command: string };
+
+/**
+ * Dev dependencies declared by a package manifest (`devDependencies`).
+ * - missing: no manifest file;
+ * - invalid: unreadable manifest, or `devDependencies` is not a record of strings.
+ */
+export type PackageManagerDevDependencies =
+	| { ok: true; file: string; devDependencies: Record<string, string> }
+	| { ok: false; file: string; reason: "missing" | "invalid" };
+
+/**
+ * Result of a package manifest update.
+ */
+export type PackageManagerManifestUpdate =
+	| { ok: true; file: string }
+	| { ok: false; file: string; reason: "missing" | "invalid" };

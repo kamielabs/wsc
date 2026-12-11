@@ -139,13 +139,14 @@ export class WorkspacesManager {
 	 *
 	 * - the version control exclusions WSC guarantees (VersionControlManager);
 	 * - the root package manifest declares the workspace name;
-	 * - every project (ProjectsManager.check).
+	 * - every project (ProjectsManager.check);
+	 * - the toolchain of the valid projects (ToolchainManager.check).
 	 *
 	 * The workspace configuration must have been validated with load() first.
 	 */
 	public check(workspaceRoot: string, config: WSCWorkspaceConfig): WSCheckResult {
 		const { packageManager, path } = this._ctx.providers;
-		const { projects, versionControl } = this._ctx.managers;
+		const { projects, toolchain, versionControl } = this._ctx.managers;
 		const root = path.resolve(workspaceRoot);
 
 		const exclusions = versionControl.checkExclusions(root, config);
@@ -156,7 +157,9 @@ export class WorkspacesManager {
 			root,
 			exclusions: exclusions.reports,
 			manifest: manifestIssue(packageManager, root, config.name),
-			projects: projects.check(root, config)
+			projects: projects.check(root, config),
+			toolchain: toolchain.check(root, config, projects.list(root, config).entries.flatMap((entry) =>
+				entry.state === "ok" ? [{ path: entry.path, config: entry.config }] : []))
 		};
 	}
 

@@ -24,6 +24,20 @@ export const ToolSpecs = {
 } as const satisfies Record<(typeof ToolNames)[number], ToolSpec>;
 
 /**
+ * ESLint setup at the workspace root: its standard configuration file
+ * and the dev dependencies it needs (version ranges kept by WSC).
+ */
+export const EslintSetup = {
+	configFile: "eslint.config.mjs",
+	devDependencies: {
+		"@eslint/js": "^10.0.1",
+		"eslint": "^10.2.0",
+		"typescript": "^5.9.3",
+		"typescript-eslint": "^8.58.1"
+	}
+} as const;
+
+/**
  * Language referentials: for each project type, each capability is
  * required, optional or not applicable, with the tool that fills it.
  */
