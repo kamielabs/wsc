@@ -56,6 +56,8 @@ export type PJListResult = {
 export type PJInitRequest = {
 	name: string;
 	type: string;
+	/** Package scripts of the project (toolchain of its type, see ToolchainManager.scripts). */
+	scripts: Record<string, string>;
 	/** Validate only: nothing is created, `created` is empty. */
 	dryRun: boolean;
 };

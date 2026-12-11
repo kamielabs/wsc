@@ -7,5 +7,6 @@ export * from "./packageManagers";
 export * from "./paths";
 export * from "./projects";
 export * from "./texts";
+export * from "./toolchain";
 export * from "./versionControls";
 export * from "./workspaces";

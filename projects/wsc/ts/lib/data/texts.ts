@@ -22,6 +22,7 @@ export const WSC_TEXTS = {
 	confirmExclusionAdd: "Add custom exclusion \"{name}\" ({value}) to {file}? [y/N]",
 	confirmExclusionRemove: "Remove exclusion \"{name}\" from {file}? [y/N]",
 	confirmExclusionsSync: "Apply these changes to {count} file(s)? [y/N]",
+	confirmToolchainWorkspace: "Run {capability} on the {count} project(s) of workspace {root} ({projects})? [y/N]",
 	confirmProjectInit: "Create project \"{name}\" ({type}) in {path}? [y/N]",
 	confirmGlobalConfigSet: "Set {name} ({env}) to \"{value}\" in {file}? [y/N]",
 	confirmGlobalConfigReset: "Reset every setting to its default value in {file}? [y/N]",
@@ -96,5 +97,17 @@ export const WSC_TEXTS = {
 	checkItemManifestMissing: "{path}: {file} is missing (it must declare the same name as WSC)",
 	checkItemManifestInvalid: "{path}: {file} has no valid \"name\" (it must declare the same name as WSC)",
 	checkItemManifestMismatch: "{path}: {file} declares \"{found}\", WSC declares \"{expected}\" (both must be identical)",
-	checkItemLine: "  - {item}"
+	checkItemLine: "  - {item}",
+
+	// Toolchain (wsc lint, ...)
+	toolchainRequest: "{capability}: {scope}",
+	toolchainSkippedNotApplicable: "{path}: {capability} does not apply to {type} projects, skipped",
+	toolchainSkippedOptional: "{path}: no \"{script}\" script ({capability} is optional for {type} projects), skipped",
+	toolchainNothingToRun: "{capability}: nothing to run",
+	toolchainRunning: "{capability}: {path}",
+	toolchainDone: "{capability} passed: {count} project(s)",
+	toolchainItemScriptMissing: "{path}: script \"{script}\" missing in {file} ({capability} is required for {type} projects, tool: {tool})",
+	toolchainItemManifestUnreadable: "{path}: {file} cannot be read",
+	toolchainFailureExit: "exit code {code}",
+	toolchainFailureSignal: "stopped by {signal}"
 } as const satisfies Record<string, string>;

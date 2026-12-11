@@ -5,5 +5,6 @@ export * from "./GlobalConfigManagerContext";
 export * from "./LoggerManagerContext";
 export * from "./ProjectsManagerContext";
 export * from "./TargetManagerContext";
+export * from "./ToolchainManagerContext";
 export * from "./VersionControlManagerContext";
 export * from "./WorkspacesManagerContext";

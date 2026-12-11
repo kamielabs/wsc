@@ -6,4 +6,5 @@ export * from "./json";
 export * from "./manifests";
 export * from "./projects";
 export * from "./targets";
+export * from "./toolchain";
 export * from "./ts";

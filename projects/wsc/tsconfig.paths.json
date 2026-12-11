@@ -23,9 +23,11 @@
 			"@providers/FS": [ "ts/lib/providers/FS" ],
 			"@providers/Path": [ "ts/lib/providers/Path" ],
 			"@providers/System": [ "ts/lib/providers/System" ],
+			"@providers/Tool": [ "ts/lib/providers/Tool" ],
 			"@providers/JSONFile": [ "ts/lib/providers/JSONFile" ],
 			"@providers/LogFile": [ "ts/lib/providers/LogFile" ],
 			"@providers/PackageManager": [ "ts/lib/providers/PackageManager" ],
+			"@providers/Process": [ "ts/lib/providers/Process" ],
 			"@providers/Prompt": [ "ts/lib/providers/Prompt" ],
 			"@providers/Validator": [ "ts/lib/providers/Validator" ],
 			"@providers/VersionControl": [ "ts/lib/providers/VersionControl" ]

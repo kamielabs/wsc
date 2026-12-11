@@ -58,7 +58,7 @@ export const ProjectsModule = () => {
 		}));
 
 		// Validate first (nothing created), confirm, then create.
-		const plan = runtime.app.projects.init(loaded.root, loaded.config, { ...request, dryRun: true });
+		const plan = runtime.app.projects.init(loaded.root, loaded.config, { ...request, scripts: {}, dryRun: true });
 		if (!plan.ok) {
 			return tools.message.throw(plan.event, { values: { value: plan.value } });
 		}
@@ -78,7 +78,9 @@ export const ProjectsModule = () => {
 		}
 		await tools.console.debug(tools.i18n.text(confirmation.by === "yes" ? "confirmedByYes" : "confirmedByUser"));
 
-		const result = runtime.app.projects.init(loaded.root, loaded.config, { ...request, dryRun: false });
+		// Toolchain scripts of the (validated) type: written in the package manifest.
+		const scripts = runtime.app.toolchain.scripts(plan.config.type);
+		const result = runtime.app.projects.init(loaded.root, loaded.config, { ...request, scripts, dryRun: false });
 		if (!result.ok) {
 			return tools.message.throw(result.event, { values: { value: result.value } });
 		}

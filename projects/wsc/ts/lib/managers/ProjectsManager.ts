@@ -33,7 +33,8 @@ export class ProjectsManager {
 	 *
 	 * Validation happens entirely before any write. Creates:
 	 * - <project>/.pj/project.json
-	 * - package manager files (provider: package manifest, same name)
+	 * - package manager files (provider: package manifest, same name,
+	 *   toolchain scripts given by the request)
 	 */
 	public init(workspaceRoot: string, config: WSCWorkspaceConfig, request: PJInitRequest): PJInitResult {
 		const { fs, json, packageManager, path } = this._ctx.providers;
@@ -89,7 +90,7 @@ export class ProjectsManager {
 		json.write(file, project);
 		created.push(file);
 
-		created.push(...packageManager.initProject({ root: projectRoot, name }));
+		created.push(...packageManager.initProject({ root: projectRoot, name, scripts: request.scripts }));
 
 		return { ok: true, root: projectRoot, path: relative, config: project, created };
 	}

@@ -1,4 +1,12 @@
-import type { PackageManagerManifestName, PackageManagerName, PackageManagerProjectInit, PackageManagerWorkspaceInit } from "@providers/PackageManager";
+import type {
+	PackageManagerManifestName,
+	PackageManagerName,
+	PackageManagerProjectInit,
+	PackageManagerRunScript,
+	PackageManagerRunScriptResult,
+	PackageManagerScripts,
+	PackageManagerWorkspaceInit
+} from "@providers/PackageManager";
 import type { ExclusionSet } from "@types";
 
 /**
@@ -9,9 +17,10 @@ import type { ExclusionSet } from "@types";
  * answers this same contract.
  *
  * Design principles:
- * - Synchronous operations.
+ * - Synchronous operations, except running scripts.
  * - No business validation (done by WSC managers before calling).
  * - Returns the paths it created, for reporting.
+ * - WSC never replaces the package manager: tools run through its scripts.
  */
 export interface PackageManagerProvider {
 
@@ -42,7 +51,8 @@ export interface PackageManagerProvider {
 
 	/**
 	 * Creates the package manager files of a new project: its package
-	 * manifest, carrying the project name (kept identical to WSC's).
+	 * manifest, carrying the project name (kept identical to WSC's)
+	 * and the toolchain scripts of its language.
 	 *
 	 * The project root directory already exists.
 	 */
@@ -53,4 +63,16 @@ export interface PackageManagerProvider {
 	 * (workspace root or project). Read only.
 	 */
 	manifestName(root: string): PackageManagerManifestName;
+
+	/**
+	 * Reads the scripts declared by the package manifest of a directory
+	 * (no `scripts` = none). Read only.
+	 */
+	scripts(root: string): PackageManagerScripts;
+
+	/**
+	 * Runs the script of the package at `root`, its output going straight
+	 * to the terminal.
+	 */
+	runScript(request: PackageManagerRunScript): Promise<PackageManagerRunScriptResult>;
 }

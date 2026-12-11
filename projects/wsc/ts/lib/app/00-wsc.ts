@@ -1,6 +1,6 @@
 import { GlobalConfigManagerContext } from "@contexts";
 import { ConsoleDefaultSettings, LoggerDefaultSettings } from "@data";
-import { ConsoleManager, GlobalConfigManager, LoggerManager, ProjectsManager, TargetManager, VersionControlManager, WorkspacesManager } from "@managers";
+import { ConsoleManager, GlobalConfigManager, LoggerManager, ProjectsManager, TargetManager, ToolchainManager, VersionControlManager, WorkspacesManager } from "@managers";
 import { ENVFileNodeProvider } from "@providers/ENVFile";
 import { FsNodeProvider } from "@providers/FS";
 import { JSONFileNodeProvider } from "@providers/JSONFile";
@@ -8,7 +8,9 @@ import { LogFileNodeProvider } from "@providers/LogFile";
 import { PnpmProvider } from "@providers/PackageManager";
 import { PromptNodeProvider } from "@providers/Prompt";
 import { PathNodeProvider } from "@providers/Path";
+import { ProcessNodeProvider } from "@providers/Process";
 import { SystemNodeProvider } from "@providers/System";
+import { EslintProvider } from "@providers/Tool";
 import { ZodValidatorProvider } from "@providers/Validator";
 import { GitProvider } from "@providers/VersionControl";
 import { WSCAppType } from "@types";
@@ -17,6 +19,7 @@ const fs = FsNodeProvider.create();
 const path = PathNodeProvider.create();
 const validator = ZodValidatorProvider.create();
 const system = SystemNodeProvider.create();
+const process = ProcessNodeProvider.create();
 
 const console = ConsoleManager.create();
 
@@ -52,6 +55,7 @@ const packageManager = PnpmProvider.create({
 		fs,
 		path,
 		json,
+		process,
 	},
 });
 
@@ -73,6 +77,16 @@ const projects = ProjectsManager.create({
 		json,
 		packageManager,
 		validator
+	}
+});
+
+const toolchain = ToolchainManager.create({
+	providers: {
+		packageManager,
+		path,
+		tools: {
+			eslint: EslintProvider.create()
+		}
 	}
 });
 
@@ -108,6 +122,7 @@ export const WSCApp: WSCAppType = {
 	}),
 	vcs: versionControl,
 	projects,
+	toolchain,
 	targets: TargetManager.create({
 		providers: {
 			fs,

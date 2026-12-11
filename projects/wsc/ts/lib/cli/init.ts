@@ -283,6 +283,38 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				scope: CoreEventScope.app,
 				template: "Workspace check failed, {count} error(s):\n{issues}"
 			},
+			toolchainArgsInvalid: {
+				name: "toolchain.args.invalid",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Usage: {usage}"
+			},
+			toolchainNotReady: {
+				name: "toolchain.not.ready",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "{capability}: {count} project(s) cannot run it:\n{issues}"
+			},
+			toolchainFailed: {
+				name: "toolchain.failed",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "{capability} failed on {path} ({reason}): {command}"
+			},
+			toolchainProcessFailed: {
+				name: "toolchain.process.failed",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Could not start {command}: {detail}"
+			},
 			projectUnmanagedWarning: {
 				name: "project.unmanaged.warning",
 				phase: CoreEventPhase.runtime,
@@ -497,7 +529,7 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				level: CoreLevel.error,
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
-				template: "Confirmation required but nobody can be asked (quiet console or no interactive terminal): run again with -y/--yes before the module, nothing was written"
+				template: "Confirmation required but nobody can be asked (quiet console or no interactive terminal): run again with -y/--yes before the module, nothing was done"
 			},
 			confirmationDeclined: {
 				name: "confirmation.declined",
@@ -505,7 +537,7 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				level: CoreLevel.error,
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
-				template: "Aborted, nothing was written"
+				template: "Aborted, nothing was done"
 			},
 			globalConfigResetBackup: {
 				name: "global.config.reset.backup",
@@ -989,6 +1021,14 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 					},
 					reset: {
 						description: "Reset settings to default of current target"
+					}
+				}
+			},
+			lint: {
+				description: "Lint the target project, or every project from the workspace (package script \"lint\", run by the package manager)",
+				defaultAction: {
+					__defaultAction__: {
+						description: "Run the lint script: from a project, this project; from the workspace, every project, one at a time, stopping at the first failure"
 					}
 				}
 			},

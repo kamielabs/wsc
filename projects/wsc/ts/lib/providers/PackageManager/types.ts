@@ -1,4 +1,5 @@
 import type { PackageManagerNames } from "@data";
+import type { ProcessResult } from "@providers/Process";
 
 /**
  * Supported package managers, persisted in the workspace configuration.
@@ -28,6 +29,9 @@ export type PackageManagerProjectInit = {
 
 	/** Project name, the same as in `.pj/project.json`. */
 	name: string;
+
+	/** Package scripts to declare (toolchain of the project language). */
+	scripts: Record<string, string>;
 };
 
 /**
@@ -38,3 +42,27 @@ export type PackageManagerProjectInit = {
 export type PackageManagerManifestName =
 	| { ok: true; file: string; name: string }
 	| { ok: false; file: string; reason: "missing" | "invalid" };
+
+/**
+ * Scripts declared by a package manifest (package.json for pnpm).
+ * - missing: no manifest file;
+ * - invalid: unreadable manifest, or `scripts` is not a record of strings.
+ */
+export type PackageManagerScripts =
+	| { ok: true; file: string; scripts: Record<string, string> }
+	| { ok: false; file: string; reason: "missing" | "invalid" };
+
+/**
+ * Input of PackageManagerProvider.runScript().
+ */
+export type PackageManagerRunScript = {
+	/** Absolute package directory. */
+	root: string;
+	/** Script name. */
+	script: string;
+};
+
+/**
+ * Outcome of a script run, with the command line used (for reporting).
+ */
+export type PackageManagerRunScriptResult = ProcessResult & { command: string };

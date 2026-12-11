@@ -3,4 +3,5 @@
 export * from "./config";
 export * from "./exclusions";
 export * from "./projects";
+export * from "./toolchain";
 export * from "./workspaces";

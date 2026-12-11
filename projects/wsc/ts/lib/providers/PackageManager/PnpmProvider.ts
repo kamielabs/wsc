@@ -5,6 +5,9 @@ import type {
 	PackageManagerManifestName,
 	PackageManagerProjectInit,
 	PackageManagerProvider,
+	PackageManagerRunScript,
+	PackageManagerRunScriptResult,
+	PackageManagerScripts,
 	PackageManagerWorkspaceInit
 } from "@providers/PackageManager";
 
@@ -54,16 +57,19 @@ export class PnpmProvider implements PackageManagerProvider {
 
 	/**
 	 * Creates:
-	 * - package.json (private package, same name as the WSC project)
+	 * - package.json (private package, same name as the WSC project,
+	 *   toolchain scripts when the language has some)
 	 */
 	public initProject(ctx: PackageManagerProjectInit): string[] {
 		const { fs, path } = this._ctx.providers;
 
 		const packageJson = path.join(ctx.root, this.manifestFile);
+		const scripts = Object.keys(ctx.scripts).length === 0 ? {} : { scripts: ctx.scripts };
 
 		fs.writeText(packageJson, JSON.stringify({
 			name: ctx.name,
-			private: true
+			private: true,
+			...scripts
 		}, null, 2) + "\n");
 
 		return [packageJson];
@@ -88,5 +94,50 @@ export class PnpmProvider implements PackageManagerProvider {
 		}
 
 		return { ok: true, file, name };
+	}
+
+	/**
+	 * Reads `scripts` from <root>/package.json.
+	 */
+	public scripts(root: string): PackageManagerScripts {
+		const { json, path } = this._ctx.providers;
+		const file = path.join(root, this.manifestFile);
+
+		const parsed = json.parse(file);
+		if (!parsed.ok) {
+			return { ok: false, file, reason: parsed.reason === "missing" ? "missing" : "invalid" };
+		}
+
+		const manifest = parsed.value;
+		if (typeof manifest !== "object" || manifest === null || Array.isArray(manifest)) {
+			return { ok: false, file, reason: "invalid" };
+		}
+		if (!("scripts" in manifest) || manifest.scripts === undefined) {
+			return { ok: true, file, scripts: {} };
+		}
+
+		const declared = manifest.scripts;
+		if (typeof declared !== "object" || declared === null || Array.isArray(declared)) {
+			return { ok: false, file, reason: "invalid" };
+		}
+
+		const scripts: Record<string, string> = {};
+		for (const [name, command] of Object.entries(declared)) {
+			if (typeof command !== "string") return { ok: false, file, reason: "invalid" };
+			scripts[name] = command;
+		}
+
+		return { ok: true, file, scripts };
+	}
+
+	/**
+	 * `pnpm run <script>` from the package directory.
+	 */
+	public async runScript(request: PackageManagerRunScript): Promise<PackageManagerRunScriptResult> {
+		const args = ["run", request.script];
+		const command = ["pnpm", ...args].join(" ");
+
+		const result = await this._ctx.providers.process.run({ command: "pnpm", args, cwd: request.root });
+		return { ...result, command };
 	}
 }
