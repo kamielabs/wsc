@@ -5,8 +5,7 @@ import { TargetResolution, WSCTarget, WSCWorkingDirectory } from "@types";
 /**
  * Resolves the WSC target from a directory, like pnpm resolves its workspace.
  *
- * Detection walks up from the given directory to the boundary
- * (sandbox root) or to the filesystem root:
+ * Detection walks up from the given directory to the filesystem root:
  * - the nearest `.pj/` defines the project (if met before any `.ws/`),
  * - the nearest `.ws/` defines the workspace and stops the walk,
  * - a project must belong to a workspace: an orphan `.pj/` is an error.
@@ -29,17 +28,23 @@ export class TargetManager {
 
 	/**
 	 * Directory WSC considers as its working directory:
-	 * the sandbox root when sandboxed (dev), the process cwd otherwise.
-	 * Both resolved to absolute paths.
+	 * the sandbox path when sandboxed (dev), the process cwd otherwise.
+	 * Both resolved to absolute paths. The sandbox only replaces the cwd
+	 * ("run as if I were there"): it bounds nothing. It must exist.
 	 */
 	public workingDirectory(processCwd: string, sandbox: string | undefined): WSCWorkingDirectory {
-		const { path } = this._ctx.providers;
-		const sandboxRoot = sandbox === undefined ? undefined : path.resolve(sandbox);
+		const { fs, path } = this._ctx.providers;
 
-		return {
-			cwd: sandboxRoot ?? path.resolve(processCwd),
-			sandbox: sandboxRoot
-		};
+		if (sandbox === undefined) {
+			return { ok: true, cwd: path.resolve(processCwd), sandboxed: false };
+		}
+
+		const sandboxDir = path.resolve(sandbox);
+		if (!fs.isDirectory(sandboxDir)) {
+			return { ok: false, event: "sandboxPathNotFound", path: sandboxDir };
+		}
+
+		return { ok: true, cwd: sandboxDir, sandboxed: true };
 	}
 
 	/**
@@ -52,19 +57,12 @@ export class TargetManager {
 	/**
 	 * Automatic detection from the working directory.
 	 * Resolves to [global] when no workspace nor project is found.
-	 *
-	 * @param boundary - Directory never exceeded by the walk (sandbox root).
 	 */
-	public detect(from: string, boundary?: string): TargetResolution {
+	public detect(from: string): TargetResolution {
 		const { path } = this._ctx.providers;
-		const limit = boundary === undefined ? undefined : path.resolve(boundary);
 		const checked: string[] = [];
 		let project: string | undefined;
 		let current = path.resolve(from);
-
-		if (limit !== undefined && !path.contains(limit, current)) {
-			return { ok: false, event: "targetPathOutsideSandbox", path: current, checked };
-		}
 
 		while (true) {
 			checked.push(current);
@@ -84,7 +82,7 @@ export class TargetManager {
 			}
 
 			const parent = path.dirname(current);
-			if (parent === current || current === limit) break;
+			if (parent === current) break;
 			current = parent;
 		}
 
@@ -97,10 +95,9 @@ export class TargetManager {
 
 	/**
 	 * Forced target path, resolved against the working directory.
-	 * The path must exist, stay inside the boundary and belong
-	 * to a workspace or a project.
+	 * The path must exist and belong to a workspace or a project.
 	 */
-	public force(targetPath: string, from: string, boundary?: string): TargetResolution {
+	public force(targetPath: string, from: string): TargetResolution {
 		const { path } = this._ctx.providers;
 		const resolved = path.resolve(from, targetPath);
 
@@ -108,7 +105,7 @@ export class TargetManager {
 			return { ok: false, event: "targetPathNotFound", path: resolved, checked: [] };
 		}
 
-		const resolution = this.detect(resolved, boundary);
+		const resolution = this.detect(resolved);
 
 		if (resolution.ok && resolution.target.target === "[global]") {
 			return { ok: false, event: "targetPathUnmanaged", path: resolved, checked: resolution.checked };

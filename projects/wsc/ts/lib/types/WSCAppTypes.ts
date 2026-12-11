@@ -28,10 +28,6 @@ export type WSCAppType = {
 		 * the sandbox path when sandboxed, the process cwd otherwise.
 		 */
 		cwd: string;
-		/**
-		 * Sandbox root when sandboxed: never exceeded by WSC.
-		 */
-		sandbox?: string | undefined;
 		target?: WSCTarget;
 		/**
 		 * --yes global (script mode): every change is confirmed without asking.

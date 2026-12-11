@@ -60,10 +60,6 @@ export class WorkspacesManager {
 			return { ok: false, event: "versionControlExclusionsUnsupported", value: versionControl.name };
 		}
 
-		if (request.sandbox !== undefined && !path.contains(request.sandbox, root)) {
-			return { ok: false, event: "workspaceInitOutsideSandbox", value: root };
-		}
-
 		const pathCheck = this._checkPath(root);
 		if (pathCheck !== true) return pathCheck;
 

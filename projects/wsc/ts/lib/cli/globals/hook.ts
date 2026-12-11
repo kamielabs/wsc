@@ -59,15 +59,19 @@ export const globalOptionsHook = () => {
 			return tools.message.throw("sandboxInvalidPath");
 		}
 
-		const { cwd, sandbox: sandboxRoot } = runtime.app.targets.workingDirectory(
+		const workingDirectory = runtime.app.targets.workingDirectory(
 			runtime.bootstrap.cwd,
 			sandboxed && typeof sandboxPath === "string" ? tools.paths.resolve(sandboxPath) : undefined
 		);
 
+		if (!workingDirectory.ok) {
+			return tools.message.throw(workingDirectory.event, { values: { path: workingDirectory.path } });
+		}
+
+		const cwd = workingDirectory.cwd;
 		runtime.app.data.cwd = cwd;
-		runtime.app.data.sandbox = sandboxRoot;
 		await tools.console.debug(tools.i18n.text(
-			sandboxRoot === undefined ? "workingDirectoryProcess" : "workingDirectorySandbox",
+			workingDirectory.sandboxed ? "workingDirectorySandbox" : "workingDirectoryProcess",
 			{ values: { path: cwd } }
 		));
 		await tools.console.debug(tools.i18n.text("targetRequest", { values: { target: options.wsc.target } }));
@@ -76,7 +80,7 @@ export const globalOptionsHook = () => {
 
 		switch (options.wsc.target) {
 			case "[auto]": {
-				resolution = runtime.app.targets.detect(cwd, sandboxRoot);
+				resolution = runtime.app.targets.detect(cwd);
 				break;
 			}
 			case "[global]": {
@@ -84,7 +88,7 @@ export const globalOptionsHook = () => {
 				break;
 			}
 			default: {
-				resolution = runtime.app.targets.force(tools.paths.resolve(options.wsc.target), cwd, sandboxRoot);
+				resolution = runtime.app.targets.force(tools.paths.resolve(options.wsc.target), cwd);
 				break;
 			}
 		}

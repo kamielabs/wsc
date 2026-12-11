@@ -12,8 +12,6 @@ export type WSInitRequest = {
 	name: string | undefined;
 	/** Projects directory, relative to the workspace root. */
 	projectsPath: string;
-	/** Sandbox root, never exceeded when sandboxed. */
-	sandbox: string | undefined;
 	/** Validate only: nothing is created, `created` is empty. */
 	dryRun: boolean;
 };
@@ -23,7 +21,6 @@ export type WSInitRequest = {
  * Every one of them takes a single `{value}` placeholder.
  */
 export type WSInitErrorEvent =
-	| "workspaceInitOutsideSandbox"
 	| "workspaceInitForbiddenPath"
 	| "workspaceInitOutsideHome"
 	| "workspaceInitInvalidName"

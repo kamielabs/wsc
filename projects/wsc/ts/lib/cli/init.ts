@@ -171,14 +171,6 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				scope: CoreEventScope.app,
 				template: "Directory is not empty and not managed by WSC, nothing was touched: {value}"
 			},
-			workspaceInitOutsideSandbox: {
-				name: "workspace.init.outside.sandbox",
-				phase: CoreEventPhase.runtime,
-				level: CoreLevel.error,
-				kind: CoreEventKind.message,
-				scope: CoreEventScope.app,
-				template: "Workspace root is outside of the sandbox: {value}"
-			},
 			workspaceConfigMissing: {
 				name: "workspace.config.missing",
 				phase: CoreEventPhase.runtime,
@@ -539,6 +531,14 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				scope: CoreEventScope.app,
 				template: "Sandbox mode is enabled but no valid sandbox path is defined"
 			},
+			sandboxPathNotFound: {
+				name: "sandbox.path.not.found",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.fatal,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Sandbox directory not found (create it or change the sandbox path): {path}"
+			},
 			targetPathNotFound: {
 				name: "target.path.not.found",
 				phase: CoreEventPhase.runtime,
@@ -554,14 +554,6 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
 				template: "Target path is not inside a WSC workspace or project: {path}"
-			},
-			targetPathOutsideSandbox: {
-				name: "target.path.outside.sandbox",
-				phase: CoreEventPhase.runtime,
-				level: CoreLevel.fatal,
-				kind: CoreEventKind.message,
-				scope: CoreEventScope.app,
-				template: "Target path is outside of the sandbox: {path}"
 			},
 			targetProjectOrphan: {
 				name: "target.project.orphan",
@@ -583,7 +575,7 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				options: {
 					sandboxed: {
 						env: GlobalConfigEnv.sandboxed,
-						default: false
+						default: true
 					},
 					sandboxPath: {
 						env: GlobalConfigEnv.sandboxPath,

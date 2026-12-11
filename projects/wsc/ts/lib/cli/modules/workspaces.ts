@@ -30,8 +30,7 @@ export const initModule = () => {
 			cwd: runtime.app.data.cwd,
 			root: tools.paths.resolve(rootOption),
 			name: nameOption,
-			projectsPath: projectsOption,
-			sandbox: runtime.app.data.sandbox
+			projectsPath: projectsOption
 		};
 
 		// Validate first (nothing created), confirm, then create.

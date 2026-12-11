@@ -27,7 +27,6 @@ export type WSCTargetType = WSCTarget["target"];
 export type TargetResolutionErrorEvent =
 	| "targetPathNotFound"
 	| "targetPathUnmanaged"
-	| "targetPathOutsideSandbox"
 	| "targetProjectOrphan";
 
 /**
@@ -42,10 +41,9 @@ export type TargetResolution =
 
 /**
  * Resolved WSC working directory.
+ * The sandbox (dev) only replaces the process cwd: everything else
+ * behaves exactly like a real run started from that directory.
  */
-export type WSCWorkingDirectory = {
-	/** Absolute directory WSC works from. */
-	cwd: string;
-	/** Absolute sandbox root when sandboxed: never exceeded by WSC. */
-	sandbox: string | undefined;
-};
+export type WSCWorkingDirectory =
+	| { ok: true; cwd: string; sandboxed: boolean }
+	| { ok: false; event: "sandboxPathNotFound"; path: string };
