@@ -77,10 +77,21 @@ export const globalOptionsHook = () => {
 		await tools.console.debug(tools.i18n.text("targetRequest", { values: { target: options.wsc.target } }));
 
 		let resolution: TargetResolution;
+		const projectName = options.wsc.project;
+
+		if (projectName !== "" && options.wsc.target !== "[auto]") {
+			return tools.message.throw("targetConflict", { values: { target: options.wsc.target } });
+		}
 
 		switch (options.wsc.target) {
 			case "[auto]": {
-				resolution = runtime.app.targets.detect(cwd);
+				resolution = projectName === ""
+					? runtime.app.targets.detect(cwd)
+					: runtime.app.targets.enclosingWorkspace(cwd);
+				break;
+			}
+			case "[workspace]": {
+				resolution = runtime.app.targets.enclosingWorkspace(cwd);
 				break;
 			}
 			case "[global]": {
@@ -99,6 +110,27 @@ export const globalOptionsHook = () => {
 
 		if (!resolution.ok) {
 			return tools.message.throw(resolution.event, { values: { path: resolution.path } });
+		}
+
+		// -p <name>: project of the enclosing workspace, from its projects directory.
+		if (projectName !== "" && resolution.target.target === "[workspace]") {
+			const workspace = resolution.target.workspace;
+			const loaded = runtime.app.workspaces.load(workspace);
+			if (!loaded.ok) {
+				return tools.message.throw(loaded.event, { values: { file: loaded.file, detail: loaded.detail } });
+			}
+
+			resolution = runtime.app.targets.project(
+				workspace,
+				loaded.config.paths.projects,
+				projectName
+			);
+			for (const dir of resolution.checked) {
+				await tools.console.trace(tools.i18n.text("targetLookup", { values: { path: dir } }));
+			}
+			if (!resolution.ok) {
+				return tools.message.throw(resolution.event, { values: { path: resolution.path } });
+			}
 		}
 
 		runtime.app.data.target = resolution.target;

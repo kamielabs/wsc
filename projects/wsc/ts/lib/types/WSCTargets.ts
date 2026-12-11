@@ -3,9 +3,13 @@
  *
  * - "[auto]": detect from the working directory.
  * - "[global]": force the global WSC scope.
+ * - "[workspace]": the workspace enclosing the working directory.
  * - any other value: path to resolve as a forced target.
+ *
+ * A project selected by name (wsc.project global option) is
+ * not a target request value: it requires "[auto]".
  */
-export type WSCTargetRequest = "[auto]" | "[global]" | (string & {});
+export type WSCTargetRequest = "[auto]" | "[global]" | "[workspace]" | (string & {});
 
 /**
  * Resolved WSC target.
@@ -27,7 +31,10 @@ export type WSCTargetType = WSCTarget["target"];
 export type TargetResolutionErrorEvent =
 	| "targetPathNotFound"
 	| "targetPathUnmanaged"
-	| "targetProjectOrphan";
+	| "targetProjectOrphan"
+	| "targetWorkspaceNotFound"
+	| "targetProjectInvalidName"
+	| "targetProjectNotFound";
 
 /**
  * Target resolution result.

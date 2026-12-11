@@ -562,6 +562,38 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
 				template: "Project does not belong to any WSC workspace: {path}"
+			},
+			targetWorkspaceNotFound: {
+				name: "target.workspace.not.found",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.fatal,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "No WSC workspace found from {path}: --workspace and --project only work inside a workspace (use --target-path otherwise)"
+			},
+			targetProjectInvalidName: {
+				name: "target.project.invalid.name",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.fatal,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Invalid project name: {path}"
+			},
+			targetProjectNotFound: {
+				name: "target.project.not.found",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.fatal,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "No WSC project at {path} (see: wsc projects list)"
+			},
+			targetConflict: {
+				name: "target.conflict",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.fatal,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "--project cannot be combined with another target ({target}): use one of --global, --workspace, --target-path, --project"
 			}
 		},
 		texts: WSC_TEXTS,
@@ -604,10 +636,24 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 						short: "g",
 						value: "[global]"
 					}, {
+						long: "workspace",
+						short: "w",
+						value: "[workspace]"
+					}, {
 						long: "target-path",
 						short: "t",
 						aliases: ["tp"],
 						valueHint: "<path>"
+					}]
+				},
+				// Project of the enclosing workspace, by name ("" = none).
+				project: {
+					env: GlobalConfigEnv.project,
+					default: "",
+					cli: [{
+						long: "project",
+						short: "p",
+						valueHint: "<name>"
 					}]
 				},
 				// Script mode: every change is confirmed without asking.
@@ -688,7 +734,6 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 					default: "pretty",
 					cli: [{
 						long: "pretty",
-						short: "p",
 						value: "pretty"
 					}, {
 						long: "raw",

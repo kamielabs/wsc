@@ -9,6 +9,7 @@ export const GlobalConfigEnv = {
 	sandboxed: "WSC_SANDBOXED",
 	sandboxPath: "WSC_SANDBOX_PATH",
 	target: "WSC_TARGET",
+	project: "WSC_PROJECT",
 	yes: "WSC_YES",
 	consoleLevel: "CONSOLE_LEVEL",
 	consoleQuiet: "CONSOLE_QUIET",
