@@ -1072,6 +1072,14 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 					}
 				}
 			},
+			test: {
+				description: "Test the target project, or every project from the workspace (package script \"test\", run by the package manager)",
+				defaultAction: {
+					__defaultAction__: {
+						description: "Run the test script: from a project, this project; from the workspace, every project, one at a time, stopping at the first failure"
+					}
+				}
+			},
 			daemons: {
 				description: "Manage WSC daemoned tools",
 				aliases: ["d"],

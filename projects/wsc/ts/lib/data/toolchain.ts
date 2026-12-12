@@ -5,7 +5,7 @@ import type { LanguageReferentials, ProjectType, ToolSpec } from "@types";
  * (`wsc lint`) and the name of the package script WSC runs for it
  * (`pnpm run lint`). Order: order of the scripts in package.json.
  */
-export const ToolchainScriptCapabilities = ["lint", "typecheck"] as const;
+export const ToolchainScriptCapabilities = ["lint", "typecheck", "test"] as const;
 
 /**
  * Capabilities WSC orchestrates: generic roles, independent of any tool
@@ -20,7 +20,7 @@ export const ToolchainCapabilities = [...ToolchainScriptCapabilities, "exec"] as
  * Tools WSC knows. A tool fills one capability; its behaviour lives in
  * its provider (@providers/Tool).
  */
-export const ToolNames = ["eslint", "tsc", "tsx"] as const;
+export const ToolNames = ["eslint", "tsc", "tsx", "vitest"] as const;
 
 /**
  * What each tool fills and for which languages: checked against the
@@ -30,7 +30,8 @@ export const ToolNames = ["eslint", "tsc", "tsx"] as const;
 export const ToolSpecs = {
 	eslint: { capability: "lint", languages: ["ts"] },
 	tsc: { capability: "typecheck", languages: ["ts"] },
-	tsx: { capability: "exec", languages: ["ts"] }
+	tsx: { capability: "exec", languages: ["ts"] },
+	vitest: { capability: "test", languages: ["ts"] }
 } as const satisfies Record<(typeof ToolNames)[number], ToolSpec>;
 
 /**
@@ -51,13 +52,15 @@ export const EslintSetup = {
  * TypeScript compiler setup (aligned on Core):
  * - workspace root: shared compiler options (`tsconfig.base.json`) and the
  *   Node runtime types (`tsconfig.node.json`), with their dev dependencies;
- * - project: `tsconfig.json` extending both, sources under `ts/`.
+ * - project: `tsconfig.json` extending both, sources under `ts/`, tests
+ *   under `tests/` (type-checked too, like Core).
  */
 export const TscSetup = {
 	baseFile: "tsconfig.base.json",
 	nodeFile: "tsconfig.node.json",
 	projectFile: "tsconfig.json",
 	sourceDir: "ts",
+	testsDir: "tests",
 	compilerOptions: {
 		declaration: true,
 		target: "ES2022",
@@ -90,6 +93,16 @@ export const TsxSetup = {
 } as const;
 
 /**
+ * Vitest setup: its dev dependency at the workspace root. No configuration
+ * file: Vitest defaults find the `*.test.ts` files of the project.
+ */
+export const VitestSetup = {
+	devDependencies: {
+		"vitest": "^5.1.2"
+	}
+} as const;
+
+/**
  * Starting files of a new project, per language, relative to the project:
  * written once by `projects init`, never checked (the sources are yours).
  */
@@ -105,6 +118,7 @@ export const LanguageReferentialsData: LanguageReferentials = {
 	ts: {
 		lint: { requirement: "required", tool: "eslint" },
 		typecheck: { requirement: "required", tool: "tsc" },
+		test: { requirement: "required", tool: "vitest" },
 		exec: { requirement: "required", tool: "tsx" }
 	}
 };

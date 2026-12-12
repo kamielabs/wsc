@@ -43,7 +43,7 @@ export class TscProvider implements ToolProvider {
 							`${layout.rootFromProject}/${TscSetup.baseFile}`,
 							`${layout.rootFromProject}/${TscSetup.nodeFile}`
 						],
-						include: [`${TscSetup.sourceDir}/**/*.ts`]
+						include: [`${TscSetup.sourceDir}/**/*.ts`, `${TscSetup.testsDir}/**/*.ts`]
 					})
 				}
 			],
