@@ -1,4 +1,4 @@
-import type { ProjectType, ToolLayout, ToolName, ToolSetup } from "@types";
+import type { ExclusionSet, ProjectType, ToolLayout, ToolName, ToolSetup } from "@types";
 
 /**
  * Tool Provider
@@ -38,4 +38,11 @@ export interface ToolProvider {
 	 * @param layout - Projects directory and the way back from a project to the root.
 	 */
 	setup(language: ProjectType, layout: ToolLayout): ToolSetup;
+
+	/**
+	 * Version control exclusions the tool needs at the workspace root for
+	 * projects of `language` (e.g. its build output), undefined when none.
+	 * Applied through the workspace exclusions (VersionControlManager).
+	 */
+	exclusions(language: ProjectType): ExclusionSet | undefined;
 }

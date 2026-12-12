@@ -1,16 +1,16 @@
 import { cli } from "@app";
-import { ToolchainScriptCapabilities } from "@data";
+import { ToolchainRunnables } from "@data";
 import { confirmChange, projectsCheckItems, targetWorkspace, toolchainIssueText, toolchainSkipText } from "@helpers";
 import type { TCProject } from "@types";
 
 /**
- * One module per script capability (`wsc lint`, `wsc typecheck`, ...), same
+ * One module per script capability or composite (`wsc lint`, `wsc build`, ...), same
  * behaviour for all: from a project, this project; from the workspace,
  * every project, one at a time, stopping at the first failure.
  */
 export const ToolchainModule = () => {
 
-	for (const capability of ToolchainScriptCapabilities) cli.hooks().onModuleAction(capability, "__defaultAction__", async ({ tools, runtime, args }) => {
+	for (const capability of ToolchainRunnables) cli.hooks().onModuleAction(capability, "__defaultAction__", async ({ tools, runtime, args }) => {
 		const target = runtime.app.data.target;
 		const workspace = target === undefined ? undefined : targetWorkspace(target);
 

@@ -56,6 +56,8 @@ export type PJListResult = {
 export type PJInitRequest = {
 	name: string;
 	type: string;
+	/** Package manifest fields of the project language (see ToolchainManager.manifestFields). */
+	fields: Record<string, string>;
 	/** Package scripts of the project (toolchain of its type, see ToolchainManager.scripts). */
 	scripts: Record<string, string>;
 	/** Starting files of the project, relative to it (toolchain of its type, see ToolchainManager.projectFiles). */

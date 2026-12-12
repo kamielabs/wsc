@@ -35,4 +35,8 @@ export class VitestProvider implements ToolProvider {
 			dependencyBuilds: {}
 		};
 	}
+
+	public exclusions(): undefined {
+		return undefined;
+	}
 }

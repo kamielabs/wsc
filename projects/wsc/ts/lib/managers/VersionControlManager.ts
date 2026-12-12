@@ -11,6 +11,7 @@ import {
 	WorkspaceMarker,
 	WorkspaceStateExclusions
 } from "@data";
+import { ProjectTypes } from "@data";
 import { VersionControlName } from "@providers/VersionControl";
 import { WorkspaceConfigSchema } from "@schemas";
 import {
@@ -23,6 +24,7 @@ import {
 	ExclusionReport,
 	ExclusionSet,
 	ExclusionSyncReport,
+	ProjectType,
 	VCSExclusionChange,
 	VCSExclusionChangeResult,
 	VCSExclusionsCheckResult,
@@ -82,7 +84,8 @@ export class VersionControlManager {
 
 		const written = [
 			this._writeExclusions(path.join(root, WorkspaceMarker), [WorkspaceStateExclusions]),
-			this._writeExclusions(root, this._rootExclusions())
+			// A new workspace: no project yet, no override, no custom exclusion.
+			this._writeExclusions(root, this._builtinSets([]))
 		];
 
 		const created = written.filter((file) => file !== undefined);
@@ -95,7 +98,7 @@ export class VersionControlManager {
 
 	/**
 	 * Checks that every required exclusion is applied. Read only.
-	 * - <root>: WSC + package manager required exclusions, with the
+	 * - <root>: WSC + package manager + tools (of the project types in use) required exclusions, with the
 	 *   workspace overrides and custom exclusions applied
 	 * - <root>/.ws: WSC internal state (not overridable)
 	 */
@@ -104,7 +107,7 @@ export class VersionControlManager {
 		const root = path.resolve(workspaceRoot);
 
 		const reports = [
-			this._checkExclusions(root, this._rootExclusions(config.exclusions)),
+			this._checkExclusions(root, this._rootExclusions(root, config)),
 			this._checkExclusions(path.join(root, WorkspaceMarker), [WorkspaceStateExclusions])
 		];
 
@@ -131,7 +134,7 @@ export class VersionControlManager {
 		const overrides = this._overrides(config.exclusions);
 
 		const groups: { dir: string; sets: ExclusionSet[]; overridable: boolean }[] = [
-			{ dir: root, sets: [...this._builtinRootExclusions(), this._customExclusions(config.exclusions)], overridable: true },
+			{ dir: root, sets: [...this._builtinRootExclusions(root, config), this._customExclusions(config.exclusions)], overridable: true },
 			{ dir: path.join(root, WorkspaceMarker), sets: [WorkspaceStateExclusions], overridable: false }
 		];
 
@@ -209,13 +212,16 @@ export class VersionControlManager {
 	 *
 	 * Every file is analysed before any write: invalid markers in one file
 	 * stop the whole synchronization. `dryRun` reports without writing.
+	 *
+	 * @param upcomingTypes - Project types about to be in use (a project being
+	 *   created), counted with the ones already in the workspace.
 	 */
-	public syncExclusions(workspaceRoot: string, config: WSCWorkspaceConfig, dryRun: boolean): VCSExclusionsSyncResult {
+	public syncExclusions(workspaceRoot: string, config: WSCWorkspaceConfig, dryRun: boolean, upcomingTypes: readonly ProjectType[] = []): VCSExclusionsSyncResult {
 		const { path } = this._ctx.providers;
 		const root = path.resolve(workspaceRoot);
 
 		const groups: { dir: string; sets: ExclusionSet[] }[] = [
-			{ dir: root, sets: this._rootExclusions(config.exclusions) },
+			{ dir: root, sets: this._rootExclusions(root, config, upcomingTypes) },
 			{ dir: path.join(root, WorkspaceMarker), sets: [WorkspaceStateExclusions] }
 		];
 
@@ -261,7 +267,7 @@ export class VersionControlManager {
 		const fail = (event: Extract<VCSExclusionChangeResult, { ok: false }>["event"]): VCSExclusionChangeResult =>
 			({ ok: false, event, name, value, file });
 
-		const builtin = this._builtinRootExclusions().flatMap((set) => set.required).find((rule) => rule.name === name);
+		const builtin = this._builtinRootExclusions(root, config).flatMap((set) => set.required).find((rule) => rule.name === name);
 		const overrides: ExclusionOverride[] = [...(config.exclusions?.overrides ?? [])];
 		const custom: ExclusionCustom[] = [...(config.exclusions?.custom ?? [])];
 		const overrideIndex = overrides.findIndex((override) => override.name === name);
@@ -341,9 +347,12 @@ export class VersionControlManager {
 	 * First contextual issue of the `exclusions` section of `.ws/wsc.json`,
 	 * as a key path: overrides name builtin root exclusions, custom ones
 	 * do not, no duplicates. Used by the workspace configuration load.
+	 *
+	 * Checked against every builtin WSC may apply (tools of every project
+	 * type): an override stays valid while no project uses its tool.
 	 */
 	public exclusionsIssue(exclusions?: WorkspaceExclusionsConfig): string | undefined {
-		const builtins = new Set(this._builtinRootExclusions().flatMap((set) => set.required.map((rule) => rule.name)));
+		const builtins = new Set(this._builtinSets(ProjectTypes).flatMap((set) => set.required.map((rule) => rule.name)));
 
 		const overridden = new Set<string>();
 		for (const [index, override] of (exclusions?.overrides ?? []).entries()) {
@@ -365,20 +374,32 @@ export class VersionControlManager {
 	}
 
 	/**
-	 * Builtin exclusions of the workspace root (WSC, package manager, common noise).
+	 * Builtin exclusions of the workspace root: WSC, package manager, common
+	 * noise, and the tools of the project types in use (plus `upcomingTypes`).
 	 */
-	private _builtinRootExclusions(): ExclusionSet[] {
-		return [WorkspaceExclusions, this._ctx.providers.packageManager.exclusions, CommonExclusions];
+	private _builtinRootExclusions(workspaceRoot: string, config: WSCWorkspaceConfig, upcomingTypes: readonly ProjectType[] = []): ExclusionSet[] {
+		const inUse = this._ctx.managers.projects.list(workspaceRoot, config).entries.flatMap((entry) =>
+			entry.state === "ok" ? [entry.config.type] : []);
+		return this._builtinSets([...new Set([...inUse, ...upcomingTypes])]);
+	}
+
+	private _builtinSets(types: readonly ProjectType[]): ExclusionSet[] {
+		return [
+			WorkspaceExclusions,
+			this._ctx.providers.packageManager.exclusions,
+			CommonExclusions,
+			...this._ctx.managers.toolchain.exclusions(types)
+		];
 	}
 
 	/**
 	 * Effective exclusions of the workspace root: builtins with the
 	 * workspace overrides applied, then the workspace custom exclusions (when any).
 	 */
-	private _rootExclusions(exclusions?: WorkspaceExclusionsConfig): ExclusionSet[] {
-		const custom = this._customExclusions(exclusions);
+	private _rootExclusions(workspaceRoot: string, config: WSCWorkspaceConfig, upcomingTypes: readonly ProjectType[] = []): ExclusionSet[] {
+		const custom = this._customExclusions(config.exclusions);
 		return [
-			...this._applyOverrides(this._builtinRootExclusions(), this._overrides(exclusions)),
+			...this._applyOverrides(this._builtinRootExclusions(workspaceRoot, config, upcomingTypes), this._overrides(config.exclusions)),
 			...(custom.required.length > 0 ? [custom] : [])
 		];
 	}

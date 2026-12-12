@@ -55,6 +55,7 @@ export const WSC_TEXTS = {
 	exclusionReasonEnv: "environment files can hold secrets (passwords, tokens, keys): they would be committed and pushed to the remote",
 	exclusionReasonNodeModules: "installed dependencies must never be pushed to a remote repository",
 	exclusionReasonState: "local WSC runtime state is machine specific",
+	exclusionReasonBuildOutput: "build outputs are generated from the sources: committing them duplicates the sources and gets out of date",
 	exclusionReasonCustom: "required by the workspace configuration (.ws/wsc.json)",
 
 	// Exclusions list
@@ -108,7 +109,7 @@ export const WSC_TEXTS = {
 	toolchainNothingToRun: "{capability}: nothing to run",
 	toolchainRunning: "{capability}: {path}",
 	toolchainDone: "{capability} passed: {count} project(s)",
-	toolchainItemScriptMissing: "{path}: script \"{script}\" missing in {file} ({capability} is required for {type} projects, tool: {tool})",
+	toolchainItemScriptMissing: "{path}: script \"{script}\" missing in {file} ({capability} is required for {type} projects: {by})",
 	toolchainItemManifestUnreadable: "{path}: {file} cannot be read",
 	checkItemPinMissing: ".: {file} does not pin the package manager (\"packageManager\": \"{packageManager}@<version>\"): the installed version is used",
 	checkItemPinOtherManager: ".: {file} pins \"{pin}\", the workspace uses {packageManager}",
@@ -116,6 +117,7 @@ export const WSC_TEXTS = {
 	checkItemToolProjectConfigMissing: "{path}: {file} is missing ({tool}, needed by the {type} projects)",
 	checkItemToolDevDependencyMissing: ".: {file} does not declare the dev dependency \"{name}\" ({tool}, needed by the {type} projects)",
 	checkItemToolDependencyBuildMissing: ".: {file} has no build decision for \"{name}\" in {key} ({tool}, needed by the {type} projects)",
+	checkItemToolManifestField: "{path}: {file} declares \"{field}\": {found}, {type} projects need \"{expected}\"",
 	checkItemToolScriptModified: "{path}: script \"{script}\" is \"{found}\", WSC declares \"{expected}\"",
 	toolchainSetupDryRun: "Workspace root: would add {items}",
 	toolchainSetupInstall: "New dev dependencies declared at the workspace root ({names}): run \"{packageManager} install\" to install them",

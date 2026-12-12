@@ -1,7 +1,7 @@
 import { ToolchainManagerContext } from "@contexts";
-import { LanguageReferentialsData, LanguageSkeletons, ToolchainScriptCapabilities } from "@data";
+import { LanguageCompositesData, LanguageManifests, LanguageReferentialsData, LanguageSkeletons, ToolchainComposites, ToolchainRunnables } from "@data";
 import type { PackageManagerRunScriptResult } from "@providers/PackageManager";
-import type { ProjectType, TCCheckResult, TCFile, TCPlan, TCProject, TCSetupPlan, ToolchainScriptCapability, ToolLayout, ToolName, ToolSetup, WSCWorkspaceConfig } from "@types";
+import type { CapabilityRequirement, ExclusionSet, ProjectType, TCCheckResult, TCFile, TCPlan, TCProject, TCSetupPlan, ToolchainComposite, ToolchainRunnable, ToolLayout, ToolName, ToolSetup, WSCWorkspaceConfig } from "@types";
 
 /**
  * Orchestrates the toolchain capabilities (`wsc lint`, ...).
@@ -29,18 +29,48 @@ export class ToolchainManager {
 	}
 
 	/**
-	 * Package scripts a new project of `type` declares: one per script
-	 * capability filled by a tool (required or optional), named after it.
+	 * Package scripts a new project of `type` declares, named after what
+	 * they run: one per script capability filled by a tool, then one per
+	 * composite verb chaining them (required or optional).
 	 */
 	public scripts(type: ProjectType): Record<string, string> {
 		const scripts: Record<string, string> = {};
 
-		for (const capability of ToolchainScriptCapabilities) {
-			const command = this._scriptCommand(type, capability);
-			if (command !== undefined) scripts[capability] = command;
+		for (const runnable of ToolchainRunnables) {
+			const entry = this._runnable(type, runnable);
+			if (entry.requirement !== "n/a" && entry.command !== undefined) scripts[runnable] = entry.command;
 		}
 
 		return scripts;
+	}
+
+	/**
+	 * Version control exclusions the tools of `types` need at the workspace
+	 * root (one set per tool, each tool once). Read by the
+	 * VersionControlManager, the single place computing the exclusions.
+	 */
+	public exclusions(types: readonly ProjectType[]): ExclusionSet[] {
+		const { tools } = this._ctx.providers;
+		const seen = new Set<ToolName>();
+		const sets: ExclusionSet[] = [];
+
+		for (const type of types) {
+			for (const entry of Object.values(LanguageReferentialsData[type])) {
+				if (entry.requirement === "n/a" || seen.has(entry.tool)) continue;
+				seen.add(entry.tool);
+				const set = tools[entry.tool].exclusions(type);
+				if (set !== undefined) sets.push(set);
+			}
+		}
+
+		return sets;
+	}
+
+	/**
+	 * Package manifest fields a project of `type` must declare (ts: `type: "module"`).
+	 */
+	public manifestFields(type: ProjectType): Record<string, string> {
+		return { ...LanguageManifests[type] };
 	}
 
 	/**
@@ -188,17 +218,32 @@ export class ToolchainManager {
 				continue;
 			}
 
-			for (const script of ToolchainScriptCapabilities) {
-				const entry = LanguageReferentialsData[type][script];
-				if (entry.requirement === "n/a") continue;
+			for (const [field, expected] of Object.entries(this.manifestFields(type))) {
+				const read = packageManager.manifestField(projectRoot, field);
+				const found = read.ok ? read.value : undefined;
+				if (found !== expected) {
+					result.errors.push({
+						kind: "manifestFieldMismatch",
+						path: project.path,
+						type,
+						file: packageManager.manifestFile,
+						field,
+						expected,
+						found: found === undefined ? "(absent)" : JSON.stringify(found)
+					});
+				}
+			}
 
-				const expected = this._scriptCommand(type, script);
-				if (expected === undefined) continue;
+			for (const script of ToolchainRunnables) {
+				const entry = this._runnable(type, script);
+				if (entry.requirement === "n/a" || entry.command === undefined) continue;
+
+				const expected = entry.command;
 				const found = declared.scripts[script];
 
 				if (found === undefined) {
 					if (entry.requirement === "required") {
-						result.errors.push({ kind: "scriptMissing", path: project.path, type, script, tool: entry.tool, file: packageManager.manifestFile });
+						result.errors.push({ kind: "scriptMissing", path: project.path, type, script, by: entry.by, file: packageManager.manifestFile });
 					}
 					continue;
 				}
@@ -213,7 +258,8 @@ export class ToolchainManager {
 	}
 
 	/**
-	 * What `capability` will do on `projects`. Read only.
+	 * What `capability` (a script capability or a composite) will do on
+	 * `projects`. Read only.
 	 *
 	 * Per project, from its language referential and its package scripts:
 	 * - not applicable: skipped;
@@ -223,13 +269,13 @@ export class ToolchainManager {
 	 *
 	 * @param workspaceRoot - Absolute workspace root (projects paths are relative to it).
 	 */
-	public plan(capability: ToolchainScriptCapability, workspaceRoot: string, projects: TCProject[]): TCPlan {
+	public plan(capability: ToolchainRunnable, workspaceRoot: string, projects: TCProject[]): TCPlan {
 		const { packageManager, path } = this._ctx.providers;
 		const plan: TCPlan = { capability, run: [], skipped: [], issues: [] };
 
 		for (const project of projects) {
 			const { type } = project.config;
-			const entry = LanguageReferentialsData[type][capability];
+			const entry = this._runnable(type, capability);
 
 			if (entry.requirement === "n/a") {
 				plan.skipped.push({ reason: "notApplicable", path: project.path, type, script: capability });
@@ -257,7 +303,7 @@ export class ToolchainManager {
 				path: project.path,
 				type,
 				script: capability,
-				tool: entry.tool,
+				by: entry.by,
 				file: packageManager.manifestFile
 			});
 		}
@@ -277,12 +323,34 @@ export class ToolchainManager {
 	}
 
 	/**
-	 * Command of the script of `capability` for `type`, from its tool;
-	 * undefined when not applicable or when the tool runs through no script.
+	 * What runs `runnable` for `type`: its requirement, the command of its
+	 * package script (undefined: the tool runs through no script) and what
+	 * fills it (the tool, or the steps of a composite), for messages.
 	 */
-	private _scriptCommand(type: ProjectType, capability: ToolchainScriptCapability): string | undefined {
-		const entry = LanguageReferentialsData[type][capability];
-		return entry.requirement === "n/a" ? undefined : this._ctx.providers.tools[entry.tool].scriptCommand(type);
+	private _runnable(type: ProjectType, runnable: ToolchainRunnable):
+		| { requirement: "n/a" }
+		| { requirement: CapabilityRequirement; command: string | undefined; by: string } {
+		if (this._isComposite(runnable)) {
+			const entry = LanguageCompositesData[type][runnable];
+			if (entry.requirement === "n/a") return entry;
+			return {
+				requirement: entry.requirement,
+				command: this._ctx.providers.packageManager.scriptSequence(entry.steps),
+				by: entry.steps.join(" → ")
+			};
+		}
+
+		const entry = LanguageReferentialsData[type][runnable];
+		if (entry.requirement === "n/a") return entry;
+		return {
+			requirement: entry.requirement,
+			command: this._ctx.providers.tools[entry.tool].scriptCommand(type),
+			by: entry.tool
+		};
+	}
+
+	private _isComposite(runnable: ToolchainRunnable): runnable is ToolchainComposite {
+		return ToolchainComposites.some((composite) => composite === runnable);
 	}
 
 	/**
@@ -305,7 +373,7 @@ export class ToolchainManager {
 	 * manager. A workspace run is the caller's loop over the planned
 	 * projects, one at a time, stopping at the first failure.
 	 */
-	public run(capability: ToolchainScriptCapability, workspaceRoot: string, project: TCProject): Promise<PackageManagerRunScriptResult> {
+	public run(capability: ToolchainRunnable, workspaceRoot: string, project: TCProject): Promise<PackageManagerRunScriptResult> {
 		const { packageManager, path } = this._ctx.providers;
 
 		return packageManager.runScript({ root: path.resolve(workspaceRoot, project.path), script: capability });

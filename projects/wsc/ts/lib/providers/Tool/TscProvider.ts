@@ -52,6 +52,10 @@ export class TscProvider implements ToolProvider {
 		};
 	}
 
+
+	public exclusions(): undefined {
+		return undefined;
+	}
 	private _json(value: object): string {
 		return `${JSON.stringify(value, null, 2)}\n`;
 	}

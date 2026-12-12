@@ -90,7 +90,7 @@ export class ProjectsManager {
 		json.write(file, project);
 		created.push(file);
 
-		created.push(...packageManager.initProject({ root: projectRoot, name, scripts: request.scripts }));
+		created.push(...packageManager.initProject({ root: projectRoot, name, fields: request.fields, scripts: request.scripts }));
 
 		for (const start of request.files) {
 			const target = path.join(projectRoot, start.path);

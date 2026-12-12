@@ -34,4 +34,8 @@ export class TsxProvider implements ToolProvider {
 			dependencyBuilds: { ...TsxSetup.dependencyBuilds }
 		};
 	}
+
+	public exclusions(): undefined {
+		return undefined;
+	}
 }

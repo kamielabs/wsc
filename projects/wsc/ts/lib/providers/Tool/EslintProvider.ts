@@ -37,6 +37,10 @@ export class EslintProvider implements ToolProvider {
 		};
 	}
 
+
+	public exclusions(): undefined {
+		return undefined;
+	}
 	private _config(projectsPath: string): string {
 		return [
 			"// @ts-check",

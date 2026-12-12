@@ -1,3 +1,4 @@
+import { ProjectsManager, ToolchainManager } from "@managers";
 import { FsNodeProvider } from "@providers/FS";
 import { JSONFileNodeProvider } from "@providers/JSONFile";
 import { PackageManagerProvider } from "@providers/PackageManager";
@@ -15,6 +16,14 @@ export interface VersionControlManagerProvidersContext {
 	versionControl: VersionControlProvider;
 }
 
+export interface VersionControlManagerManagersContext {
+	/** Project types in use in the workspace. */
+	projects: ProjectsManager;
+	/** Exclusions the tools of those project types need. */
+	toolchain: ToolchainManager;
+}
+
 export interface VersionControlManagerContext {
 	providers: VersionControlManagerProvidersContext;
+	managers: VersionControlManagerManagersContext;
 }

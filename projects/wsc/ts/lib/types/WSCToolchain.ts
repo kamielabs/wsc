@@ -1,4 +1,4 @@
-import type { ToolchainCapabilities, ToolchainScriptCapabilities, ToolNames, ToolSpecs } from "@data";
+import type { ToolchainCapabilities, ToolchainComposites, ToolchainRunnables, ToolchainScriptCapabilities, ToolNames, ToolSpecs } from "@data";
 import type { ProjectType, WSCProjectConfig } from "@types";
 
 /**
@@ -10,6 +10,16 @@ export type ToolchainCapability = (typeof ToolchainCapabilities)[number];
  * A capability run through a package script named after it (lint, ...).
  */
 export type ToolchainScriptCapability = (typeof ToolchainScriptCapabilities)[number];
+
+/**
+ * A composite verb (build, ...): a package script chaining capabilities.
+ */
+export type ToolchainComposite = (typeof ToolchainComposites)[number];
+
+/**
+ * What WSC runs through a package script: a script capability or a composite.
+ */
+export type ToolchainRunnable = (typeof ToolchainRunnables)[number];
 
 /**
  * A tool WSC knows (eslint, ...).
@@ -60,6 +70,20 @@ export type LanguageReferentials = {
 };
 
 /**
+ * One composite verb of a language: its steps, script capabilities only.
+ */
+export type CompositeEntry =
+	| { requirement: "n/a" }
+	| { requirement: CapabilityRequirement; steps: readonly ToolchainScriptCapability[] };
+
+/**
+ * Composite verbs of every language.
+ */
+export type LanguageComposites = {
+	[L in ProjectType]: { [C in ToolchainComposite]: CompositeEntry };
+};
+
+/**
  * A project the toolchain works on. `path`: relative to the workspace root.
  */
 export type TCProject = {
@@ -73,7 +97,7 @@ export type TCProject = {
  * - manifestUnreadable: the package manifest cannot be read.
  */
 export type TCIssue =
-	| { kind: "scriptMissing"; path: string; type: ProjectType; script: string; tool: ToolName; file: string }
+	| { kind: "scriptMissing"; path: string; type: ProjectType; script: string; by: string; file: string }
 	| { kind: "manifestUnreadable"; path: string; file: string };
 
 /**
@@ -93,7 +117,7 @@ export type TCSkip = {
  * it, the skipped ones, and the issues that forbid running at all.
  */
 export type TCPlan = {
-	capability: ToolchainScriptCapability;
+	capability: ToolchainRunnable;
 	run: TCProject[];
 	skipped: TCSkip[];
 	issues: TCIssue[];
@@ -157,6 +181,7 @@ export type TCCheckIssue =
 	| { kind: "devDependencyMissing"; type: ProjectType; tool: ToolName; name: string; file: string }
 	| { kind: "dependencyBuildMissing"; type: ProjectType; tool: ToolName; name: string; file: string; key: string }
 	| { kind: "scriptModified"; path: string; script: string; expected: string; found: string }
+	| { kind: "manifestFieldMismatch"; path: string; type: ProjectType; file: string; field: string; expected: string; found: string }
 	| TCIssue;
 
 /**

@@ -10,7 +10,7 @@ import { PromptNodeProvider } from "@providers/Prompt";
 import { PathNodeProvider } from "@providers/Path";
 import { ProcessNodeProvider } from "@providers/Process";
 import { SystemNodeProvider } from "@providers/System";
-import { EslintProvider, TscProvider, TsxProvider, VitestProvider } from "@providers/Tool";
+import { EslintProvider, TscProvider, TsupProvider, TsxProvider, VitestProvider } from "@providers/Tool";
 import { ZodValidatorProvider } from "@providers/Validator";
 import { GitProvider } from "@providers/VersionControl";
 import { WSCAppType } from "@types";
@@ -59,17 +59,6 @@ const packageManager = PnpmProvider.create({
 	},
 });
 
-const versionControl = VersionControlManager.create({
-	providers: {
-		fs,
-		path,
-		json,
-		packageManager,
-		validator,
-		versionControl: GitProvider.create(),
-	},
-});
-
 const projects = ProjectsManager.create({
 	providers: {
 		fs,
@@ -88,9 +77,25 @@ const toolchain = ToolchainManager.create({
 		tools: {
 			eslint: EslintProvider.create(),
 			tsc: TscProvider.create(),
+			tsup: TsupProvider.create(),
 			tsx: TsxProvider.create(),
 			vitest: VitestProvider.create()
 		}
+	}
+});
+
+const versionControl = VersionControlManager.create({
+	providers: {
+		fs,
+		path,
+		json,
+		packageManager,
+		validator,
+		versionControl: GitProvider.create(),
+	},
+	managers: {
+		projects,
+		toolchain
 	}
 });
 

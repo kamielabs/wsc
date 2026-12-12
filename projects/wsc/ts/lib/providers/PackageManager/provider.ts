@@ -2,6 +2,7 @@ import type {
 	PackageManagerDependencyBuilds,
 	PackageManagerDependencyBuildsSetting,
 	PackageManagerDevDependencies,
+	PackageManagerManifestField,
 	PackageManagerManifestName,
 	PackageManagerManifestUpdate,
 	PackageManagerName,
@@ -105,6 +106,11 @@ export interface PackageManagerProvider {
 	manifestName(root: string): PackageManagerManifestName;
 
 	/**
+	 * Reads one top-level field of the package manifest of a directory. Read only.
+	 */
+	manifestField(root: string, field: string): PackageManagerManifestField;
+
+	/**
 	 * Reads the scripts declared by the package manifest of a directory
 	 * (no `scripts` = none). Read only.
 	 */
@@ -122,6 +128,13 @@ export interface PackageManagerProvider {
 	 * Nothing is installed: installing stays the package manager command.
 	 */
 	addDevDependencies(root: string, devDependencies: Record<string, string>): PackageManagerManifestUpdate;
+
+	/**
+	 * Command of a package script chaining other scripts of the same
+	 * package, in order, stopping at the first failure
+	 * (pnpm: "pnpm run typecheck && pnpm run bundle").
+	 */
+	scriptSequence(scripts: readonly string[]): string;
 
 	/**
 	 * Runs the script of the package at `root`, its output going straight

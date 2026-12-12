@@ -8,6 +8,7 @@ import type {
 	PackageManagerDependencyBuilds,
 	PackageManagerDependencyBuildsSetting,
 	PackageManagerDevDependencies,
+	PackageManagerManifestField,
 	PackageManagerManifestUpdate,
 	PackageManagerManifestName,
 	PackageManagerPin,
@@ -84,6 +85,7 @@ export class PnpmProvider implements PackageManagerProvider {
 		fs.writeText(packageJson, JSON.stringify({
 			name: ctx.name,
 			private: true,
+			...ctx.fields,
 			...scripts
 		}, null, 2) + "\n");
 
@@ -109,6 +111,22 @@ export class PnpmProvider implements PackageManagerProvider {
 		}
 
 		return { ok: true, file, name };
+	}
+
+	/**
+	 * Reads `field` from <root>/package.json.
+	 */
+	public manifestField(root: string, field: string): PackageManagerManifestField {
+		const { json, path } = this._ctx.providers;
+		const file = path.join(root, this.manifestFile);
+
+		const parsed = json.parse(file);
+		if (!parsed.ok) {
+			return { ok: false, file, reason: parsed.reason === "missing" ? "missing" : "invalid" };
+		}
+
+		const manifest = parsed.value;
+		return isRecord(manifest) ? { ok: true, file, value: manifest[field] } : { ok: false, file, reason: "invalid" };
 	}
 
 	/**
@@ -242,6 +260,10 @@ export class PnpmProvider implements PackageManagerProvider {
 
 		this._ctx.providers.fs.writeText(read.file, read.document.toString());
 		return { ok: true, file: read.file };
+	}
+
+	public scriptSequence(scripts: readonly string[]): string {
+		return scripts.map((script) => `${this.name} run ${script}`).join(" && ");
 	}
 
 	/**

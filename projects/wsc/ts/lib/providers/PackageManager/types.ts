@@ -33,9 +33,19 @@ export type PackageManagerProjectInit = {
 	/** Project name, the same as in `.pj/project.json`. */
 	name: string;
 
+	/** Manifest fields of the project language (e.g. `type: "module"`), after name and private. */
+	fields: Record<string, string>;
+
 	/** Package scripts to declare (toolchain of the project language). */
 	scripts: Record<string, string>;
 };
+
+/**
+ * One field of a package manifest. `value`: undefined when absent.
+ */
+export type PackageManagerManifestField =
+	| { ok: true; file: string; value: unknown }
+	| { ok: false; file: string; reason: "missing" | "invalid" };
 
 /**
  * Name declared by a package manifest (package.json for pnpm).

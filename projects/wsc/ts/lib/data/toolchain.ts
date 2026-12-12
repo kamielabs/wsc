@@ -1,11 +1,11 @@
-import type { LanguageReferentials, ProjectType, ToolSpec } from "@types";
+import type { ExclusionSet, LanguageComposites, LanguageReferentials, ProjectType, ToolSpec } from "@types";
 
 /**
  * Capabilities run through a package script: each one is a CLI module
  * (`wsc lint`) and the name of the package script WSC runs for it
  * (`pnpm run lint`). Order: order of the scripts in package.json.
  */
-export const ToolchainScriptCapabilities = ["lint", "typecheck", "test"] as const;
+export const ToolchainScriptCapabilities = ["lint", "typecheck", "test", "bundle"] as const;
 
 /**
  * Capabilities WSC orchestrates: generic roles, independent of any tool
@@ -17,10 +17,24 @@ export const ToolchainScriptCapabilities = ["lint", "typecheck", "test"] as cons
 export const ToolchainCapabilities = [...ToolchainScriptCapabilities, "exec"] as const;
 
 /**
+ * Composite verbs: a package script chaining the scripts of capabilities
+ * (`build`: typecheck then bundle for ts). Each one is a CLI module
+ * (`wsc build`) and a package script, like a script capability. Their
+ * steps cite capabilities only (per language: LanguageCompositesData).
+ */
+export const ToolchainComposites = ["build"] as const;
+
+/**
+ * Everything WSC runs through a package script: capabilities and
+ * composites (one CLI module each).
+ */
+export const ToolchainRunnables = [...ToolchainScriptCapabilities, ...ToolchainComposites] as const;
+
+/**
  * Tools WSC knows. A tool fills one capability; its behaviour lives in
  * its provider (@providers/Tool).
  */
-export const ToolNames = ["eslint", "tsc", "tsx", "vitest"] as const;
+export const ToolNames = ["eslint", "tsc", "tsup", "tsx", "vitest"] as const;
 
 /**
  * What each tool fills and for which languages: checked against the
@@ -30,6 +44,7 @@ export const ToolNames = ["eslint", "tsc", "tsx", "vitest"] as const;
 export const ToolSpecs = {
 	eslint: { capability: "lint", languages: ["ts"] },
 	tsc: { capability: "typecheck", languages: ["ts"] },
+	tsup: { capability: "bundle", languages: ["ts"] },
 	tsx: { capability: "exec", languages: ["ts"] },
 	vitest: { capability: "test", languages: ["ts"] }
 } as const satisfies Record<(typeof ToolNames)[number], ToolSpec>;
@@ -93,6 +108,40 @@ export const TsxSetup = {
 } as const;
 
 /**
+ * tsup setup (bundle, aligned on Core): project `tsup.config.ts` (ESM
+ * bundle of `ts/index.ts` with declarations, in `dist/`), its dev
+ * dependency at the workspace root, and the build script of esbuild (its
+ * dependency) allowed.
+ */
+export const TsupSetup = {
+	projectFile: "tsup.config.ts",
+	entry: "ts/index.ts",
+	outDir: "dist",
+	devDependencies: {
+		"tsup": "^9.0.0"
+	},
+	dependencyBuilds: {
+		"esbuild": true
+	}
+} as const;
+
+/**
+ * tsup exclusions at the workspace root: its build output, in every project.
+ * Builtin root exclusions while a project type using tsup is in the
+ * workspace, overridable like any builtin (`wsc vcs exclusions set dist off`).
+ */
+export const TsupExclusions: ExclusionSet = {
+	title: "tsup",
+	required: [{
+		name: "dist",
+		directory: true,
+		severity: "warning",
+		reason: "exclusionReasonBuildOutput"
+	}],
+	recommended: []
+};
+
+/**
  * Vitest setup: its dev dependency at the workspace root. No configuration
  * file: Vitest defaults find the `*.test.ts` files of the project.
  */
@@ -101,6 +150,15 @@ export const VitestSetup = {
 		"vitest": "^5.1.2"
 	}
 } as const;
+
+/**
+ * Package manifest fields every project of a language must declare, per
+ * language (ts: ES modules, required by tsup bundles and Core-like code).
+ * Written by `projects init`, a different value is a check error.
+ */
+export const LanguageManifests = {
+	ts: { type: "module" }
+} as const satisfies Record<ProjectType, Record<string, string>>;
 
 /**
  * Starting files of a new project, per language, relative to the project:
@@ -119,6 +177,17 @@ export const LanguageReferentialsData: LanguageReferentials = {
 		lint: { requirement: "required", tool: "eslint" },
 		typecheck: { requirement: "required", tool: "tsc" },
 		test: { requirement: "required", tool: "vitest" },
+		bundle: { requirement: "required", tool: "tsup" },
 		exec: { requirement: "required", tool: "tsx" }
+	}
+};
+
+/**
+ * Composite verbs per language: required, optional or not applicable, with
+ * their steps (capabilities run in order, stopping at the first failure).
+ */
+export const LanguageCompositesData: LanguageComposites = {
+	ts: {
+		build: { requirement: "required", steps: ["typecheck", "bundle"] }
 	}
 };

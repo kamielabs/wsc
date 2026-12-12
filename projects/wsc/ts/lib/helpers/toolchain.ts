@@ -7,7 +7,7 @@ export const toolchainIssueText = (capability: string, issue: TCIssue): TextRef 
 	switch (issue.kind) {
 		case "scriptMissing": return {
 			key: "toolchainItemScriptMissing",
-			values: { path: issue.path, script: issue.script, file: issue.file, capability, type: issue.type, tool: issue.tool }
+			values: { path: issue.path, script: issue.script, file: issue.file, capability, type: issue.type, by: issue.by }
 		};
 		case "manifestUnreadable": return { key: "toolchainItemManifestUnreadable", values: { path: issue.path, file: issue.file } };
 	}
@@ -40,6 +40,10 @@ export const toolchainCheckIssueText = (issue: TCCheckIssue): TextRef => {
 		case "dependencyBuildMissing": return {
 			key: "checkItemToolDependencyBuildMissing",
 			values: { file: issue.file, key: issue.key, name: issue.name, tool: issue.tool, type: issue.type }
+		};
+		case "manifestFieldMismatch": return {
+			key: "checkItemToolManifestField",
+			values: { path: issue.path, file: issue.file, field: issue.field, expected: issue.expected, found: issue.found, type: issue.type }
 		};
 		case "scriptModified": return {
 			key: "checkItemToolScriptModified",

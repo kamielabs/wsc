@@ -1072,6 +1072,22 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 					}
 				}
 			},
+			bundle: {
+				description: "Bundle the target project, or every project from the workspace (package script \"bundle\", run by the package manager)",
+				defaultAction: {
+					__defaultAction__: {
+						description: "Run the bundle script: from a project, this project; from the workspace, every project, one at a time, stopping at the first failure"
+					}
+				}
+			},
+			build: {
+				description: "Build the target project, or every project from the workspace (package script \"build\" chaining the build steps of the language, run by the package manager)",
+				defaultAction: {
+					__defaultAction__: {
+						description: "Run the build script: from a project, this project; from the workspace, every project, one at a time, stopping at the first failure"
+					}
+				}
+			},
 			test: {
 				description: "Test the target project, or every project from the workspace (package script \"test\", run by the package manager)",
 				defaultAction: {

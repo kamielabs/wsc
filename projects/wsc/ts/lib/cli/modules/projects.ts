@@ -59,7 +59,7 @@ export const ProjectsModule = () => {
 		}));
 
 		// Validate first (nothing created), confirm, then create.
-		const plan = runtime.app.projects.init(loaded.root, loaded.config, { ...request, scripts: {}, files: [], dryRun: true });
+		const plan = runtime.app.projects.init(loaded.root, loaded.config, { ...request, fields: {}, scripts: {}, files: [], dryRun: true });
 		if (!plan.ok) {
 			return tools.message.throw(plan.event, { values: { value: plan.value } });
 		}
@@ -72,7 +72,19 @@ export const ProjectsModule = () => {
 		// Starting files of the project (tool configurations, starting sources).
 		const files = runtime.app.toolchain.projectFiles(loaded.root, loaded.config, plan.config.type);
 
+		// Version control exclusions of the type's tools (e.g. dist/): the same
+		// synchronization as `wsc vcs exclusions sync`, planned with the new type.
+		const exclusions = runtime.app.vcs.syncExclusions(loaded.root, loaded.config, true, [plan.config.type]);
+		if (!exclusions.ok) {
+			return tools.message.throw(exclusions.event, { values: { value: exclusions.value } });
+		}
+		const exclusionsChanged = exclusions.reports.some((report) => report.changed);
+
 		const setupItems = [
+			...exclusions.reports.flatMap((report) => [
+				...report.added.map((name) => `exclusion "${name}"`),
+				...report.removed.map((name) => `exclusion "${name}" removed`)
+			]),
 			...setup.files.map((file) => file.path),
 			...Object.keys(setup.devDependencies).map((name) => `devDependencies "${name}"`),
 			...Object.entries(setup.dependencyBuilds).map(([name, allowed]) => `${setup.buildsSetting.key} "${name}": ${String(allowed)}`)
@@ -105,7 +117,8 @@ export const ProjectsModule = () => {
 
 		// Toolchain scripts of the (validated) type: written in the package manifest.
 		const scripts = runtime.app.toolchain.scripts(plan.config.type);
-		const result = runtime.app.projects.init(loaded.root, loaded.config, { ...request, scripts, files, dryRun: false });
+		const fields = runtime.app.toolchain.manifestFields(plan.config.type);
+		const result = runtime.app.projects.init(loaded.root, loaded.config, { ...request, fields, scripts, files, dryRun: false });
 		if (!result.ok) {
 			return tools.message.throw(result.event, { values: { value: result.value } });
 		}
@@ -120,6 +133,16 @@ export const ProjectsModule = () => {
 		}
 		for (const written of applied.written) {
 			await tools.console.debug(tools.i18n.text("projectInitCreated", { values: { path: written } }));
+		}
+
+		if (exclusionsChanged) {
+			const synced = runtime.app.vcs.syncExclusions(loaded.root, loaded.config, false);
+			if (!synced.ok) {
+				return tools.message.throw(synced.event, { values: { value: synced.value } });
+			}
+			for (const report of synced.reports.filter((entry) => entry.changed)) {
+				await tools.console.debug(tools.i18n.text("projectInitCreated", { values: { path: report.file } }));
+			}
 		}
 
 		await tools.console.info({
