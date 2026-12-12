@@ -1,5 +1,5 @@
 import { cli } from "@app";
-import { confirmChange, manifestIssueText, projectsCheckItems, targetWorkspace, toolchainCheckIssueText } from "@helpers";
+import { confirmChange, manifestIssueText, pinIssueText, projectsCheckItems, targetWorkspace, toolchainCheckIssueText } from "@helpers";
 
 export const initModule = () => {
 	cli.hooks().onModuleAction("workspaces", "init", async ({ tools, runtime, options }) => {
@@ -25,12 +25,19 @@ export const initModule = () => {
 		const nameOption = typeof options.name === "string" ? options.name : undefined;
 		const projectsOption = typeof options["projects-path"] === "string" ? options["projects-path"] : "projects";
 
+		// The workspace is pinned to the package manager version installed here.
+		const version = await runtime.app.workspaces.packageManagerVersion();
+		if (!version.ok) {
+			return tools.message.throw("packageManagerUnavailable", { values: { command: version.command, detail: version.detail } });
+		}
+
 		// Defaults: root = WSC working directory, name = root directory name (manager).
 		const request = {
 			cwd: runtime.app.data.cwd,
 			root: tools.paths.resolve(rootOption),
 			name: nameOption,
-			projectsPath: projectsOption
+			projectsPath: projectsOption,
+			packageManagerVersion: version.version
 		};
 
 		// Validate first (nothing created), confirm, then create.
@@ -40,7 +47,7 @@ export const initModule = () => {
 		}
 
 		const confirmation = await confirmChange(runtime.app, tools.i18n.text("confirmWorkspaceInit", {
-			values: { name: plan.config.name, root: plan.root, projects: plan.config.paths.projects }
+			values: { name: plan.config.name, root: plan.root, projects: plan.config.paths.projects, pin: plan.pin }
 		}));
 		if (!confirmation.ok) {
 			return tools.message.throw(confirmation.event);
@@ -66,7 +73,7 @@ export const initModule = () => {
 				values: {
 					name: result.config.name,
 					root: result.root,
-					packageManager: result.config.packageManager
+					packageManager: result.pin
 				}
 			})
 		});
@@ -146,6 +153,18 @@ export const initModule = () => {
 		if (result.manifest !== undefined) {
 			const item = manifestIssueText(".", result.manifest);
 			errors.push(tools.i18n.text(item.key, { values: item.values }));
+		}
+
+		// Root package manifest: package manager pin (missing: warning, other manager: error).
+		if (result.pin !== undefined) {
+			const item = pinIssueText(result.pin);
+			const text = tools.i18n.text(item.key, { values: item.values });
+			if (result.pin.kind === "missing") {
+				warnings++;
+				await tools.message.warn("workspaceCheckWarning", { values: { item: text } });
+			} else {
+				errors.push(text);
+			}
 		}
 
 		// Projects: errors, and directories that are not WSC projects (warnings).

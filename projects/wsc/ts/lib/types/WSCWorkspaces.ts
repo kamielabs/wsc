@@ -12,6 +12,8 @@ export type WSInitRequest = {
 	name: string | undefined;
 	/** Projects directory, relative to the workspace root. */
 	projectsPath: string;
+	/** Package manager version the workspace is pinned to (installed one, see WorkspacesManager.packageManagerVersion). */
+	packageManagerVersion: string;
 	/** Validate only: nothing is created, `created` is empty. */
 	dryRun: boolean;
 };
@@ -31,14 +33,23 @@ export type WSInitErrorEvent =
 	| "versionControlExclusionsUnsupported";
 
 export type WSInitResult =
-	| { ok: true; root: string; config: WSCWorkspaceConfig; created: string[] }
+	| { ok: true; root: string; config: WSCWorkspaceConfig; pin: string; created: string[] }
 	| { ok: false; event: WSInitErrorEvent; value: string };
 
 /**
  * Workspace health check result.
  */
+/**
+ * Package manager pin of the workspace root manifest (pnpm: `packageManager`).
+ * - missing: no pin, the workspace runs with whatever version is installed (warning);
+ * - otherManager: pinned to another package manager than the workspace one (error).
+ */
+export type WSPinIssue =
+	| { kind: "missing"; file: string; packageManager: string }
+	| { kind: "otherManager"; file: string; packageManager: string; pin: string };
+
 export type WSCheckResult =
-	| { ok: true; root: string; exclusions: ExclusionReport[]; manifest: ManifestIssue | undefined; projects: PJCheckResult; toolchain: TCCheckResult }
+	| { ok: true; root: string; exclusions: ExclusionReport[]; manifest: ManifestIssue | undefined; pin: WSPinIssue | undefined; projects: PJCheckResult; toolchain: TCCheckResult }
 	| { ok: false; event: "versionControlExclusionsUnsupported"; value: string };
 
 /**

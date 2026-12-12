@@ -1,4 +1,4 @@
-import type { ManifestIssue, WSCProjectConfig } from "@types";
+import type { ManifestIssue, TCFile, WSCProjectConfig } from "@types";
 
 /**
  * Core event keys a project configuration load can fail with.
@@ -58,6 +58,8 @@ export type PJInitRequest = {
 	type: string;
 	/** Package scripts of the project (toolchain of its type, see ToolchainManager.scripts). */
 	scripts: Record<string, string>;
+	/** Starting files of the project, relative to it (toolchain of its type, see ToolchainManager.projectFiles). */
+	files: TCFile[];
 	/** Validate only: nothing is created, `created` is empty. */
 	dryRun: boolean;
 };

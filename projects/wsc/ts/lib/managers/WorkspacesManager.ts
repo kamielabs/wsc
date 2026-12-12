@@ -12,13 +12,15 @@ import {
 	WorkspaceStateDir,
 	WSC_WORKSPACE_CONFIG_VERSION
 } from "@data";
+import type { PackageManagerVersion } from "@providers/PackageManager";
 import { WorkspaceConfigSchema } from "@schemas";
 import {
 	WSCheckResult,
 	WSCWorkspaceConfig,
 	WSInitRequest,
 	WSInitResult,
-	WSLoadResult
+	WSLoadResult,
+	WSPinIssue
 } from "@types";
 
 export class WorkspacesManager {
@@ -98,7 +100,7 @@ export class WorkspacesManager {
 		};
 
 		if (request.dryRun) {
-			return { ok: true, root, config, created: [] };
+			return { ok: true, root, config, pin: packageManager.pinFor(request.packageManagerVersion), created: [] };
 		}
 
 		// 2. Creation
@@ -128,17 +130,29 @@ export class WorkspacesManager {
 		created.push(...packageManager.initWorkspace({
 			root,
 			name: config.name,
-			projectsPath: config.paths.projects
+			projectsPath: config.paths.projects,
+			version: request.packageManagerVersion
 		}));
 
-		return { ok: true, root, config, created };
+		return { ok: true, root, config, pin: packageManager.pinFor(request.packageManagerVersion), created };
+	}
+
+	/**
+	 * Version of the package manager installed on the machine, the one a
+	 * new workspace is pinned to. Run from the user home directory, so
+	 * that no workspace pin interferes.
+	 */
+	public packageManagerVersion(): Promise<PackageManagerVersion> {
+		const { packageManager, system } = this._ctx.providers;
+		return packageManager.version(system.homeDir());
 	}
 
 	/**
 	 * Checks the workspace health. Read only.
 	 *
 	 * - the version control exclusions WSC guarantees (VersionControlManager);
-	 * - the root package manifest declares the workspace name;
+	 * - the root package manifest declares the workspace name and pins the
+	 *   package manager;
 	 * - every project (ProjectsManager.check);
 	 * - the toolchain of the valid projects (ToolchainManager.check).
 	 *
@@ -157,6 +171,7 @@ export class WorkspacesManager {
 			root,
 			exclusions: exclusions.reports,
 			manifest: manifestIssue(packageManager, root, config.name),
+			pin: this._pinIssue(root),
 			projects: projects.check(root, config),
 			toolchain: toolchain.check(root, config, projects.list(root, config).entries.flatMap((entry) =>
 				entry.state === "ok" ? [{ path: entry.path, config: entry.config }] : []))
@@ -268,4 +283,22 @@ export class WorkspacesManager {
 		return true;
 	}
 
+
+	/**
+	 * Package manager pin of the root manifest. An unreadable manifest is
+	 * already reported by the manifest name check.
+	 */
+	private _pinIssue(root: string): WSPinIssue | undefined {
+		const { packageManager } = this._ctx.providers;
+		const read = packageManager.pin(root);
+		if (!read.ok) return undefined;
+
+		if (read.pin === undefined) {
+			return { kind: "missing", file: packageManager.manifestFile, packageManager: packageManager.name };
+		}
+		if (!read.pin.startsWith(`${packageManager.name}@`)) {
+			return { kind: "otherManager", file: packageManager.manifestFile, packageManager: packageManager.name, pin: read.pin };
+		}
+		return undefined;
+	}
 }

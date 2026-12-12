@@ -92,6 +92,13 @@ export class ProjectsManager {
 
 		created.push(...packageManager.initProject({ root: projectRoot, name, scripts: request.scripts }));
 
+		for (const start of request.files) {
+			const target = path.join(projectRoot, start.path);
+			fs.ensureDir(path.dirname(target));
+			fs.writeText(target, start.content);
+			created.push(target);
+		}
+
 		return { ok: true, root: projectRoot, path: relative, config: project, created };
 	}
 

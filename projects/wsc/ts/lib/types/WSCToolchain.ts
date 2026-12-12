@@ -1,11 +1,15 @@
-import type { ToolchainCapabilities, ToolNames, ToolSpecs } from "@data";
+import type { ToolchainCapabilities, ToolchainScriptCapabilities, ToolNames, ToolSpecs } from "@data";
 import type { ProjectType, WSCProjectConfig } from "@types";
 
 /**
- * A generic role of the toolchain (lint, ...), also the name of the
- * package script running it.
+ * A generic role of the toolchain (lint, typecheck, exec, ...).
  */
 export type ToolchainCapability = (typeof ToolchainCapabilities)[number];
+
+/**
+ * A capability run through a package script named after it (lint, ...).
+ */
+export type ToolchainScriptCapability = (typeof ToolchainScriptCapabilities)[number];
 
 /**
  * A tool WSC knows (eslint, ...).
@@ -89,21 +93,40 @@ export type TCSkip = {
  * it, the skipped ones, and the issues that forbid running at all.
  */
 export type TCPlan = {
-	capability: ToolchainCapability;
+	capability: ToolchainScriptCapability;
 	run: TCProject[];
 	skipped: TCSkip[];
 	issues: TCIssue[];
 };
 
 /**
- * What a tool needs at the workspace root for a language. Declarative:
- * WSC writes what is missing, never rewrites what exists.
+ * A file a tool or a language needs: path and initial content.
+ */
+export type TCFile = { path: string; content: string };
+
+/**
+ * Where the tools are set up: the projects directory (relative to the
+ * workspace root) and the way back from a project to the root (portable,
+ * e.g. "../.."). Projects are direct children of the projects directory.
+ */
+export type ToolLayout = {
+	projectsPath: string;
+	rootFromProject: string;
+};
+
+/**
+ * What a tool needs for a language. Declarative: WSC writes what is
+ * missing, never rewrites what exists.
  */
 export type ToolSetup = {
 	/** Standard configuration files, relative to the workspace root. */
-	files: { path: string; content: string }[];
+	files: TCFile[];
+	/** Configuration files of each project, relative to the project (written by `projects init`). */
+	projectFiles: TCFile[];
 	/** Dev dependencies of the workspace root package: name → version range. */
 	devDependencies: Record<string, string>;
+	/** Dependencies whose build (install) script the tool needs decided: name → allowed. */
+	dependencyBuilds: Record<string, boolean>;
 };
 
 /**
@@ -111,18 +134,28 @@ export type ToolSetup = {
  * `files`: relative paths to create; `devDependencies`: missing ones only.
  */
 export type TCSetupPlan =
-	| { ok: true; type: ProjectType; files: { path: string; content: string }[]; devDependencies: Record<string, string> }
+	| {
+		ok: true;
+		type: ProjectType;
+		files: TCFile[];
+		devDependencies: Record<string, string>;
+		dependencyBuilds: Record<string, boolean>;
+		/** Where the dependency build decisions are recorded (for messages). */
+		buildsSetting: { file: string; key: string };
+	}
 	| { ok: false; file: string };
 
 /**
  * Toolchain finding of a check.
- * Errors: a missing configuration file, dev dependency or required script,
+ * Errors: a missing configuration file (root or project), dev dependency or required script,
  * an unreadable package manifest. Warning: a script differing from the
  * referential (it may be customised on purpose).
  */
 export type TCCheckIssue =
 	| { kind: "configMissing"; type: ProjectType; tool: ToolName; file: string }
+	| { kind: "projectConfigMissing"; path: string; type: ProjectType; tool: ToolName; file: string }
 	| { kind: "devDependencyMissing"; type: ProjectType; tool: ToolName; name: string; file: string }
+	| { kind: "dependencyBuildMissing"; type: ProjectType; tool: ToolName; name: string; file: string; key: string }
 	| { kind: "scriptModified"; path: string; script: string; expected: string; found: string }
 	| TCIssue;
 

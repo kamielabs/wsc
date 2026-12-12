@@ -19,3 +19,11 @@ export type ProcessResult =
 	| { ok: false; reason: "exit"; code: number }
 	| { ok: false; reason: "signal"; signal: string }
 	| { ok: false; reason: "spawn"; detail: string };
+
+/**
+ * Outcome of a process whose output is read: as ProcessResult, with its
+ * standard output when it succeeded.
+ */
+export type ProcessReadResult =
+	| { ok: true; stdout: string }
+	| Exclude<ProcessResult, { ok: true }>;

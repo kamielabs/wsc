@@ -1,18 +1,26 @@
-import type { LanguageReferentials, ToolSpec } from "@types";
+import type { LanguageReferentials, ProjectType, ToolSpec } from "@types";
+
+/**
+ * Capabilities run through a package script: each one is a CLI module
+ * (`wsc lint`) and the name of the package script WSC runs for it
+ * (`pnpm run lint`). Order: order of the scripts in package.json.
+ */
+export const ToolchainScriptCapabilities = ["lint", "typecheck"] as const;
 
 /**
  * Capabilities WSC orchestrates: generic roles, independent of any tool
- * and any language. Each one is a CLI module (`wsc lint`) and the name of
- * the package script WSC runs for it (`pnpm run lint`).
- * More come with T2 (typecheck, build, test).
+ * and any language. The script ones, plus the ones a project needs
+ * without any package script:
+ * - exec: runs the project TypeScript sources directly (scripts, dev runs),
+ *   aliases included. No CLI module, no script: only set up and checked.
  */
-export const ToolchainCapabilities = ["lint"] as const;
+export const ToolchainCapabilities = [...ToolchainScriptCapabilities, "exec"] as const;
 
 /**
  * Tools WSC knows. A tool fills one capability; its behaviour lives in
  * its provider (@providers/Tool).
  */
-export const ToolNames = ["eslint"] as const;
+export const ToolNames = ["eslint", "tsc", "tsx"] as const;
 
 /**
  * What each tool fills and for which languages: checked against the
@@ -20,7 +28,9 @@ export const ToolNames = ["eslint"] as const;
  * for a capability or a language it does not handle).
  */
 export const ToolSpecs = {
-	eslint: { capability: "lint", languages: ["ts"] }
+	eslint: { capability: "lint", languages: ["ts"] },
+	tsc: { capability: "typecheck", languages: ["ts"] },
+	tsx: { capability: "exec", languages: ["ts"] }
 } as const satisfies Record<(typeof ToolNames)[number], ToolSpec>;
 
 /**
@@ -31,11 +41,61 @@ export const EslintSetup = {
 	configFile: "eslint.config.mjs",
 	devDependencies: {
 		"@eslint/js": "^10.0.1",
-		"eslint": "^10.2.0",
+		"eslint": "^10.17.0",
 		"typescript": "^5.9.3",
-		"typescript-eslint": "^8.58.1"
+		"typescript-eslint": "^8.75.0"
 	}
 } as const;
+
+/**
+ * TypeScript compiler setup (aligned on Core):
+ * - workspace root: shared compiler options (`tsconfig.base.json`) and the
+ *   Node runtime types (`tsconfig.node.json`), with their dev dependencies;
+ * - project: `tsconfig.json` extending both, sources under `ts/`.
+ */
+export const TscSetup = {
+	baseFile: "tsconfig.base.json",
+	nodeFile: "tsconfig.node.json",
+	projectFile: "tsconfig.json",
+	sourceDir: "ts",
+	compilerOptions: {
+		declaration: true,
+		target: "ES2022",
+		module: "ES2022",
+		moduleResolution: "bundler",
+		strict: true,
+		skipLibCheck: true,
+		noUncheckedIndexedAccess: true,
+		exactOptionalPropertyTypes: true,
+		resolveJsonModule: true,
+		allowJs: false
+	},
+	devDependencies: {
+		"@types/node": "^26.6.12",
+		"typescript": "^5.9.3"
+	}
+} as const;
+
+/**
+ * tsx setup: its dev dependency at the workspace root, and the build script
+ * of esbuild (its dependency) allowed (kame 2026-12-12).
+ */
+export const TsxSetup = {
+	devDependencies: {
+		"tsx": "^4.23.15"
+	},
+	dependencyBuilds: {
+		"esbuild": true
+	}
+} as const;
+
+/**
+ * Starting files of a new project, per language, relative to the project:
+ * written once by `projects init`, never checked (the sources are yours).
+ */
+export const LanguageSkeletons = {
+	ts: [{ path: "ts/index.ts", content: "export {};\n" }]
+} as const satisfies Record<ProjectType, readonly { path: string; content: string }[]>;
 
 /**
  * Language referentials: for each project type, each capability is
@@ -43,6 +103,8 @@ export const EslintSetup = {
  */
 export const LanguageReferentialsData: LanguageReferentials = {
 	ts: {
-		lint: { requirement: "required", tool: "eslint" }
+		lint: { requirement: "required", tool: "eslint" },
+		typecheck: { requirement: "required", tool: "tsc" },
+		exec: { requirement: "required", tool: "tsx" }
 	}
 };

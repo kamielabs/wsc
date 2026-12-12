@@ -1,6 +1,6 @@
 import { EslintSetup } from "@data";
 import type { ToolProvider } from "@providers/Tool";
-import type { ProjectType, ToolSetup } from "@types";
+import type { ProjectType, ToolLayout, ToolSetup } from "@types";
 
 /**
  * ESLint (capability lint).
@@ -28,10 +28,12 @@ export class EslintProvider implements ToolProvider {
 		return "eslint --no-error-on-unmatched-pattern";
 	}
 
-	public setup(_language: ProjectType, projectsPath: string): ToolSetup {
+	public setup(_language: ProjectType, layout: ToolLayout): ToolSetup {
 		return {
-			files: [{ path: EslintSetup.configFile, content: this._config(projectsPath) }],
-			devDependencies: { ...EslintSetup.devDependencies }
+			files: [{ path: EslintSetup.configFile, content: this._config(layout.projectsPath) }],
+			projectFiles: [],
+			devDependencies: { ...EslintSetup.devDependencies },
+			dependencyBuilds: {}
 		};
 	}
 

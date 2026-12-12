@@ -1,16 +1,22 @@
-import { PnpmExclusions } from "@data";
+import { parseDocument } from "yaml";
+
+import { PackageManagerVersionPattern, PnpmExclusions, PnpmFiles } from "@data";
 import type { ExclusionSet } from "@types";
 import { isRecord } from "@helpers";
 import type {
 	PackageManagerContext,
+	PackageManagerDependencyBuilds,
+	PackageManagerDependencyBuildsSetting,
 	PackageManagerDevDependencies,
 	PackageManagerManifestUpdate,
 	PackageManagerManifestName,
+	PackageManagerPin,
 	PackageManagerProjectInit,
 	PackageManagerProvider,
 	PackageManagerRunScript,
 	PackageManagerRunScriptResult,
 	PackageManagerScripts,
+	PackageManagerVersion,
 	PackageManagerWorkspaceInit
 } from "@providers/PackageManager";
 
@@ -20,6 +26,10 @@ import type {
 export class PnpmProvider implements PackageManagerProvider {
 	public readonly name = "pnpm";
 	public readonly manifestFile = "package.json";
+	public readonly dependencyBuildsSetting: PackageManagerDependencyBuildsSetting = {
+		file: PnpmFiles.workspaceFile,
+		key: PnpmFiles.buildsKey
+	};
 
 	public readonly exclusions: ExclusionSet = PnpmExclusions;
 
@@ -35,18 +45,20 @@ export class PnpmProvider implements PackageManagerProvider {
 
 	/**
 	 * Creates:
-	 * - package.json (private workspace root package)
+	 * - package.json (private workspace root package, pinned to the given
+	 *   pnpm version through `packageManager`)
 	 * - pnpm-workspace.yaml (projects as workspace packages)
 	 */
 	public initWorkspace(ctx: PackageManagerWorkspaceInit): string[] {
 		const { fs, path } = this._ctx.providers;
 
 		const packageJson = path.join(ctx.root, this.manifestFile);
-		const workspaceYaml = path.join(ctx.root, "pnpm-workspace.yaml");
+		const workspaceYaml = path.join(ctx.root, PnpmFiles.workspaceFile);
 
 		fs.writeText(packageJson, JSON.stringify({
 			name: ctx.name,
-			private: true
+			private: true,
+			packageManager: this.pinFor(ctx.version)
 		}, null, 2) + "\n");
 
 		fs.writeText(workspaceYaml, [
@@ -143,6 +155,96 @@ export class PnpmProvider implements PackageManagerProvider {
 	}
 
 	/**
+	 * `pnpm --version` from `cwd`.
+	 */
+	public async version(cwd: string): Promise<PackageManagerVersion> {
+		const args = ["--version"];
+		const command = ["pnpm", ...args].join(" ");
+
+		const result = await this._ctx.providers.process.read({ command: "pnpm", args, cwd });
+		if (!result.ok) {
+			switch (result.reason) {
+				case "spawn": return { ok: false, command, detail: result.detail };
+				case "exit": return { ok: false, command, detail: `exit code ${result.code}` };
+				case "signal": return { ok: false, command, detail: `stopped by ${result.signal}` };
+			}
+		}
+
+		const version = result.stdout.trim();
+		return PackageManagerVersionPattern.test(version)
+			? { ok: true, version }
+			: { ok: false, command, detail: `unexpected output "${version}"` };
+	}
+
+	/**
+	 * Reads `packageManager` from <root>/package.json.
+	 */
+	public pin(root: string): PackageManagerPin {
+		const { json, path } = this._ctx.providers;
+		const file = path.join(root, this.manifestFile);
+
+		const parsed = json.parse(file);
+		if (!parsed.ok) {
+			return { ok: false, file, reason: parsed.reason === "missing" ? "missing" : "invalid" };
+		}
+
+		const manifest = parsed.value;
+		if (!isRecord(manifest)) {
+			return { ok: false, file, reason: "invalid" };
+		}
+
+		const pin = manifest["packageManager"];
+		if (pin === undefined) return { ok: true, file, pin: undefined };
+		return typeof pin === "string" ? { ok: true, file, pin } : { ok: false, file, reason: "invalid" };
+	}
+
+	public pinFor(version: string): string {
+		return `${this.name}@${version}`;
+	}
+
+	/**
+	 * Reads `allowBuilds` from <root>/pnpm-workspace.yaml (absent = none).
+	 */
+	public dependencyBuilds(root: string): PackageManagerDependencyBuilds {
+		const read = this._workspaceDocument(root);
+		if (!read.ok) return read;
+
+		const content: unknown = read.document.toJS();
+		if (content !== null && !isRecord(content)) return { ok: false, file: read.file, reason: "invalid" };
+
+		const record = content === null ? undefined : content[PnpmFiles.buildsKey];
+		if (record === undefined || record === null) return { ok: true, file: read.file, builds: {} };
+		if (!isRecord(record)) return { ok: false, file: read.file, reason: "invalid" };
+
+		const decisions: Record<string, boolean> = {};
+		for (const [name, allowed] of Object.entries(record)) {
+			if (typeof allowed !== "boolean") return { ok: false, file: read.file, reason: "invalid" };
+			decisions[name] = allowed;
+		}
+
+		return { ok: true, file: read.file, builds: decisions };
+	}
+
+	/**
+	 * Adds the missing names to `allowBuilds` of <root>/pnpm-workspace.yaml,
+	 * keeping the rest of the file (comments included).
+	 */
+	public addDependencyBuilds(root: string, builds: Record<string, boolean>): PackageManagerManifestUpdate {
+		const declared = this.dependencyBuilds(root);
+		if (!declared.ok) return declared;
+
+		const read = this._workspaceDocument(root);
+		if (!read.ok) return read;
+
+		for (const [name, allowed] of Object.entries(builds)) {
+			if (declared.builds[name] === undefined) read.document.setIn([PnpmFiles.buildsKey, name], allowed);
+		}
+
+		this._ctx.providers.fs.writeText(read.file, read.document.toString());
+		return { ok: true, file: read.file };
+	}
+
+	/**
 	 * `pnpm run <script>` from the package directory.
 	 */
 	public async runScript(request: PackageManagerRunScript): Promise<PackageManagerRunScriptResult> {
@@ -151,6 +253,23 @@ export class PnpmProvider implements PackageManagerProvider {
 
 		const result = await this._ctx.providers.process.run({ command: "pnpm", args, cwd: request.root });
 		return { ...result, command };
+	}
+
+	/**
+	 * Parses <root>/pnpm-workspace.yaml as a YAML document (comments kept).
+	 */
+	private _workspaceDocument(root: string):
+		| { ok: true; file: string; document: ReturnType<typeof parseDocument> }
+		| { ok: false; file: string; reason: "missing" | "invalid" } {
+		const { fs, path } = this._ctx.providers;
+		const file = path.join(root, PnpmFiles.workspaceFile);
+
+		if (!fs.exists(file)) return { ok: false, file, reason: "missing" };
+
+		const document = parseDocument(fs.readText(file));
+		if (document.errors.length > 0) return { ok: false, file, reason: "invalid" };
+
+		return { ok: true, file, document };
 	}
 
 	/**

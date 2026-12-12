@@ -17,7 +17,7 @@ export const WSC_TEXTS = {
 	// Confirmation (C2): questions end with the accepted answers, "no" by default
 	confirmedByYes: "Confirmed by --yes",
 	confirmedByUser: "Confirmed by the user",
-	confirmWorkspaceInit: "Create workspace \"{name}\" in {root} (projects: {projects})? [y/N]",
+	confirmWorkspaceInit: "Create workspace \"{name}\" in {root} (projects: {projects}, {pin})? [y/N]",
 	confirmExclusionSet: "Set exclusion \"{name}\" to {value} in {file}? [y/N]",
 	confirmExclusionAdd: "Add custom exclusion \"{name}\" ({value}) to {file}? [y/N]",
 	confirmExclusionRemove: "Remove exclusion \"{name}\" from {file}? [y/N]",
@@ -72,6 +72,7 @@ export const WSC_TEXTS = {
 	projectInitRequest: "Project init request: name={name} type={type} workspace={workspace}",
 	projectInitCreated: "Created: {path}",
 	projectInitDryRun: "Dry run: project \"{name}\" ({type}) would be created in {path}, nothing written",
+	projectInitDryRunFiles: "Project: would also write {items}",
 	projectInitDone: "Project \"{name}\" ({type}) created in {path}",
 
 	// Module projects: list
@@ -109,8 +110,12 @@ export const WSC_TEXTS = {
 	toolchainDone: "{capability} passed: {count} project(s)",
 	toolchainItemScriptMissing: "{path}: script \"{script}\" missing in {file} ({capability} is required for {type} projects, tool: {tool})",
 	toolchainItemManifestUnreadable: "{path}: {file} cannot be read",
+	checkItemPinMissing: ".: {file} does not pin the package manager (\"packageManager\": \"{packageManager}@<version>\"): the installed version is used",
+	checkItemPinOtherManager: ".: {file} pins \"{pin}\", the workspace uses {packageManager}",
 	checkItemToolConfigMissing: ".: {file} is missing ({tool}, needed by the {type} projects)",
+	checkItemToolProjectConfigMissing: "{path}: {file} is missing ({tool}, needed by the {type} projects)",
 	checkItemToolDevDependencyMissing: ".: {file} does not declare the dev dependency \"{name}\" ({tool}, needed by the {type} projects)",
+	checkItemToolDependencyBuildMissing: ".: {file} has no build decision for \"{name}\" in {key} ({tool}, needed by the {type} projects)",
 	checkItemToolScriptModified: "{path}: script \"{script}\" is \"{found}\", WSC declares \"{expected}\"",
 	toolchainSetupDryRun: "Workspace root: would add {items}",
 	toolchainSetupInstall: "New dev dependencies declared at the workspace root ({names}): run \"{packageManager} install\" to install them",

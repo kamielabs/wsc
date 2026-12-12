@@ -59,7 +59,7 @@ export const ProjectsModule = () => {
 		}));
 
 		// Validate first (nothing created), confirm, then create.
-		const plan = runtime.app.projects.init(loaded.root, loaded.config, { ...request, scripts: {}, dryRun: true });
+		const plan = runtime.app.projects.init(loaded.root, loaded.config, { ...request, scripts: {}, files: [], dryRun: true });
 		if (!plan.ok) {
 			return tools.message.throw(plan.event, { values: { value: plan.value } });
 		}
@@ -69,15 +69,22 @@ export const ProjectsModule = () => {
 		if (!setup.ok) {
 			return tools.message.throw("toolchainSetupFailed", { values: { file: setup.file } });
 		}
+		// Starting files of the project (tool configurations, starting sources).
+		const files = runtime.app.toolchain.projectFiles(loaded.root, loaded.config, plan.config.type);
+
 		const setupItems = [
 			...setup.files.map((file) => file.path),
-			...Object.keys(setup.devDependencies).map((name) => `devDependencies "${name}"`)
+			...Object.keys(setup.devDependencies).map((name) => `devDependencies "${name}"`),
+			...Object.entries(setup.dependencyBuilds).map(([name, allowed]) => `${setup.buildsSetting.key} "${name}": ${String(allowed)}`)
 		].join(", ");
 
 		if (dryRun) {
 			await tools.console.info(tools.i18n.text("projectInitDryRun", {
 				values: { name: plan.config.name, type: plan.config.type, path: plan.path }
 			}));
+			if (files.length > 0) {
+				await tools.console.info(tools.i18n.text("projectInitDryRunFiles", { values: { items: files.map((file) => file.path).join(", ") } }));
+			}
 			if (setupItems !== "") {
 				await tools.console.info(tools.i18n.text("toolchainSetupDryRun", { values: { items: setupItems } }));
 			}
@@ -98,7 +105,7 @@ export const ProjectsModule = () => {
 
 		// Toolchain scripts of the (validated) type: written in the package manifest.
 		const scripts = runtime.app.toolchain.scripts(plan.config.type);
-		const result = runtime.app.projects.init(loaded.root, loaded.config, { ...request, scripts, dryRun: false });
+		const result = runtime.app.projects.init(loaded.root, loaded.config, { ...request, scripts, files, dryRun: false });
 		if (!result.ok) {
 			return tools.message.throw(result.event, { values: { value: result.value } });
 		}

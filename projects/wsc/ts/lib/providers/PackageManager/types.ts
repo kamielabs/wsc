@@ -18,6 +18,9 @@ export type PackageManagerWorkspaceInit = {
 
 	/** Projects directory, relative to the workspace root. */
 	projectsPath: string;
+
+	/** Package manager version the workspace is pinned to (see version()). */
+	version: string;
 };
 
 /**
@@ -74,6 +77,39 @@ export type PackageManagerRunScriptResult = ProcessResult & { command: string };
  */
 export type PackageManagerDevDependencies =
 	| { ok: true; file: string; devDependencies: Record<string, string> }
+	| { ok: false; file: string; reason: "missing" | "invalid" };
+
+/**
+ * Version of the package manager installed on the machine.
+ * - command: the command that was run, `detail`: why it failed.
+ */
+export type PackageManagerVersion =
+	| { ok: true; version: string }
+	| { ok: false; command: string; detail: string };
+
+/**
+ * Package manager pinned by a workspace root manifest (pnpm: `packageManager`).
+ * `pin`: the declared value ("pnpm@11.10.0"), undefined when absent.
+ */
+export type PackageManagerPin =
+	| { ok: true; file: string; pin: string | undefined }
+	| { ok: false; file: string; reason: "missing" | "invalid" };
+
+/**
+ * Where a package manager records which dependencies may run their build
+ * (install) scripts: file and setting, for messages (pnpm: pnpm-workspace.yaml, allowBuilds).
+ */
+export type PackageManagerDependencyBuildsSetting = {
+	file: string;
+	key: string;
+};
+
+/**
+ * Dependency build decisions of a workspace: name → allowed.
+ * - missing: no settings file; invalid: unreadable file or setting.
+ */
+export type PackageManagerDependencyBuilds =
+	| { ok: true; file: string; builds: Record<string, boolean> }
 	| { ok: false; file: string; reason: "missing" | "invalid" };
 
 /**

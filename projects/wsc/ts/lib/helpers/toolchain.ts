@@ -29,9 +29,17 @@ export const toolchainSkipText = (capability: string, skip: TCSkip): TextRef => 
 export const toolchainCheckIssueText = (issue: TCCheckIssue): TextRef => {
 	switch (issue.kind) {
 		case "configMissing": return { key: "checkItemToolConfigMissing", values: { file: issue.file, tool: issue.tool, type: issue.type } };
+		case "projectConfigMissing": return {
+			key: "checkItemToolProjectConfigMissing",
+			values: { path: issue.path, file: issue.file, tool: issue.tool, type: issue.type }
+		};
 		case "devDependencyMissing": return {
 			key: "checkItemToolDevDependencyMissing",
 			values: { file: issue.file, name: issue.name, tool: issue.tool, type: issue.type }
+		};
+		case "dependencyBuildMissing": return {
+			key: "checkItemToolDependencyBuildMissing",
+			values: { file: issue.file, key: issue.key, name: issue.name, tool: issue.tool, type: issue.type }
 		};
 		case "scriptModified": return {
 			key: "checkItemToolScriptModified",

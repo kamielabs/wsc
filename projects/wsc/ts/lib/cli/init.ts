@@ -283,6 +283,22 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				scope: CoreEventScope.app,
 				template: "Workspace check failed, {count} error(s):\n{issues}"
 			},
+			workspaceCheckWarning: {
+				name: "workspace.check.warning",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.warning,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "{item}"
+			},
+			packageManagerUnavailable: {
+				name: "package.manager.unavailable",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Cannot run \"{command}\" ({detail}), nothing was done"
+			},
 			toolchainArgsInvalid: {
 				name: "toolchain.args.invalid",
 				phase: CoreEventPhase.runtime,
@@ -1045,6 +1061,14 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				defaultAction: {
 					__defaultAction__: {
 						description: "Run the lint script: from a project, this project; from the workspace, every project, one at a time, stopping at the first failure"
+					}
+				}
+			},
+			typecheck: {
+				description: "Type-check the target project, or every project from the workspace (package script \"typecheck\", run by the package manager)",
+				defaultAction: {
+					__defaultAction__: {
+						description: "Run the typecheck script: from a project, this project; from the workspace, every project, one at a time, stopping at the first failure"
 					}
 				}
 			},

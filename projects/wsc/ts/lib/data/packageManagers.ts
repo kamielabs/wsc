@@ -21,3 +21,18 @@ export const PnpmExclusions: ExclusionSet = {
 		{ name: "pnpm-debug.log*", directory: false }
 	]
 };
+
+/**
+ * pnpm files and settings WSC reads and writes:
+ * - workspaceFile: workspace settings (packages, allowBuilds);
+ * - buildsKey: dependency build decisions (pnpm 11: map name → allowed).
+ */
+export const PnpmFiles = {
+	workspaceFile: "pnpm-workspace.yaml",
+	buildsKey: "allowBuilds"
+} as const;
+
+/**
+ * A package manager version as printed by `<manager> --version`.
+ */
+export const PackageManagerVersionPattern = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?$/;

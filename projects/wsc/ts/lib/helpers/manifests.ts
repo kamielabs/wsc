@@ -1,5 +1,5 @@
 import type { PackageManagerProvider } from "@providers/PackageManager";
-import type { ManifestIssue } from "@types";
+import type { ManifestIssue, TextRef, WSPinIssue } from "@types";
 
 /**
  * Compares a WSC name with the name declared by the package manifest of
@@ -20,4 +20,15 @@ export const manifestIssue = (packageManager: PackageManagerProvider, dir: strin
 	return manifest.name === expected
 		? undefined
 		: { kind: "manifestMismatch", file, expected, found: manifest.name };
+};
+
+/**
+ * One line of a workspace check for the package manager pin
+ * (missing: warning, other manager: error).
+ */
+export const pinIssueText = (issue: WSPinIssue): TextRef => {
+	switch (issue.kind) {
+		case "missing": return { key: "checkItemPinMissing", values: { file: issue.file, packageManager: issue.packageManager } };
+		case "otherManager": return { key: "checkItemPinOtherManager", values: { file: issue.file, packageManager: issue.packageManager, pin: issue.pin } };
+	}
 };

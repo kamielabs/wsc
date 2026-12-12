@@ -2,4 +2,6 @@
 
 export * from "./EslintProvider";
 export * from "./provider";
+export * from "./TscProvider";
+export * from "./TsxProvider";
 export * from "./types";

@@ -1,12 +1,16 @@
 import type {
+	PackageManagerDependencyBuilds,
+	PackageManagerDependencyBuildsSetting,
 	PackageManagerDevDependencies,
 	PackageManagerManifestName,
 	PackageManagerManifestUpdate,
 	PackageManagerName,
+	PackageManagerPin,
 	PackageManagerProjectInit,
 	PackageManagerRunScript,
 	PackageManagerRunScriptResult,
 	PackageManagerScripts,
+	PackageManagerVersion,
 	PackageManagerWorkspaceInit
 } from "@providers/PackageManager";
 import type { ExclusionSet } from "@types";
@@ -45,7 +49,41 @@ export interface PackageManagerProvider {
 	readonly manifestFile: string;
 
 	/**
-	 * Creates the package manager files of a new workspace.
+	 * Where dependency build decisions are recorded (for messages).
+	 */
+	readonly dependencyBuildsSetting: PackageManagerDependencyBuildsSetting;
+
+	/**
+	 * Version of the package manager installed on the machine, as run
+	 * from `cwd` (a directory outside any workspace gives the installed one).
+	 */
+	version(cwd: string): Promise<PackageManagerVersion>;
+
+	/**
+	 * Reads the package manager pinned by the workspace root manifest. Read only.
+	 * The pin makes the package manager switch to that version in the workspace.
+	 */
+	pin(root: string): PackageManagerPin;
+
+	/**
+	 * Expected pin value for `version` (pnpm: "pnpm@<version>").
+	 */
+	pinFor(version: string): string;
+
+	/**
+	 * Reads the dependency build decisions of the workspace at `root`. Read only.
+	 */
+	dependencyBuilds(root: string): PackageManagerDependencyBuilds;
+
+	/**
+	 * Records dependency build decisions at the workspace `root`.
+	 * Only adds the missing names: an existing decision is never changed.
+	 */
+	addDependencyBuilds(root: string, builds: Record<string, boolean>): PackageManagerManifestUpdate;
+
+	/**
+	 * Creates the package manager files of a new workspace, pinned to the
+	 * given package manager version.
 	 *
 	 * The workspace root directory already exists.
 	 */
