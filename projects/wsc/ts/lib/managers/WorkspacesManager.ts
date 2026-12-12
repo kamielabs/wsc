@@ -1,5 +1,5 @@
 import { WorkspacesManagerContext } from "@contexts";
-import { isRecord, manifestIssue } from "@helpers";
+import { isRecord, manifestIssue, ruleRefs } from "@helpers";
 import {
 	ForbiddenPaths,
 	UsersHomeRoot,
@@ -170,7 +170,7 @@ export class WorkspacesManager {
 			ok: true,
 			root,
 			exclusions: exclusions.reports,
-			manifest: manifestIssue(packageManager, root, config.name),
+			manifest: manifestIssue(packageManager, root, config.name, ruleRefs.workspaceName()),
 			pin: this._pinIssue(root),
 			projects: projects.check(root, config),
 			toolchain: toolchain.check(root, config, projects.list(root, config).entries.flatMap((entry) =>
@@ -294,7 +294,7 @@ export class WorkspacesManager {
 		if (!read.ok) return undefined;
 
 		if (read.pin === undefined) {
-			return { kind: "missing", file: packageManager.manifestFile, packageManager: packageManager.name };
+			return { kind: "missing", file: packageManager.manifestFile, packageManager: packageManager.name, rule: ruleRefs.workspacePin() };
 		}
 		if (!read.pin.startsWith(`${packageManager.name}@`)) {
 			return { kind: "otherManager", file: packageManager.manifestFile, packageManager: packageManager.name, pin: read.pin };

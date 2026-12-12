@@ -251,6 +251,14 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				scope: CoreEventScope.app,
 				template: "Project directory is not empty, nothing was touched: {value}"
 			},
+			rulesArgsInvalid: {
+				name: "rules.args.invalid",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Usage: {usage}"
+			},
 			projectArgsInvalid: {
 				name: "project.args.invalid",
 				phase: CoreEventPhase.runtime,
@@ -1035,6 +1043,16 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 								}
 							}
 						}
+					}
+				}
+			},
+			rules: {
+				description: "Rules WSC guarantees on the standard files of the current Workspace (tools, package scripts, package manifests)",
+				aliases: ["rl"],
+				actions: {
+					list: {
+						aliases: ["ls", "l"],
+						description: "List every rule: id, level (workspace or project), default and applied severity, what it guarantees"
 					}
 				}
 			},

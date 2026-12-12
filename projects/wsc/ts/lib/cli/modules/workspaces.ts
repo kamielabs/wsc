@@ -1,5 +1,15 @@
 import { cli } from "@app";
-import { confirmChange, manifestIssueText, pinIssueText, projectsCheckItems, targetWorkspace, toolchainCheckIssueText } from "@helpers";
+import {
+	confirmChange,
+	findingSeverity,
+	findingText,
+	manifestIssueText,
+	pinIssueText,
+	projectsCheckItems,
+	targetWorkspace,
+	toolchainCheckIssueText
+} from "@helpers";
+import type { RuleRef, TextRef } from "@types";
 
 export const initModule = () => {
 	cli.hooks().onModuleAction("workspaces", "init", async ({ tools, runtime, options }) => {
@@ -149,44 +159,51 @@ export const initModule = () => {
 			}
 		}
 
+		// Findings breaking a rule follow its severity (off: left out), the others are errors.
+		const render = (text: TextRef): string => tools.i18n.text(text.key, { values: text.values });
+		const reportFinding = async (item: TextRef, rule: RuleRef | undefined): Promise<void> => {
+			const severity = findingSeverity(rule);
+			if (severity === "off") return;
+			const line = findingText(render, item, rule);
+			if (severity === "error") {
+				errors.push(line);
+				return;
+			}
+			warnings++;
+			await tools.message.warn("workspaceCheckWarning", { values: { item: line } });
+		};
+
 		// Root package manifest: same name as the workspace.
 		if (result.manifest !== undefined) {
-			const item = manifestIssueText(".", result.manifest);
-			errors.push(tools.i18n.text(item.key, { values: item.values }));
+			await reportFinding(manifestIssueText(".", result.manifest), result.manifest.kind === "manifestMismatch" ? result.manifest.rule : undefined);
 		}
 
-		// Root package manifest: package manager pin (missing: warning, other manager: error).
+		// Root package manifest: package manager pin (missing: rule, other manager: error).
 		if (result.pin !== undefined) {
-			const item = pinIssueText(result.pin);
-			const text = tools.i18n.text(item.key, { values: item.values });
-			if (result.pin.kind === "missing") {
-				warnings++;
-				await tools.message.warn("workspaceCheckWarning", { values: { item: text } });
-			} else {
-				errors.push(text);
-			}
+			await reportFinding(pinIssueText(result.pin), result.pin.kind === "missing" ? result.pin.rule : undefined);
 		}
 
-		// Projects: errors, and directories that are not WSC projects (warnings).
+		// Projects: findings, and directories that are not WSC projects (warnings).
 		for (const path of result.projects.unmanaged) {
 			warnings++;
 			await tools.message.warn("projectUnmanagedWarning", { values: { path } });
 		}
-		for (const { item, reason } of projectsCheckItems(result.projects.projects)) {
-			errors.push(tools.i18n.text(item.key, {
-				values: reason === undefined ? item.values : { ...item.values, reason: tools.i18n.text(reason.key, { values: reason.values }) }
-			}));
+		for (const { item, reason, rule } of projectsCheckItems(result.projects.projects)) {
+			await reportFinding({
+				key: item.key,
+				values: reason === undefined ? item.values : { ...item.values, reason: render(reason) }
+			}, rule);
 		}
 
-		// Toolchain: root setup of the project types in use, project scripts.
+		// Toolchain: root setup of the project types in use, project scripts (already sorted by severity).
 		for (const issue of result.toolchain.errors) {
-			const item = toolchainCheckIssueText(issue);
-			errors.push(tools.i18n.text(item.key, { values: item.values }));
+			errors.push(findingText(render, toolchainCheckIssueText(issue), "rule" in issue ? issue.rule : undefined));
 		}
 		for (const issue of result.toolchain.warnings) {
 			warnings++;
-			const item = toolchainCheckIssueText(issue);
-			await tools.message.warn("toolchainCheckWarning", { values: { item: tools.i18n.text(item.key, { values: item.values }) } });
+			await tools.message.warn("toolchainCheckWarning", {
+				values: { item: findingText(render, toolchainCheckIssueText(issue), "rule" in issue ? issue.rule : undefined) }
+			});
 		}
 
 		if (errors.length > 0) {

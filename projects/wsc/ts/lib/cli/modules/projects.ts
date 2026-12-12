@@ -1,7 +1,7 @@
 import { cli } from "@app";
 import { ProjectTypes } from "@data";
-import { canPrompt, confirmChange, projectsCheckItems, projectStateText, targetWorkspace, toolchainCheckIssueText } from "@helpers";
-import type { TCProject } from "@types";
+import { canPrompt, confirmChange, findingSeverity, findingText, projectsCheckItems, projectStateText, targetWorkspace, toolchainCheckIssueText } from "@helpers";
+import type { TCProject, TextRef } from "@types";
 
 export const ProjectsModule = () => {
 
@@ -233,13 +233,25 @@ export const ProjectsModule = () => {
 			await tools.message.warn("projectUnmanagedWarning", { values: { path } });
 		}
 
-		const errors = projectsCheckItems(result.projects).map(({ item, reason }) => tools.i18n.text("checkItemLine", {
-			values: {
-				item: tools.i18n.text(item.key, {
-					values: reason === undefined ? item.values : { ...item.values, reason: tools.i18n.text(reason.key, { values: reason.values }) }
-				})
+		// Findings breaking a rule follow its severity (off: left out), the others are errors.
+		const render = (text: TextRef): string => tools.i18n.text(text.key, { values: text.values });
+		const errors: string[] = [];
+		let warnings = result.unmanaged.length;
+
+		for (const { item, reason, rule } of projectsCheckItems(result.projects)) {
+			const severity = findingSeverity(rule);
+			if (severity === "off") continue;
+			const line = findingText(render, {
+				key: item.key,
+				values: reason === undefined ? item.values : { ...item.values, reason: render(reason) }
+			}, rule);
+			if (severity === "error") {
+				errors.push(render({ key: "checkItemLine", values: { item: line } }));
+				continue;
 			}
-		}));
+			warnings++;
+			await tools.message.warn("workspaceCheckWarning", { values: { item: line } });
+		}
 
 		// Toolchain of the checked valid projects: root setup of their types, their scripts.
 		const paths = new Set(result.projects.map((entry) => entry.path));
@@ -249,12 +261,14 @@ export const ProjectsModule = () => {
 		const toolchain = runtime.app.toolchain.check(loaded.root, loaded.config, valid);
 
 		for (const issue of toolchain.errors) {
-			const item = toolchainCheckIssueText(issue);
-			errors.push(tools.i18n.text("checkItemLine", { values: { item: tools.i18n.text(item.key, { values: item.values }) } }));
+			const line = findingText(render, toolchainCheckIssueText(issue), "rule" in issue ? issue.rule : undefined);
+			errors.push(render({ key: "checkItemLine", values: { item: line } }));
 		}
 		for (const issue of toolchain.warnings) {
-			const item = toolchainCheckIssueText(issue);
-			await tools.message.warn("toolchainCheckWarning", { values: { item: tools.i18n.text(item.key, { values: item.values }) } });
+			warnings++;
+			await tools.message.warn("toolchainCheckWarning", {
+				values: { item: findingText(render, toolchainCheckIssueText(issue), "rule" in issue ? issue.rule : undefined) }
+			});
 		}
 
 		if (errors.length > 0) {
@@ -270,10 +284,10 @@ export const ProjectsModule = () => {
 
 		await tools.console.info({
 			success: true,
-			data: result.unmanaged.length + toolchain.warnings.length === 0
+			data: warnings === 0
 				? tools.i18n.text("projectsCheckHealthy", { values: { count: String(result.projects.length) } })
 				: tools.i18n.text("projectsCheckWarnings", {
-					values: { count: String(result.projects.length), warnings: String(result.unmanaged.length + toolchain.warnings.length) }
+					values: { count: String(result.projects.length), warnings: String(warnings) }
 				})
 		});
 	});

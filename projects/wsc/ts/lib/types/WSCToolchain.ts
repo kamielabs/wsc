@@ -1,5 +1,5 @@
-import type { ToolchainCapabilities, ToolchainComposites, ToolchainRunnables, ToolchainScriptCapabilities, ToolNames, ToolSpecs } from "@data";
-import type { ProjectType, WSCProjectConfig } from "@types";
+import type { LanguageManifests, ToolchainCapabilities, ToolchainComposites, ToolchainRunnables, ToolchainScriptCapabilities, ToolNames, ToolSpecs } from "@data";
+import type { ProjectType, RuleRef, WSCProjectConfig } from "@types";
 
 /**
  * A generic role of the toolchain (lint, typecheck, exec, ...).
@@ -20,6 +20,11 @@ export type ToolchainComposite = (typeof ToolchainComposites)[number];
  * What WSC runs through a package script: a script capability or a composite.
  */
 export type ToolchainRunnable = (typeof ToolchainRunnables)[number];
+
+/**
+ * A package manifest field a language needs (ts: type).
+ */
+export type LanguageManifestField = (typeof LanguageManifests)[ProjectType][number]["field"];
 
 /**
  * A tool WSC knows (eslint, ...).
@@ -97,7 +102,7 @@ export type TCProject = {
  * - manifestUnreadable: the package manifest cannot be read.
  */
 export type TCIssue =
-	| { kind: "scriptMissing"; path: string; type: ProjectType; script: string; by: string; file: string }
+	| { kind: "scriptMissing"; path: string; type: ProjectType; script: string; by: string; file: string; rule: RuleRef }
 	| { kind: "manifestUnreadable"; path: string; file: string };
 
 /**
@@ -170,22 +175,24 @@ export type TCSetupPlan =
 	| { ok: false; file: string };
 
 /**
- * Toolchain finding of a check.
- * Errors: a missing configuration file (root or project), dev dependency or required script,
- * an unreadable package manifest. Warning: a script differing from the
- * referential (it may be customised on purpose).
+ * Toolchain finding of a check, with the rule it breaks: a missing
+ * configuration file (root or project), dev dependency, dependency build
+ * decision or required script, a manifest field, a script differing from
+ * the referential. An unreadable package manifest breaks no rule (WSC
+ * invariant): always an error.
  */
 export type TCCheckIssue =
-	| { kind: "configMissing"; type: ProjectType; tool: ToolName; file: string }
-	| { kind: "projectConfigMissing"; path: string; type: ProjectType; tool: ToolName; file: string }
-	| { kind: "devDependencyMissing"; type: ProjectType; tool: ToolName; name: string; file: string }
-	| { kind: "dependencyBuildMissing"; type: ProjectType; tool: ToolName; name: string; file: string; key: string }
-	| { kind: "scriptModified"; path: string; script: string; expected: string; found: string }
-	| { kind: "manifestFieldMismatch"; path: string; type: ProjectType; file: string; field: string; expected: string; found: string }
+	| { kind: "configMissing"; type: ProjectType; tool: ToolName; file: string; rule: RuleRef }
+	| { kind: "projectConfigMissing"; path: string; type: ProjectType; tool: ToolName; file: string; rule: RuleRef }
+	| { kind: "devDependencyMissing"; type: ProjectType; tool: ToolName; name: string; file: string; rule: RuleRef }
+	| { kind: "dependencyBuildMissing"; type: ProjectType; tool: ToolName; name: string; file: string; key: string; rule: RuleRef }
+	| { kind: "scriptModified"; path: string; script: string; expected: string; found: string; rule: RuleRef }
+	| { kind: "manifestFieldMismatch"; path: string; type: ProjectType; file: string; field: string; expected: string; found: string; rule: RuleRef }
 	| TCIssue;
 
 /**
- * Toolchain check of a workspace (root setup) and of its projects (scripts).
+ * Toolchain check of a workspace (root setup) and of its projects (scripts),
+ * sorted by the severity of the rule of each finding (off: left out).
  */
 export type TCCheckResult = {
 	errors: TCCheckIssue[];

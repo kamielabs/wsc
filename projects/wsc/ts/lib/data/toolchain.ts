@@ -154,11 +154,12 @@ export const VitestSetup = {
 /**
  * Package manifest fields every project of a language must declare, per
  * language (ts: ES modules, required by tsup bundles and Core-like code).
- * Written by `projects init`, a different value is a check error.
+ * Written by `projects init`, a different value is a check error
+ * (rule `<type>.manifest.<field>`).
  */
 export const LanguageManifests = {
-	ts: { type: "module" }
-} as const satisfies Record<ProjectType, Record<string, string>>;
+	ts: [{ field: "type", value: "module" }]
+} as const satisfies Record<ProjectType, readonly { field: string; value: string }[]>;
 
 /**
  * Starting files of a new project, per language, relative to the project:

@@ -101,6 +101,7 @@ export const WSC_TEXTS = {
 	checkItemManifestInvalid: "{path}: {file} has no valid \"name\" (it must declare the same name as WSC)",
 	checkItemManifestMismatch: "{path}: {file} declares \"{found}\", WSC declares \"{expected}\" (both must be identical)",
 	checkItemLine: "  - {item}",
+	checkItemRule: "{item} [{rule}]",
 
 	// Toolchain (wsc lint, ...)
 	toolchainRequest: "{capability}: {scope}",
@@ -122,5 +123,18 @@ export const WSC_TEXTS = {
 	toolchainSetupDryRun: "Workspace root: would add {items}",
 	toolchainSetupInstall: "New dev dependencies declared at the workspace root ({names}): run \"{packageManager} install\" to install them",
 	toolchainFailureExit: "exit code {code}",
-	toolchainFailureSignal: "stopped by {signal}"
+	toolchainFailureSignal: "stopped by {signal}",
+
+	// Rules (wsc rules)
+	rulesListRequest: "Rules of workspace {workspace}",
+	ruleWorkspaceName: "The root package manifest declares the workspace name",
+	ruleWorkspacePin: "The root package manifest pins the package manager (\"packageManager\")",
+	ruleProjectName: "The package manifest of each project declares the project name",
+	ruleToolConfig: "{tool} configuration at the workspace root, for the {type} projects: {files}",
+	ruleToolProjectConfig: "{tool} configuration in each {type} project: {files}",
+	ruleToolDevDependencies: "{tool} dev dependencies in the root {file}, for the {type} projects: {names}",
+	ruleToolBuilds: "{tool} dependency build decisions in {file} ({key}), for the {type} projects: {names}",
+	ruleScript: "Each {type} project declares the package script \"{script}\" in {file} ({by})",
+	ruleScriptContent: "The package script \"{script}\" of each {type} project is \"{command}\"",
+	ruleManifestField: "The {file} of each {type} project declares \"{field}\": \"{value}\""
 } as const satisfies Record<string, string>;

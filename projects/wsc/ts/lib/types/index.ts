@@ -10,6 +10,7 @@ export * from "./WSCGlobalConfig";
 export * from "./WSCManifests";
 export * from "./WSCProjectConfig";
 export * from "./WSCProjects";
+export * from "./WSCRules";
 export * from "./WSCTargets";
 export * from "./WSCTexts";
 export * from "./WSCToolchain";

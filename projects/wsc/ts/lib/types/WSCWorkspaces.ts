@@ -1,4 +1,4 @@
-import type { ExclusionReport, ManifestIssue, PJCheckResult, TCCheckResult, WSCWorkspaceConfig } from "@types";
+import type { ExclusionReport, ManifestIssue, PJCheckResult, RuleRef, TCCheckResult, WSCWorkspaceConfig } from "@types";
 
 /**
  * Workspace initialization request.
@@ -41,11 +41,11 @@ export type WSInitResult =
  */
 /**
  * Package manager pin of the workspace root manifest (pnpm: `packageManager`).
- * - missing: no pin, the workspace runs with whatever version is installed (warning);
- * - otherManager: pinned to another package manager than the workspace one (error).
+ * - missing: no pin, the workspace runs with whatever version is installed (rule workspace.manifest.packageManager);
+ * - otherManager: pinned to another package manager than the workspace one (WSC invariant, error).
  */
 export type WSPinIssue =
-	| { kind: "missing"; file: string; packageManager: string }
+	| { kind: "missing"; file: string; packageManager: string; rule: RuleRef }
 	| { kind: "otherManager"; file: string; packageManager: string; pin: string };
 
 export type WSCheckResult =

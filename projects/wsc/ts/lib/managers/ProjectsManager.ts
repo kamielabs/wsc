@@ -1,5 +1,5 @@
 import { ProjectsManagerContext } from "@contexts";
-import { isRecord, manifestIssue } from "@helpers";
+import { isRecord, manifestIssue, ruleRefs } from "@helpers";
 import { ProjectConfigFile, ProjectMarker, ProjectNamePattern, ProjectTypes, WSC_PROJECT_CONFIG_VERSION } from "@data";
 import { ProjectConfigSchema } from "@schemas";
 import { PJCheckEntry, PJCheckResult, PJInitRequest, PJInitResult, PJListEntry, PJListResult, PJLoadResult, WSCProjectConfig, WSCWorkspaceConfig } from "@types";
@@ -127,7 +127,7 @@ export class ProjectsManager {
 				case "unmanaged": return [];
 				case "invalid": return [{ path: entry.path, issues: [{ kind: "invalid", issue: entry.issue }] }];
 				case "ok": {
-					const manifest = manifestIssue(packageManager, path.resolve(root, entry.path), entry.config.name);
+					const manifest = manifestIssue(packageManager, path.resolve(root, entry.path), entry.config.name, ruleRefs.projectName());
 					return [{ path: entry.path, issues: manifest === undefined ? [] : [manifest] }];
 				}
 			}

@@ -1,7 +1,8 @@
 import { ToolchainManagerContext } from "@contexts";
-import { LanguageCompositesData, LanguageManifests, LanguageReferentialsData, LanguageSkeletons, ToolchainComposites, ToolchainRunnables } from "@data";
+import { ruleRefs, ruleSeverity } from "@helpers";
+import { LanguageCompositesData, LanguageManifests, LanguageReferentialsData, LanguageSkeletons, ProjectTypes, ToolchainComposites, ToolchainRunnables } from "@data";
 import type { PackageManagerRunScriptResult } from "@providers/PackageManager";
-import type { CapabilityRequirement, ExclusionSet, ProjectType, TCCheckResult, TCFile, TCPlan, TCProject, TCSetupPlan, ToolchainComposite, ToolchainRunnable, ToolLayout, ToolName, ToolSetup, WSCWorkspaceConfig } from "@types";
+import type { CapabilityRequirement, ExclusionSet, ProjectType, RuleDescription, TCCheckIssue, TCCheckResult, TCFile, TCPlan, TCProject, TCSetupPlan, ToolchainComposite, ToolchainRunnable, ToolLayout, ToolName, ToolSetup, WSCWorkspaceConfig } from "@types";
 
 /**
  * Orchestrates the toolchain capabilities (`wsc lint`, ...).
@@ -70,7 +71,68 @@ export class ToolchainManager {
 	 * Package manifest fields a project of `type` must declare (ts: `type: "module"`).
 	 */
 	public manifestFields(type: ProjectType): Record<string, string> {
-		return { ...LanguageManifests[type] };
+		return Object.fromEntries(LanguageManifests[type].map(({ field, value }) => [field, value]));
+	}
+
+	/**
+	 * Rules the toolchain guarantees, for every project type WSC knows
+	 * (not only the ones in use: a workspace can be prepared), with what
+	 * each one covers. Derived from the referentials, the tools setup, the
+	 * composites and the manifest fields: a new tool brings its rules.
+	 */
+	public rules(workspaceRoot: string, config: WSCWorkspaceConfig): RuleDescription[] {
+		const { packageManager } = this._ctx.providers;
+		const layout = this._layout(workspaceRoot, config);
+		const rules: RuleDescription[] = [];
+
+		for (const type of ProjectTypes) {
+			for (const { tool, setup } of this._tools(type, layout)) {
+				if (setup.files.length > 0) rules.push({
+					rule: ruleRefs.toolConfig(type, tool),
+					description: { key: "ruleToolConfig", values: { tool, type, files: setup.files.map((file) => file.path).join(", ") } }
+				});
+				if (setup.projectFiles.length > 0) rules.push({
+					rule: ruleRefs.toolProjectConfig(type, tool),
+					description: { key: "ruleToolProjectConfig", values: { tool, type, files: setup.projectFiles.map((file) => file.path).join(", ") } }
+				});
+				if (Object.keys(setup.devDependencies).length > 0) rules.push({
+					rule: ruleRefs.toolDevDependencies(type, tool),
+					description: {
+						key: "ruleToolDevDependencies",
+						values: { tool, type, file: packageManager.manifestFile, names: Object.keys(setup.devDependencies).join(", ") }
+					}
+				});
+				if (Object.keys(setup.dependencyBuilds).length > 0) rules.push({
+					rule: ruleRefs.toolBuilds(type, tool),
+					description: {
+						key: "ruleToolBuilds",
+						values: { tool, type, ...packageManager.dependencyBuildsSetting, names: Object.keys(setup.dependencyBuilds).join(", ") }
+					}
+				});
+			}
+
+			for (const runnable of ToolchainRunnables) {
+				const entry = this._runnable(type, runnable);
+				if (entry.requirement === "n/a" || entry.command === undefined) continue;
+				if (entry.requirement === "required") rules.push({
+					rule: ruleRefs.script(type, runnable),
+					description: { key: "ruleScript", values: { script: runnable, type, by: entry.by, file: packageManager.manifestFile } }
+				});
+				rules.push({
+					rule: ruleRefs.scriptContent(type, runnable),
+					description: { key: "ruleScriptContent", values: { script: runnable, type, command: entry.command } }
+				});
+			}
+
+			for (const { field, value } of LanguageManifests[type]) {
+				rules.push({
+					rule: ruleRefs.manifestField(type, field),
+					description: { key: "ruleManifestField", values: { field, value, type, file: packageManager.manifestFile } }
+				});
+			}
+		}
+
+		return rules;
 	}
 
 	/**
@@ -162,11 +224,12 @@ export class ToolchainManager {
 
 	/**
 	 * Toolchain check of a workspace. Read only.
-	 * - errors: for each project type in use, a missing configuration file or
-	 *   dev dependency at the root; per project, a missing configuration file,
-	 *   a missing required script or an unreadable package manifest;
-	 * - warnings: a script differing from what the referential declares
-	 *   (it may be customised on purpose).
+	 * Findings: for each project type in use, a missing configuration file,
+	 * dev dependency or dependency build decision at the root; per project, a
+	 * missing configuration file, a manifest field, a missing required script,
+	 * a script differing from what the referential declares. Each one carries
+	 * its rule and is sorted by its severity (error, warning, off: left out);
+	 * an unreadable package manifest breaks no rule (WSC invariant): error.
 	 */
 	public check(workspaceRoot: string, config: WSCWorkspaceConfig, projects: TCProject[]): TCCheckResult {
 		const { fs, packageManager, path } = this._ctx.providers;
@@ -174,27 +237,34 @@ export class ToolchainManager {
 		const layout = this._layout(root, config);
 		const result: TCCheckResult = { errors: [], warnings: [] };
 
+		// Sorted by the severity of the rule of each finding (no rule: WSC invariant, error).
+		const report = (issue: TCCheckIssue): void => {
+			const severity = "rule" in issue ? ruleSeverity(issue.rule) : "error";
+			if (severity === "error") result.errors.push(issue);
+			else if (severity === "warning") result.warnings.push(issue);
+		};
+
 		const types = [...new Set(projects.map((project) => project.config.type))];
 		for (const type of types) {
 			const plan = this.setupPlan(root, config, type);
 			if (!plan.ok) {
-				result.errors.push({ kind: "manifestUnreadable", path: ".", file: path.basename(plan.file) });
+				report({ kind: "manifestUnreadable", path: ".", file: path.basename(plan.file) });
 				continue;
 			}
 			for (const { tool, setup } of this._tools(type, layout)) {
 				for (const file of setup.files) {
 					if (plan.files.some((missing) => missing.path === file.path)) {
-						result.errors.push({ kind: "configMissing", type, tool, file: file.path });
+						report({ kind: "configMissing", type, tool, file: file.path, rule: ruleRefs.toolConfig(type, tool) });
 					}
 				}
 				for (const name of Object.keys(setup.devDependencies)) {
 					if (plan.devDependencies[name] !== undefined) {
-						result.errors.push({ kind: "devDependencyMissing", type, tool, name, file: packageManager.manifestFile });
+						report({ kind: "devDependencyMissing", type, tool, name, file: packageManager.manifestFile, rule: ruleRefs.toolDevDependencies(type, tool) });
 					}
 				}
 				for (const name of Object.keys(setup.dependencyBuilds)) {
 					if (plan.dependencyBuilds[name] !== undefined) {
-						result.errors.push({ kind: "dependencyBuildMissing", type, tool, name, ...plan.buildsSetting });
+						report({ kind: "dependencyBuildMissing", type, tool, name, ...plan.buildsSetting, rule: ruleRefs.toolBuilds(type, tool) });
 					}
 				}
 			}
@@ -207,29 +277,30 @@ export class ToolchainManager {
 			for (const { tool, setup } of this._tools(type, layout)) {
 				for (const file of setup.projectFiles) {
 					if (!fs.exists(path.join(projectRoot, file.path))) {
-						result.errors.push({ kind: "projectConfigMissing", path: project.path, type, tool, file: file.path });
+						report({ kind: "projectConfigMissing", path: project.path, type, tool, file: file.path, rule: ruleRefs.toolProjectConfig(type, tool) });
 					}
 				}
 			}
 
 			const declared = packageManager.scripts(projectRoot);
 			if (!declared.ok) {
-				result.errors.push({ kind: "manifestUnreadable", path: project.path, file: packageManager.manifestFile });
+				report({ kind: "manifestUnreadable", path: project.path, file: packageManager.manifestFile });
 				continue;
 			}
 
-			for (const [field, expected] of Object.entries(this.manifestFields(type))) {
+			for (const { field, value: expected } of LanguageManifests[type]) {
 				const read = packageManager.manifestField(projectRoot, field);
 				const found = read.ok ? read.value : undefined;
 				if (found !== expected) {
-					result.errors.push({
+					report({
 						kind: "manifestFieldMismatch",
 						path: project.path,
 						type,
 						file: packageManager.manifestFile,
 						field,
 						expected,
-						found: found === undefined ? "(absent)" : JSON.stringify(found)
+						found: found === undefined ? "(absent)" : JSON.stringify(found),
+						rule: ruleRefs.manifestField(type, field)
 					});
 				}
 			}
@@ -243,13 +314,13 @@ export class ToolchainManager {
 
 				if (found === undefined) {
 					if (entry.requirement === "required") {
-						result.errors.push({ kind: "scriptMissing", path: project.path, type, script, by: entry.by, file: packageManager.manifestFile });
+						report({ kind: "scriptMissing", path: project.path, type, script, by: entry.by, file: packageManager.manifestFile, rule: ruleRefs.script(type, script) });
 					}
 					continue;
 				}
 
 				if (found !== expected) {
-					result.warnings.push({ kind: "scriptModified", path: project.path, script, expected, found });
+					report({ kind: "scriptModified", path: project.path, script, expected, found, rule: ruleRefs.scriptContent(type, script) });
 				}
 			}
 		}
@@ -304,7 +375,8 @@ export class ToolchainManager {
 				type,
 				script: capability,
 				by: entry.by,
-				file: packageManager.manifestFile
+				file: packageManager.manifestFile,
+				rule: ruleRefs.script(type, capability)
 			});
 		}
 

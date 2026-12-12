@@ -1,4 +1,4 @@
-import type { ManifestIssue, PJCheckEntry, PJCheckIssue, PJListEntry, PJListIssue, TextRef } from "@types";
+import type { ManifestIssue, PJCheckEntry, PJCheckIssue, PJListEntry, PJListIssue, RuleRef, TextRef } from "@types";
 
 /**
  * Reason why a directory of the projects directory is not a valid project.
@@ -37,19 +37,21 @@ export const manifestIssueText = (path: string, issue: ManifestIssue): TextRef =
 };
 
 /**
- * One error line of a projects check. The `invalid` reason is a text
- * itself: it is returned as `reason` for the caller to render first.
+ * One line of a projects check. The `invalid` reason is a text itself: it
+ * is returned as `reason` for the caller to render first. `rule`: the rule
+ * the finding breaks (its severity applies), absent for a WSC invariant (error).
  */
-export const projectCheckIssueText = (path: string, issue: PJCheckIssue): { item: TextRef; reason?: TextRef } => {
+export const projectCheckIssueText = (path: string, issue: PJCheckIssue): { item: TextRef; reason?: TextRef; rule?: RuleRef } => {
 	switch (issue.kind) {
 		case "invalid": return { item: { key: "checkItemProjectInvalid", values: { path } }, reason: projectIssueText(issue.issue) };
 		case "outside": return { item: { key: "checkItemProjectOutside", values: { path, projectsDir: issue.projectsDir } } };
+		case "manifestMismatch": return { item: manifestIssueText(path, issue), rule: issue.rule };
 		default: return { item: manifestIssueText(path, issue) };
 	}
 };
 
 /**
- * Every error of a projects check, in order, and the unmanaged directories.
+ * Every finding of a projects check, in order.
  */
-export const projectsCheckItems = (projects: PJCheckEntry[]): { item: TextRef; reason?: TextRef }[] =>
+export const projectsCheckItems = (projects: PJCheckEntry[]): { item: TextRef; reason?: TextRef; rule?: RuleRef }[] =>
 	projects.flatMap((project) => project.issues.map((issue) => projectCheckIssueText(project.path, issue)));
