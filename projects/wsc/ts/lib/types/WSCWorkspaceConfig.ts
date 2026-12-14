@@ -1,7 +1,7 @@
 import type { WSC_WORKSPACE_CONFIG_VERSION } from "@data";
 import type { PackageManagerName } from "@providers/PackageManager";
 import type { VersionControlName } from "@providers/VersionControl";
-import type { WorkspaceExclusionsConfig } from "@types";
+import type { RuleOverrides, WorkspaceExclusionsConfig } from "@types";
 
 /**
  * Workspace configuration stored in `.ws/wsc.json`.
@@ -17,4 +17,6 @@ export type WSCWorkspaceConfig = {
 	};
 	/** Workspace changes to the version control exclusions (optional). */
 	exclusions?: WorkspaceExclusionsConfig | undefined;
+	/** Severities set by the developer on rules (optional, see `wsc rules`). */
+	rules?: RuleOverrides | undefined;
 };

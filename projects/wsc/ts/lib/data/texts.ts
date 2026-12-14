@@ -21,6 +21,8 @@ export const WSC_TEXTS = {
 	confirmExclusionSet: "Set exclusion \"{name}\" to {value} in {file}? [y/N]",
 	confirmExclusionAdd: "Add custom exclusion \"{name}\" ({value}) to {file}? [y/N]",
 	confirmExclusionRemove: "Remove exclusion \"{name}\" from {file}? [y/N]",
+	confirmRuleSet: "Set rule \"{id}\" to {value} in {file}? [y/N]",
+	confirmRuleRemove: "Remove the override of rule \"{id}\" (back to {value}) in {file}? [y/N]",
 	confirmExclusionsSync: "Apply these changes to {count} file(s)? [y/N]",
 	confirmToolchainWorkspace: "Run {capability} on the {count} project(s) of workspace {root} ({projects})? [y/N]",
 	confirmProjectInitSetup: "Create project \"{name}\" ({type}) in {path}, and add to the workspace root: {items}? [y/N]",
@@ -127,6 +129,7 @@ export const WSC_TEXTS = {
 
 	// Rules (wsc rules)
 	rulesListRequest: "Rules of workspace {workspace}",
+	ruleChangeDryRun: "Dry run, nothing written: rule \"{id}\" would be {value} in {file}",
 	ruleWorkspaceName: "The root package manifest declares the workspace name",
 	ruleWorkspacePin: "The root package manifest pins the package manager (\"packageManager\")",
 	ruleProjectName: "The package manifest of each project declares the project name",

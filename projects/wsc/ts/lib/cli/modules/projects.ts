@@ -116,8 +116,8 @@ export const ProjectsModule = () => {
 		await tools.console.debug(tools.i18n.text(confirmation.by === "yes" ? "confirmedByYes" : "confirmedByUser"));
 
 		// Toolchain scripts of the (validated) type: written in the package manifest.
-		const scripts = runtime.app.toolchain.scripts(plan.config.type);
-		const fields = runtime.app.toolchain.manifestFields(plan.config.type);
+		const scripts = runtime.app.toolchain.scripts(plan.config.type, loaded.config.rules);
+		const fields = runtime.app.toolchain.manifestFields(plan.config.type, loaded.config.rules);
 		const result = runtime.app.projects.init(loaded.root, loaded.config, { ...request, fields, scripts, files, dryRun: false });
 		if (!result.ok) {
 			return tools.message.throw(result.event, { values: { value: result.value } });
@@ -239,7 +239,7 @@ export const ProjectsModule = () => {
 		let warnings = result.unmanaged.length;
 
 		for (const { item, reason, rule } of projectsCheckItems(result.projects)) {
-			const severity = findingSeverity(rule);
+			const severity = findingSeverity(rule, loaded.config.rules);
 			if (severity === "off") continue;
 			const line = findingText(render, {
 				key: item.key,

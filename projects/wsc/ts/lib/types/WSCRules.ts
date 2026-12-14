@@ -48,10 +48,41 @@ export type RuleDescription = {
 };
 
 /**
- * Where the severity of a rule comes from: its default for now,
- * the workspace or project overrides later.
+ * Where the severity of a rule comes from: its default, or the workspace
+ * overrides (`rules` of `.ws/wsc.json`); the project overrides come later (O3).
  */
-export type RuleSource = "default";
+export type RuleSource = "default" | "workspace";
+
+/**
+ * Severities a developer sets on rules (`rules` of `.ws/wsc.json`): only
+ * the overridden rules appear, the others keep their default.
+ */
+export type RuleOverrides = Partial<Record<RuleId, RuleSeverity>>;
+
+/**
+ * A change of the workspace overrides (`wsc rules set`, `wsc rules remove`).
+ * Raw values from the command line: validated by RulesManager.
+ */
+export type RuleChange =
+	| { kind: "set"; id: string; severity: string }
+	| { kind: "remove"; id: string };
+
+export type RuleChangeDoneEvent =
+	| "ruleSetDone"
+	| "ruleResetDone";
+
+export type RuleChangeErrorEvent =
+	| "ruleNotFound"
+	| "ruleInvalidSeverity"
+	| "ruleNotOverridden"
+	| "workspaceConfigInvalid";
+
+/**
+ * Result of a change: `value` is the severity WSC applies afterwards.
+ */
+export type RuleChangeResult =
+	| { ok: true; event: RuleChangeDoneEvent; id: string; value: string; file: string }
+	| { ok: false; event: RuleChangeErrorEvent; id: string; value: string; file: string };
 
 /**
  * One rule of `wsc rules list`.

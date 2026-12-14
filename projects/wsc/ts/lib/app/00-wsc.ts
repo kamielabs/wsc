@@ -109,6 +109,17 @@ const versionControl = VersionControlManager.create({
 	}
 });
 
+const rules = RulesManager.create({
+	providers: {
+		path,
+		json,
+		validator
+	},
+	managers: {
+		toolchain
+	}
+});
+
 const globalCfgMgrCtx: GlobalConfigManagerContext = {
 	providers: {
 		env,
@@ -137,17 +148,14 @@ export const WSCApp: WSCAppType = {
 		managers: {
 			projects,
 			toolchain,
-			versionControl
+			versionControl,
+			rules
 		}
 	}),
 	vcs: versionControl,
 	projects,
 	toolchain,
-	rules: RulesManager.create({
-		managers: {
-			toolchain
-		}
-	}),
+	rules,
 	targets: TargetManager.create({
 		providers: {
 			fs,

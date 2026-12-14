@@ -162,7 +162,7 @@ export const initModule = () => {
 		// Findings breaking a rule follow its severity (off: left out), the others are errors.
 		const render = (text: TextRef): string => tools.i18n.text(text.key, { values: text.values });
 		const reportFinding = async (item: TextRef, rule: RuleRef | undefined): Promise<void> => {
-			const severity = findingSeverity(rule);
+			const severity = findingSeverity(rule, loaded.config.rules);
 			if (severity === "off") return;
 			const line = findingText(render, item, rule);
 			if (severity === "error") {

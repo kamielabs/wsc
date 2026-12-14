@@ -1,8 +1,8 @@
 import { ToolchainManagerContext } from "@contexts";
-import { ruleRefs, ruleSeverity } from "@helpers";
+import { ruleApplies, ruleRefs, ruleSeverity } from "@helpers";
 import { LanguageCompositesData, LanguageManifests, LanguageReferentialsData, LanguageSkeletons, ProjectTypes, ToolchainComposites, ToolchainRunnables } from "@data";
 import type { PackageManagerRunScriptResult } from "@providers/PackageManager";
-import type { CapabilityRequirement, ExclusionSet, ProjectType, RuleDescription, TCCheckIssue, TCCheckResult, TCFile, TCPlan, TCProject, TCSetupPlan, ToolchainComposite, ToolchainRunnable, ToolLayout, ToolName, ToolSetup, WSCWorkspaceConfig } from "@types";
+import type { CapabilityRequirement, ExclusionSet, ProjectType, RuleDescription, RuleOverrides, TCCheckIssue, TCCheckResult, TCFile, TCPlan, TCProject, TCSetupPlan, ToolchainComposite, ToolchainRunnable, ToolLayout, ToolName, ToolSetup, WSCWorkspaceConfig } from "@types";
 
 /**
  * Orchestrates the toolchain capabilities (`wsc lint`, ...).
@@ -33,13 +33,16 @@ export class ToolchainManager {
 	 * Package scripts a new project of `type` declares, named after what
 	 * they run: one per script capability filled by a tool, then one per
 	 * composite verb chaining them (required or optional).
+	 * A required script whose rule is off is left to the developer.
 	 */
-	public scripts(type: ProjectType): Record<string, string> {
+	public scripts(type: ProjectType, overrides: RuleOverrides | undefined): Record<string, string> {
 		const scripts: Record<string, string> = {};
 
 		for (const runnable of ToolchainRunnables) {
 			const entry = this._runnable(type, runnable);
-			if (entry.requirement !== "n/a" && entry.command !== undefined) scripts[runnable] = entry.command;
+			if (entry.requirement === "n/a" || entry.command === undefined) continue;
+			if (entry.requirement === "required" && !ruleApplies(ruleRefs.script(type, runnable), overrides)) continue;
+			scripts[runnable] = entry.command;
 		}
 
 		return scripts;
@@ -69,9 +72,12 @@ export class ToolchainManager {
 
 	/**
 	 * Package manifest fields a project of `type` must declare (ts: `type: "module"`).
+	 * A field whose rule is off is left to the developer.
 	 */
-	public manifestFields(type: ProjectType): Record<string, string> {
-		return Object.fromEntries(LanguageManifests[type].map(({ field, value }) => [field, value]));
+	public manifestFields(type: ProjectType, overrides: RuleOverrides | undefined): Record<string, string> {
+		return Object.fromEntries(LanguageManifests[type]
+			.filter(({ field }) => ruleApplies(ruleRefs.manifestField(type, field), overrides))
+			.map(({ field, value }) => [field, value]));
 	}
 
 	/**
@@ -139,10 +145,13 @@ export class ToolchainManager {
 	 * Files a new project of `type` starts with, relative to the project:
 	 * the configuration files of its tools (tsconfig.json, ...) and the
 	 * starting sources of its language (ts/index.ts, ...).
-	 * Written by `projects init` in the new (empty) project.
+	 * Written by `projects init` in the new (empty) project. The files of a
+	 * tool whose project configuration rule is off are left to the developer.
 	 */
 	public projectFiles(workspaceRoot: string, config: WSCWorkspaceConfig, type: ProjectType): TCFile[] {
-		const files: TCFile[] = this._tools(type, this._layout(workspaceRoot, config)).flatMap(({ setup }) => setup.projectFiles);
+		const files: TCFile[] = this._tools(type, this._layout(workspaceRoot, config))
+			.filter(({ tool }) => ruleApplies(ruleRefs.toolProjectConfig(type, tool), config.rules))
+			.flatMap(({ setup }) => setup.projectFiles);
 
 		for (const file of LanguageSkeletons[type]) {
 			if (!files.some((planned) => planned.path === file.path)) files.push({ path: file.path, content: file.content });
@@ -154,7 +163,8 @@ export class ToolchainManager {
 	/**
 	 * What the workspace root misses for the tools of `type`. Read only.
 	 * Only missing files and missing dev dependency names are planned:
-	 * what exists (even edited by hand) is never rewritten.
+	 * what exists (even edited by hand) is never rewritten, and what a rule
+	 * off covers is left to the developer.
 	 */
 	public setupPlan(workspaceRoot: string, config: WSCWorkspaceConfig, type: ProjectType): TCSetupPlan {
 		const { fs, packageManager, path } = this._ctx.providers;
@@ -174,16 +184,21 @@ export class ToolchainManager {
 		const devDependencies: Record<string, string> = {};
 		const dependencyBuilds: Record<string, boolean> = {};
 
-		for (const { setup } of this._tools(type, this._layout(root, config))) {
-			for (const file of setup.files) {
+		for (const { tool, setup } of this._tools(type, this._layout(root, config))) {
+			const applies = {
+				files: ruleApplies(ruleRefs.toolConfig(type, tool), config.rules),
+				devDependencies: ruleApplies(ruleRefs.toolDevDependencies(type, tool), config.rules),
+				dependencyBuilds: ruleApplies(ruleRefs.toolBuilds(type, tool), config.rules)
+			};
+			for (const file of applies.files ? setup.files : []) {
 				if (!fs.exists(path.join(root, file.path)) && !files.some((planned) => planned.path === file.path)) {
 					files.push(file);
 				}
 			}
-			for (const [name, range] of Object.entries(setup.devDependencies)) {
+			for (const [name, range] of applies.devDependencies ? Object.entries(setup.devDependencies) : []) {
 				if (declared.devDependencies[name] === undefined) devDependencies[name] = range;
 			}
-			for (const [name, allowed] of Object.entries(setup.dependencyBuilds)) {
+			for (const [name, allowed] of applies.dependencyBuilds ? Object.entries(setup.dependencyBuilds) : []) {
 				if (decided.builds[name] === undefined) dependencyBuilds[name] = allowed;
 			}
 		}
@@ -239,7 +254,7 @@ export class ToolchainManager {
 
 		// Sorted by the severity of the rule of each finding (no rule: WSC invariant, error).
 		const report = (issue: TCCheckIssue): void => {
-			const severity = "rule" in issue ? ruleSeverity(issue.rule) : "error";
+			const severity = "rule" in issue ? ruleSeverity(issue.rule, config.rules) : "error";
 			if (severity === "error") result.errors.push(issue);
 			else if (severity === "warning") result.warnings.push(issue);
 		};

@@ -259,6 +259,46 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				scope: CoreEventScope.app,
 				template: "Usage: {usage}"
 			},
+			ruleNotFound: {
+				name: "rule.not.found",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "No rule \"{id}\" in this workspace (see: wsc rules list)"
+			},
+			ruleInvalidSeverity: {
+				name: "rule.invalid.severity",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Invalid severity \"{value}\" for rule \"{id}\" (error, warning or off)"
+			},
+			ruleNotOverridden: {
+				name: "rule.not.overridden",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Rule \"{id}\" is not overridden, it already has its default severity ({value}), nothing was done"
+			},
+			ruleSetDone: {
+				name: "rule.set.done",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.info,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Rule \"{id}\" set to {value}: {file}"
+			},
+			ruleResetDone: {
+				name: "rule.reset.done",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.info,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Rule \"{id}\" back to its default severity ({value}): {file}"
+			},
 			projectArgsInvalid: {
 				name: "project.args.invalid",
 				phase: CoreEventPhase.runtime,
@@ -1053,6 +1093,32 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 					list: {
 						aliases: ["ls", "l"],
 						description: "List every rule: id, level (workspace or project), default and applied severity, what it guarantees"
+					},
+					set: {
+						aliases: ["s"],
+						description: "Set the severity of a rule for the workspace: <id> <error|warning|off> (off: WSC no longer checks nor writes it)",
+						argsHint: ["<id>", "<severity>"],
+						options: {
+							dryRun: {
+								description: "Validate the change, write nothing",
+								long: "dry-run",
+								short: "n",
+								value: true
+							}
+						}
+					},
+					remove: {
+						aliases: ["rm", "r"],
+						description: "Remove the workspace override of a rule, back to its default severity: <id>",
+						argsHint: ["<id>"],
+						options: {
+							dryRun: {
+								description: "Validate the change, write nothing",
+								long: "dry-run",
+								short: "n",
+								value: true
+							}
+						}
 					}
 				}
 			},

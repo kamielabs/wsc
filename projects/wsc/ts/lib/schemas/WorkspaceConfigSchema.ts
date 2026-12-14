@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { ExclusionNamePattern, ExclusionOverrideSeverities, ExclusionSeverities, PackageManagerNames, VersionControlNames, WorkspaceNamePattern, WSC_WORKSPACE_CONFIG_VERSION } from "@data";
+import { ExclusionNamePattern, ExclusionOverrideSeverities, ExclusionSeverities, PackageManagerNames, RuleSeverities, VersionControlNames, WorkspaceNamePattern, WSC_WORKSPACE_CONFIG_VERSION } from "@data";
+import { isRuleId } from "@helpers";
 import type { ValidatorSchema } from "@providers/Validator";
-import type { WSCWorkspaceConfig } from "@types";
+import type { RuleId, WSCWorkspaceConfig } from "@types";
 
 const ExclusionName = z.string().regex(ExclusionNamePattern);
 
@@ -10,7 +11,8 @@ const ExclusionName = z.string().regex(ExclusionNamePattern);
  *
  * Strict objects: the file is entirely managed by WSC, any unknown key
  * is an error. Contextual rules (paths inside the workspace root, builtin
- * and exclusion names) are checked by WorkspacesManager after validation.
+ * and exclusion names, rules that exist) are checked by WorkspacesManager
+ * after validation.
  */
 export const WorkspaceConfigSchema: ValidatorSchema<WSCWorkspaceConfig> = z.strictObject({
 	version: z.literal(WSC_WORKSPACE_CONFIG_VERSION),
@@ -30,5 +32,6 @@ export const WorkspaceConfigSchema: ValidatorSchema<WSCWorkspaceConfig> = z.stri
 			directory: z.boolean(),
 			severity: z.enum(ExclusionSeverities)
 		})).optional()
-	}).optional()
+	}).optional(),
+	rules: z.partialRecord(z.custom<RuleId>(isRuleId), z.enum(RuleSeverities)).optional()
 });

@@ -238,6 +238,12 @@ export class WorkspacesManager {
 			return { ok: false, event: "workspaceConfigInvalid", file, detail: exclusionsIssue };
 		}
 
+		// Contextual rule: overridden rules exist (a well formed id may name no rule).
+		const rulesIssue = this._ctx.managers.rules.overridesIssue(root, config);
+		if (rulesIssue !== undefined) {
+			return { ok: false, event: "workspaceConfigInvalid", file, detail: rulesIssue };
+		}
+
 		return { ok: true, root, file, config };
 	}
 

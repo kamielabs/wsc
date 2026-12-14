@@ -1,5 +1,5 @@
-import { RuleKinds } from "@data";
-import type { LanguageManifestField, ProjectType, RuleRef, RuleSeverity, TextRef, ToolchainRunnable, ToolName } from "@types";
+import { LanguageManifests, ProjectTypes, RuleKinds, ToolchainRunnables, ToolNames } from "@data";
+import type { LanguageManifestField, ProjectType, RuleId, RuleOverrides, RuleRef, RuleSeverity, TextRef, ToolchainRunnable, ToolName } from "@types";
 
 /**
  * Builders of the rules carried by the findings of a check, one per kind
@@ -19,21 +19,57 @@ export const ruleRefs = {
 };
 
 /**
+ * Every id the rule syntax allows (see RuleId), for every project type,
+ * tool, runnable and manifest field WSC knows. Not every one of them is a
+ * rule: `ts.vitest.config` is well formed, but vitest has no configuration
+ * file (the registry is RulesManager.list).
+ */
+const RuleIdSyntax: readonly RuleId[] = [
+	ruleRefs.workspaceName().id,
+	ruleRefs.workspacePin().id,
+	ruleRefs.projectName().id,
+	...ProjectTypes.flatMap((type) => [
+		...ToolNames.flatMap((tool) => [
+			ruleRefs.toolConfig(type, tool).id,
+			ruleRefs.toolProjectConfig(type, tool).id,
+			ruleRefs.toolDevDependencies(type, tool).id,
+			ruleRefs.toolBuilds(type, tool).id
+		]),
+		...ToolchainRunnables.flatMap((runnable) => [ruleRefs.script(type, runnable).id, ruleRefs.scriptContent(type, runnable).id]),
+		...LanguageManifests[type].map(({ field }) => ruleRefs.manifestField(type, field).id)
+	])
+];
+
+/**
+ * Whether a value is a well formed rule id (`.ws/wsc.json` validation).
+ */
+export const isRuleId = (value: unknown): value is RuleId => RuleIdSyntax.some((id) => id === value);
+
+/**
  * Default severity of a rule (its kind).
  */
 export const ruleDefaultSeverity = (rule: RuleRef): RuleSeverity => RuleKinds[rule.kind].severity;
 
 /**
  * Severity WSC applies to a rule: the single resolution point.
- * Defaults only for now; the workspace and project overrides come next (O2, O3).
+ * The workspace override (`rules` of `.ws/wsc.json`), else the default;
+ * the project overrides come later (O3).
  */
-export const ruleSeverity = (rule: RuleRef): RuleSeverity => ruleDefaultSeverity(rule);
+export const ruleSeverity = (rule: RuleRef, overrides: RuleOverrides | undefined): RuleSeverity =>
+	overrides?.[rule.id] ?? ruleDefaultSeverity(rule);
+
+/**
+ * Whether WSC still guarantees a rule: not off. What WSC writes for a rule
+ * off (pj init) is left to the developer.
+ */
+export const ruleApplies = (rule: RuleRef, overrides: RuleOverrides | undefined): boolean => ruleSeverity(rule, overrides) !== "off";
 
 /**
  * Severity of a finding of a check: the one of its rule, error without
  * rule (WSC invariant).
  */
-export const findingSeverity = (rule: RuleRef | undefined): RuleSeverity => rule === undefined ? "error" : ruleSeverity(rule);
+export const findingSeverity = (rule: RuleRef | undefined, overrides: RuleOverrides | undefined): RuleSeverity =>
+	rule === undefined ? "error" : ruleSeverity(rule, overrides);
 
 /**
  * Renders one finding of a check, followed by the id of its rule when it

@@ -1,4 +1,4 @@
-import { ProjectsManager, ToolchainManager, VersionControlManager } from "@managers";
+import { ProjectsManager, RulesManager, ToolchainManager, VersionControlManager } from "@managers";
 import { FsNodeProvider } from "@providers/FS"
 import { JSONFileNodeProvider } from "@providers/JSONFile";
 import { PackageManagerProvider } from "@providers/PackageManager";
@@ -21,6 +21,8 @@ export interface WorkspacesManagerManagersContext {
 	/** Child: toolchain setup and scripts of the projects (checked by check()). */
 	toolchain: ToolchainManager;
 	versionControl: VersionControlManager;
+	/** Rules of the workspace (overrides checked by load()). */
+	rules: RulesManager;
 }
 
 export interface WorkspacesManagerContext {
