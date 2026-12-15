@@ -2,14 +2,7 @@ import { cliInstance } from "@cli";
 import { beforeActionHook } from "@cli/actions";
 import { setDevStageDefaults } from "@cli/defaults";
 import { globalOptionsHook } from "@cli/globals";
-import {
-	ConfigModule,
-	ExclusionsModule,
-	initModule,
-	ProjectsModule,
-	RulesModule,
-	ToolchainModule
-} from "@cli/modules";
+import { ConfigModule } from "@cli/modules";
 import { devStageHook, releaseStageHook } from "@cli/stages";
 import { WSCApp } from "@app";
 
@@ -30,13 +23,8 @@ export async function wscBootstrap() {
 	// Before every action: invalid global configuration guard
 	beforeActionHook();
 
-	// load initModule Hook for core
-	initModule();
+	// Modules
 	ConfigModule();
-	ExclusionsModule();
-	ProjectsModule();
-	RulesModule();
-	ToolchainModule();
 
 
 	// We should init WSC Classes here ig

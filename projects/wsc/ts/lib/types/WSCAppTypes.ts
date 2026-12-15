@@ -1,4 +1,4 @@
-import { ConsoleManager, GlobalConfigManager, LoggerManager, ProjectsManager, RulesManager, TargetManager, ToolchainManager, VersionControlManager, WorkspacesManager } from "@managers"
+import { ConsoleManager, GlobalConfigManager, LoggerManager, TargetManager } from "@managers"
 import type { PromptProvider } from "@providers/Prompt"
 import { ConsoleManagerSettings, GlobalConfigEntries, GlobalConfigFailure, LoggerManagerSettings, WSCTarget } from "@types"
 
@@ -12,23 +12,6 @@ export type WSCAppType = {
 	config: {
 		global: GlobalConfigManager;
 	};
-	workspaces: WorkspacesManager;
-	/**
-	 * Version control of the workspace (`wsc vcs`).
-	 */
-	vcs: VersionControlManager;
-	/**
-	 * Projects of the workspace (`wsc projects`).
-	 */
-	projects: ProjectsManager;
-	/**
-	 * Toolchain capabilities of the projects (`wsc lint`, ...).
-	 */
-	toolchain: ToolchainManager;
-	/**
-	 * Rules WSC guarantees on the standard files of the workspace (`wsc rules`).
-	 */
-	rules: RulesManager;
 	targets: TargetManager;
 	data: {
 		/**

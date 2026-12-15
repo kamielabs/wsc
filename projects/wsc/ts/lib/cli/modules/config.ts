@@ -1,5 +1,5 @@
 import { cli } from "@app";
-import { confirmChange, flattenConfig, targetWorkspace } from "@helpers";
+import { confirmChange } from "@helpers";
 
 export const ConfigModule = () => {
 
@@ -46,39 +46,8 @@ export const ConfigModule = () => {
 					return;
 				}
 
-				case "[workspace]":
-				case "[project]": {
-
-					const workspace = targetWorkspace(target);
-					if (workspace === undefined) {
-						return tools.message.throw("unexpectedTarget");
-					}
-
-					const loaded = runtime.app.workspaces.load(workspace);
-					if (!loaded.ok) {
-						return tools.message.throw(loaded.event, { values: { file: loaded.file, detail: loaded.detail } });
-					}
-
-					await tools.console.trace(tools.i18n.text("configTargetWorkspace", { values: { file: loaded.file } }));
-					const settings = flattenConfig(loaded.config);
-
-					if (name === undefined) {
-						await tools.console.info(settings.map((setting) => ({
-							Key: setting.key,
-							Value: setting.value
-						})), { channel: "default", prefix: false });
-						return;
-					}
-
-					const setting = settings.find((candidate) => candidate.key === name);
-					if (setting === undefined) {
-						return tools.message.throw("workspaceConfigSettingNotFound", {
-							values: { name, file: loaded.file }
-						});
-					}
-
-					await tools.console.info({ Key: setting.key, Value: setting.value }, { channel: "default", prefix: false });
-					return;
+				default: {
+					return tools.message.throw("targetNotSupported", { values: { action: "config show", target: target.target } });
 				}
 			}
 		}

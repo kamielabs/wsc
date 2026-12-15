@@ -1,5 +1,5 @@
 import { TargetManagerContext } from "@contexts";
-import { ProjectMarker, ProjectNamePattern, WorkspaceMarker } from "@data";
+import { ProjectMarker, WorkspaceMarker } from "@data";
 import { TargetResolution, WSCTarget, WSCWorkingDirectory } from "@types";
 
 /**
@@ -134,29 +134,6 @@ export class TargetManager {
 			case "[global]":
 				return { ok: false, event: "targetWorkspaceNotFound", path: this._ctx.providers.path.resolve(from), checked: resolution.checked };
 		}
-	}
-
-	/**
-	 * Project of a workspace selected by name (`-p <name>`):
-	 * the direct sub-directory `<name>` of the projects directory,
-	 * which must hold a project marker (`.pj/`).
-	 *
-	 * @param workspace - Absolute workspace root.
-	 * @param projectsPath - Projects directory, relative to the workspace root.
-	 */
-	public project(workspace: string, projectsPath: string, name: string): TargetResolution {
-		const { path } = this._ctx.providers;
-
-		if (!ProjectNamePattern.test(name)) {
-			return { ok: false, event: "targetProjectInvalidName", path: name, checked: [] };
-		}
-
-		const project = path.resolve(workspace, projectsPath, name);
-		if (!this._has(project, ProjectMarker)) {
-			return { ok: false, event: "targetProjectNotFound", path: project, checked: [project] };
-		}
-
-		return { ok: true, target: { target: "[project]", project, workspace }, checked: [project] };
 	}
 
 	private _has(dir: string, marker: string): boolean {
