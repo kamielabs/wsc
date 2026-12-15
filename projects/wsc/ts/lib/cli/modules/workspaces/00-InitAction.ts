@@ -1,7 +1,7 @@
 import { cli } from "@app";
 import type { WSCOperation, WSCReferentialChange, WSCRunReporter } from "@types";
 
-export const WorkspacesModule = () => {
+export const WorkspacesInitAction = () => {
 
 	/**
 	 * wsc ws init [--name=<name>] [-n]

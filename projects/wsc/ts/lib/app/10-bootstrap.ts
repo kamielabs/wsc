@@ -2,7 +2,8 @@ import { cliInstance } from "@cli";
 import { beforeActionHook } from "@cli/actions";
 import { setDevStageDefaults } from "@cli/defaults";
 import { globalOptionsHook } from "@cli/globals";
-import { ConfigModule, WorkspacesModule } from "@cli/modules";
+import { ConfigModule } from "@cli/modules/config";
+import { WorkspacesModule } from "@cli/modules/workspaces";
 import { devStageHook, releaseStageHook } from "@cli/stages";
 import { WSCApp } from "@app";
 
