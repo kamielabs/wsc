@@ -255,6 +255,94 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
 				template: "No WSC workspace found from {path}: --workspace only works inside a workspace (use --target-path otherwise)"
+			},
+			targetProjectInvalidName: {
+				name: "target.project.invalid.name",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.fatal,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Invalid project name: {path}"
+			},
+			targetProjectNotFound: {
+				name: "target.project.not.found",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.fatal,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "No WSC project at {path}"
+			},
+			targetConflict: {
+				name: "target.conflict",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.fatal,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "--project cannot be combined with another target ({target}): use one of --global, --workspace, --target-path, --project"
+			},
+			referentialFileMissing: {
+				name: "referential.file.missing",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "WSC file missing: {file}"
+			},
+			referentialFileInvalidJson: {
+				name: "referential.file.invalid.json",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Not valid JSON: {file}"
+			},
+			referentialFileUnsupportedVersion: {
+				name: "referential.file.unsupported.version",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Unsupported format version {detail}: {file}"
+			},
+			referentialFileUnknownKey: {
+				name: "referential.file.unknown.key",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Unknown key \"{detail}\" (file managed by WSC): {file}"
+			},
+			referentialFileInvalid: {
+				name: "referential.file.invalid",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Invalid or missing \"{detail}\": {file}"
+			},
+			referentialProjectsNotDirectory: {
+				name: "referential.projects.not.directory",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Projects path exists and is not a directory: {file}"
+			},
+			referentialProjectNameMismatch: {
+				name: "referential.project.name.mismatch",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Project name \"{detail}\" differs from its directory \"{expected}\": {file}"
+			},
+			referentialProjectLanguageMismatch: {
+				name: "referential.project.language.mismatch",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Language \"{detail}\" belongs to ecosystem \"{expected}\": {file}"
 			}
 		},
 		texts: WSC_TEXTS,
@@ -305,6 +393,16 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 						short: "t",
 						aliases: ["tp"],
 						valueHint: "<path>"
+					}]
+				},
+				// Project of the enclosing workspace, by name (projects/<name>).
+				project: {
+					env: GlobalConfigEnv.project,
+					default: "",
+					cli: [{
+						long: "project",
+						short: "p",
+						valueHint: "<name>"
 					}]
 				},
 				// Script mode: every change is confirmed without asking.

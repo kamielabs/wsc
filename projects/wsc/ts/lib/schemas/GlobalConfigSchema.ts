@@ -26,6 +26,7 @@ const SandboxShape = {
 
 const GlobalsShape = {
 	[GlobalConfigEnv.target]: z.string().min(1),
+	[GlobalConfigEnv.project]: z.string(),
 	[GlobalConfigEnv.yes]: ConfigBoolean,
 	[GlobalConfigEnv.consoleLevel]: z.enum(ConsoleLevels),
 	[GlobalConfigEnv.consoleQuiet]: ConfigBoolean,

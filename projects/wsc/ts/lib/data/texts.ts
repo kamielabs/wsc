@@ -14,6 +14,14 @@ export const WSC_TEXTS = {
 	targetResolvedWorkspace: "Target resolved: [workspace] {workspace}",
 	targetResolvedProject: "Target resolved: [project] {project} (workspace: {workspace})",
 
+	// Referential (.ws/ and .pj/ files)
+	referentialRead: "Referential: {root} (workspace \"{name}\", features: {features}, {count} project(s))",
+	referentialProject: "Project {name}: {ecosystem} / {language}, features: {features}",
+	referentialConcept: "  {concept}@{project}: {value} ({source})",
+	referentialRules: "Rule overrides of {scope}: severities {severities}, additions {additions}",
+	referentialUnmanaged: "Not a project (no .pj/): {path}",
+	referentialNone: "none",
+
 	// Confirmation (C2): questions end with the accepted answers, "no" by default
 	confirmedByYes: "Confirmed by --yes",
 	confirmedByUser: "Confirmed by the user",

@@ -4,10 +4,12 @@ import {
 	ConsoleManager,
 	GlobalConfigManager,
 	LoggerManager,
+	ReferentialManager,
 	TargetManager
 } from "@managers";
 import { ENVFileNodeProvider } from "@providers/ENVFile";
 import { FsNodeProvider } from "@providers/FS";
+import { JSONFileNodeProvider } from "@providers/JSONFile";
 import { LogFileNodeProvider } from "@providers/LogFile";
 import { PromptNodeProvider } from "@providers/Prompt";
 import { PathNodeProvider } from "@providers/Path";
@@ -17,6 +19,14 @@ import { WSCAppType } from "@types";
 const fs = FsNodeProvider.create();
 const path = PathNodeProvider.create();
 const validator = ZodValidatorProvider.create();
+
+const json = JSONFileNodeProvider.create({
+	providers: {
+		fs,
+		path,
+		validator,
+	},
+});
 
 const console = ConsoleManager.create();
 
@@ -59,6 +69,14 @@ export const WSCApp: WSCAppType = {
 		providers: {
 			fs,
 			path
+		}
+	}),
+	referential: ReferentialManager.create({
+		providers: {
+			fs,
+			path,
+			json,
+			validator
 		}
 	}),
 	data: {

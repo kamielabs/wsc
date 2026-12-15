@@ -32,7 +32,9 @@ export type TargetResolutionErrorEvent =
 	| "targetPathNotFound"
 	| "targetPathUnmanaged"
 	| "targetProjectOrphan"
-	| "targetWorkspaceNotFound";
+	| "targetWorkspaceNotFound"
+	| "targetProjectInvalidName"
+	| "targetProjectNotFound";
 
 /**
  * Target resolution result.

@@ -1,6 +1,6 @@
-import { ConsoleManager, GlobalConfigManager, LoggerManager, TargetManager } from "@managers"
+import { ConsoleManager, GlobalConfigManager, LoggerManager, ReferentialManager, TargetManager } from "@managers"
 import type { PromptProvider } from "@providers/Prompt"
-import { ConsoleManagerSettings, GlobalConfigEntries, GlobalConfigFailure, LoggerManagerSettings, WSCTarget } from "@types"
+import { ConsoleManagerSettings, GlobalConfigEntries, GlobalConfigFailure, LoggerManagerSettings, ReferentialFailure, WSCReferential, WSCTarget } from "@types"
 
 export type WSCAppType = {
 	console: ConsoleManager;
@@ -13,6 +13,7 @@ export type WSCAppType = {
 		global: GlobalConfigManager;
 	};
 	targets: TargetManager;
+	referential: ReferentialManager;
 	data: {
 		/**
 		 * Directory WSC considers as its working directory:
@@ -20,6 +21,16 @@ export type WSCAppType = {
 		 */
 		cwd: string;
 		target?: WSCTarget;
+		/**
+		 * Referential of the target workspace, read once after the target
+		 * (workspace or project target only). Frozen for the following phases.
+		 */
+		referential?: WSCReferential | undefined;
+		/**
+		 * Referential read failure, when invalid: kept, thrown by the
+		 * before-action guard (help and version still run).
+		 */
+		referentialInvalid?: ReferentialFailure | undefined;
 		/**
 		 * --yes global (script mode): every change is confirmed without asking.
 		 */

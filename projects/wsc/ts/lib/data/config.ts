@@ -9,6 +9,7 @@ export const GlobalConfigEnv = {
 	sandboxed: "WSC_SANDBOXED",
 	sandboxPath: "WSC_SANDBOX_PATH",
 	target: "WSC_TARGET",
+	project: "WSC_PROJECT",
 	yes: "WSC_YES",
 	consoleLevel: "CONSOLE_LEVEL",
 	consoleQuiet: "CONSOLE_QUIET",
@@ -34,6 +35,15 @@ export const GlobalConfigEnv = {
  */
 export const GlobalConfigRecoveryActions: readonly { module: string; action?: string }[] = [
 	{ module: "config", action: "reset" },
+	{ module: "help" },
+	{ module: "version" }
+];
+
+/**
+ * Actions that run even on an invalid workspace referential: Core help/version.
+ * Every other action needs a whole referential once the target is a workspace or a project.
+ */
+export const ReferentialRecoveryActions: readonly { module: string; action?: string }[] = [
 	{ module: "help" },
 	{ module: "version" }
 ];

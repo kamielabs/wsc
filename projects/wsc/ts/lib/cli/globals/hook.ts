@@ -77,10 +77,17 @@ export const globalOptionsHook = () => {
 		await tools.console.debug(tools.i18n.text("targetRequest", { values: { target: options.wsc.target } }));
 
 		let resolution: TargetResolution;
+		const projectName = options.wsc.project;
+
+		if (projectName !== "" && options.wsc.target !== "[auto]") {
+			return tools.message.throw("targetConflict", { values: { target: options.wsc.target } });
+		}
 
 		switch (options.wsc.target) {
 			case "[auto]": {
-				resolution = runtime.app.targets.detect(cwd);
+				resolution = projectName === ""
+					? runtime.app.targets.detect(cwd)
+					: runtime.app.targets.enclosingWorkspace(cwd);
 				break;
 			}
 			case "[workspace]": {
@@ -105,6 +112,17 @@ export const globalOptionsHook = () => {
 			return tools.message.throw(resolution.event, { values: { path: resolution.path } });
 		}
 
+		// -p <name>: project of the enclosing workspace, projects/<name>.
+		if (projectName !== "" && resolution.target.target === "[workspace]") {
+			resolution = runtime.app.targets.project(resolution.target.workspace, projectName);
+			for (const dir of resolution.checked) {
+				await tools.console.trace(tools.i18n.text("targetLookup", { values: { path: dir } }));
+			}
+			if (!resolution.ok) {
+				return tools.message.throw(resolution.event, { values: { path: resolution.path } });
+			}
+		}
+
 		runtime.app.data.target = resolution.target;
 		const target = resolution.target;
 		switch (target.target) {
@@ -122,6 +140,72 @@ export const globalOptionsHook = () => {
 				}));
 				break;
 			}
+		}
+
+		// Referential: read once, for a workspace or project target.
+		// Invalid: kept, not thrown here. The before-action guard stops every
+		// action but help and version.
+		const workspace = target.target === "[global]" ? undefined : target.workspace;
+		if (workspace === undefined) {
+			return;
+		}
+
+		const read = runtime.app.referential.read(workspace);
+		if (!read.ok) {
+			runtime.app.data.referentialInvalid = read;
+			return;
+		}
+
+		const referential = read.referential;
+		runtime.app.data.referential = referential;
+		const none = tools.i18n.text("referentialNone");
+		const list = (items: readonly string[]) => items.length === 0 ? none : items.join(", ");
+
+		await tools.console.debug(tools.i18n.text("referentialRead", {
+			values: {
+				root: referential.root,
+				name: referential.workspace.config.name,
+				features: list(referential.workspace.config.features),
+				count: String(referential.projects.length)
+			}
+		}));
+		await tools.console.trace(tools.i18n.text("referentialRules", {
+			values: {
+				scope: referential.root,
+				severities: String(Object.keys(referential.workspace.rules.severities).length),
+				additions: String(Object.keys(referential.workspace.rules.additions).length)
+			}
+		}));
+
+		for (const project of referential.projects) {
+			await tools.console.debug(tools.i18n.text("referentialProject", {
+				values: {
+					name: project.name,
+					ecosystem: project.config.ecosystem,
+					language: project.config.language,
+					features: list(project.config.features)
+				}
+			}));
+			for (const part of project.parts) {
+				for (const [concept, value] of Object.entries(part.concepts)) {
+					await tools.console.debug(tools.i18n.text("referentialConcept", {
+						values: { concept, project: project.name, value: value.value, source: value.source }
+					}));
+				}
+			}
+			await tools.console.trace(tools.i18n.text("referentialRules", {
+				values: {
+					scope: project.path,
+					severities: String(Object.keys(project.rules.severities).length),
+					additions: String(Object.keys(project.rules.additions).length)
+				}
+			}));
+		}
+
+		for (const dir of referential.unmanaged) {
+			await tools.console.debug(tools.i18n.text("referentialUnmanaged", {
+				values: { path: dir }
+			}));
 		}
 	})
 
