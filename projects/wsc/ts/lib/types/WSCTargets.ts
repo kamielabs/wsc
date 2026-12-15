@@ -47,10 +47,21 @@ export type TargetResolution =
 	| { ok: false; event: TargetResolutionErrorEvent; path: string; checked: string[] };
 
 /**
+ * Sandbox request (dev stage), translated as is from the stage options:
+ * - disabled: WSC works from the process cwd,
+ * - enabled: WSC works as if started from `path` (raw option value,
+ *   "" when not defined; "~" means the user home directory).
+ */
+export type WSCSandboxRequest =
+	| { enabled: false }
+	| { enabled: true; path: string };
+
+/**
  * Resolved WSC working directory.
  * The sandbox (dev) only replaces the process cwd: everything else
  * behaves exactly like a real run started from that directory.
  */
 export type WSCWorkingDirectory =
 	| { ok: true; cwd: string; sandboxed: boolean }
+	| { ok: false; event: "sandboxInvalidPath" }
 	| { ok: false; event: "sandboxPathNotFound"; path: string };

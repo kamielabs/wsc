@@ -46,9 +46,13 @@ export type WSCRulesConfig = {
 };
 
 /**
- * Rule overrides of the workspace or of a project, missing file = none.
+ * Rule overrides of the workspace or of a project.
+ * The rules file is optional: when absent (found: false), there is no override.
  */
 export type WSCRuleOverrides = {
+	/** Absolute path of the rules file (.ws/rules.json or .pj/rules.json). */
+	file: string;
+	found: boolean;
 	severities: Record<string, RuleSeverity>;
 	additions: Record<string, string[]>;
 };
@@ -81,6 +85,8 @@ export type WSCReferentialProject = {
 	name: string;
 	/** Absolute project directory. */
 	path: string;
+	/** Absolute path of .pj/project.json. */
+	file: string;
 	config: WSCProjectConfig;
 	rules: WSCRuleOverrides;
 	parts: readonly [WSCProjectPart];
@@ -94,6 +100,8 @@ export type WSCReferential = {
 	/** Absolute workspace root. */
 	root: string;
 	workspace: {
+		/** Absolute path of .ws/wsc.json. */
+		file: string;
 		config: WSCWorkspaceConfig;
 		rules: WSCRuleOverrides;
 	};

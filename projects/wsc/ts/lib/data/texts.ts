@@ -15,10 +15,12 @@ export const WSC_TEXTS = {
 	targetResolvedProject: "Target resolved: [project] {project} (workspace: {workspace})",
 
 	// Referential (.ws/ and .pj/ files)
-	referentialRead: "Referential: {root} (workspace \"{name}\", features: {features}, {count} project(s))",
-	referentialProject: "Project {name}: {ecosystem} / {language}, features: {features}",
-	referentialConcept: "  {concept}@{project}: {value} ({source})",
-	referentialRules: "Rule overrides of {scope}: severities {severities}, additions {additions}",
+	referentialRead: "Workspace \"{name}\" read from {file}: workspace features: {features}; {count} project(s) in {projectsDir}",
+	referentialProject: "Project \"{name}\" read from {file}: ecosystem {ecosystem}, language {language}, project features: {features}",
+	referentialConceptLanguage: "  {concept}@{project}: {value} (default of language {language})",
+	referentialConceptProject: "  {concept}@{project}: {value} (overridden in {file})",
+	referentialRules: "Rule overrides in {file}: {severities} severity override(s), {additions} addition(s)",
+	referentialRulesNone: "Rule overrides: none ({file} absent)",
 	referentialUnmanaged: "Not a project (no .pj/): {path}",
 	referentialNone: "none",
 

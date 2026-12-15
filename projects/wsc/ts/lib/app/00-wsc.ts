@@ -13,6 +13,7 @@ import { JSONFileNodeProvider } from "@providers/JSONFile";
 import { LogFileNodeProvider } from "@providers/LogFile";
 import { PromptNodeProvider } from "@providers/Prompt";
 import { PathNodeProvider } from "@providers/Path";
+import { SystemNodeProvider } from "@providers/System";
 import { ZodValidatorProvider } from "@providers/Validator";
 import { WSCAppType } from "@types";
 
@@ -68,7 +69,8 @@ export const WSCApp: WSCAppType = {
 	targets: TargetManager.create({
 		providers: {
 			fs,
-			path
+			path,
+			system: SystemNodeProvider.create()
 		}
 	}),
 	referential: ReferentialManager.create({

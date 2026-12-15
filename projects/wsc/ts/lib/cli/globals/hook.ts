@@ -1,5 +1,5 @@
 import { cli } from "@app"
-import { ConsoleManagerSettings, LoggerManagerSettings, TargetResolution } from "@types";
+import { ConsoleManagerSettings, LoggerManagerSettings, TargetResolution, WSCRuleOverrides, WSCSandboxRequest } from "@types";
 
 export const globalOptionsHook = () => {
 
@@ -51,21 +51,19 @@ export const globalOptionsHook = () => {
 			level: consoleSettings.level
 		});
 
-		// WSC working directory: sandbox path when sandboxed (dev), process cwd otherwise.
-		const sandboxed = runtime.stage.options["sandboxed"] === true;
+		// WSC working directory: the stage options become a sandbox request,
+		// TargetManager holds the whole rule (process cwd or sandbox path).
 		const sandboxPath = runtime.stage.options["sandboxPath"];
+		const sandbox: WSCSandboxRequest = runtime.stage.options["sandboxed"] === true
+			? { enabled: true, path: typeof sandboxPath === "string" ? sandboxPath : "" }
+			: { enabled: false };
 
-		if (sandboxed && (typeof sandboxPath !== "string" || sandboxPath.trim() === "")) {
-			return tools.message.throw("sandboxInvalidPath");
-		}
-
-		const workingDirectory = runtime.app.targets.workingDirectory(
-			runtime.bootstrap.cwd,
-			sandboxed && typeof sandboxPath === "string" ? tools.paths.resolve(sandboxPath) : undefined
-		);
+		const workingDirectory = runtime.app.targets.workingDirectory(runtime.bootstrap.cwd, sandbox);
 
 		if (!workingDirectory.ok) {
-			return tools.message.throw(workingDirectory.event, { values: { path: workingDirectory.path } });
+			return workingDirectory.event === "sandboxInvalidPath"
+				? tools.message.throw(workingDirectory.event)
+				: tools.message.throw(workingDirectory.event, { values: { path: workingDirectory.path } });
 		}
 
 		const cwd = workingDirectory.cwd;
@@ -160,27 +158,34 @@ export const globalOptionsHook = () => {
 		runtime.app.data.referential = referential;
 		const none = tools.i18n.text("referentialNone");
 		const list = (items: readonly string[]) => items.length === 0 ? none : items.join(", ");
+		const traceRules = async (rules: WSCRuleOverrides) => {
+			await tools.console.trace(rules.found
+				? tools.i18n.text("referentialRules", {
+					values: {
+						file: rules.file,
+						severities: String(Object.keys(rules.severities).length),
+						additions: String(Object.keys(rules.additions).length)
+					}
+				})
+				: tools.i18n.text("referentialRulesNone", { values: { file: rules.file } }));
+		};
 
 		await tools.console.debug(tools.i18n.text("referentialRead", {
 			values: {
-				root: referential.root,
 				name: referential.workspace.config.name,
+				file: referential.workspace.file,
 				features: list(referential.workspace.config.features),
-				count: String(referential.projects.length)
+				count: String(referential.projects.length),
+				projectsDir: referential.projectsDir
 			}
 		}));
-		await tools.console.trace(tools.i18n.text("referentialRules", {
-			values: {
-				scope: referential.root,
-				severities: String(Object.keys(referential.workspace.rules.severities).length),
-				additions: String(Object.keys(referential.workspace.rules.additions).length)
-			}
-		}));
+		await traceRules(referential.workspace.rules);
 
 		for (const project of referential.projects) {
 			await tools.console.debug(tools.i18n.text("referentialProject", {
 				values: {
 					name: project.name,
+					file: project.file,
 					ecosystem: project.config.ecosystem,
 					language: project.config.language,
 					features: list(project.config.features)
@@ -188,18 +193,16 @@ export const globalOptionsHook = () => {
 			}));
 			for (const part of project.parts) {
 				for (const [concept, value] of Object.entries(part.concepts)) {
-					await tools.console.debug(tools.i18n.text("referentialConcept", {
-						values: { concept, project: project.name, value: value.value, source: value.source }
-					}));
+					await tools.console.debug(value.source === "language"
+						? tools.i18n.text("referentialConceptLanguage", {
+							values: { concept, project: project.name, value: value.value, language: part.language }
+						})
+						: tools.i18n.text("referentialConceptProject", {
+							values: { concept, project: project.name, value: value.value, file: project.file }
+						}));
 				}
 			}
-			await tools.console.trace(tools.i18n.text("referentialRules", {
-				values: {
-					scope: project.path,
-					severities: String(Object.keys(project.rules.severities).length),
-					additions: String(Object.keys(project.rules.additions).length)
-				}
-			}));
+			await traceRules(project.rules);
 		}
 
 		for (const dir of referential.unmanaged) {

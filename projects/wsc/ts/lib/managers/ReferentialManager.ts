@@ -60,7 +60,8 @@ export class ReferentialManager {
 		const { fs, path } = this._ctx.providers;
 		const root = path.resolve(workspaceRoot);
 
-		const workspace = this._readFile(path.join(root, WorkspaceMarker, WorkspaceConfigFile), WorkspaceConfigSchema);
+		const workspaceFile = path.join(root, WorkspaceMarker, WorkspaceConfigFile);
+		const workspace = this._readFile(workspaceFile, WorkspaceConfigSchema);
 		if (!workspace.ok) return workspace;
 
 		const workspaceRules = this._readRules(path.join(root, WorkspaceMarker, WorkspaceRulesFile));
@@ -96,7 +97,7 @@ export class ReferentialManager {
 			ok: true,
 			referential: {
 				root,
-				workspace: { config: workspace.value, rules: workspaceRules.rules },
+				workspace: { file: workspaceFile, config: workspace.value, rules: workspaceRules.rules },
 				projectsDir,
 				projects,
 				unmanaged
@@ -128,6 +129,7 @@ export class ReferentialManager {
 			project: {
 				name: config.value.name,
 				path: projectDir,
+				file,
 				config: config.value,
 				rules: rules.rules,
 				parts: [{
@@ -165,7 +167,7 @@ export class ReferentialManager {
 	 */
 	private _readRules(file: string): { ok: true; rules: WSCRuleOverrides } | ReferentialFailure {
 		if (!this._ctx.providers.json.exists(file)) {
-			return { ok: true, rules: { severities: {}, additions: {} } };
+			return { ok: true, rules: { file, found: false, severities: {}, additions: {} } };
 		}
 
 		const read = this._readFile(file, RulesConfigSchema);
@@ -174,6 +176,8 @@ export class ReferentialManager {
 		return {
 			ok: true,
 			rules: {
+				file,
+				found: true,
 				severities: read.value.severities ?? {},
 				additions: read.value.additions ?? {}
 			}

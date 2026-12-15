@@ -1,6 +1,6 @@
 import { TargetManagerContext } from "@contexts";
 import { ProjectMarker, ProjectNamePattern, ProjectsDir, WorkspaceMarker } from "@data";
-import { TargetResolution, WSCTarget, WSCWorkingDirectory } from "@types";
+import { TargetResolution, WSCSandboxRequest, WSCTarget, WSCWorkingDirectory } from "@types";
 
 /**
  * Resolves the WSC target from a directory, like pnpm resolves its workspace.
@@ -27,19 +27,31 @@ export class TargetManager {
 	}
 
 	/**
-	 * Directory WSC considers as its working directory:
-	 * the sandbox path when sandboxed (dev), the process cwd otherwise.
-	 * Both resolved to absolute paths. The sandbox only replaces the cwd
-	 * ("run as if I were there"): it bounds nothing. It must exist.
+	 * Directory WSC considers as its working directory. The whole rule:
+	 * - sandbox disabled: the process cwd;
+	 * - sandbox enabled without a path: error sandboxInvalidPath;
+	 * - sandbox enabled with a path that is not an existing directory:
+	 *   error sandboxPathNotFound;
+	 * - sandbox enabled: its path ("~" = user home, relative = from the process cwd).
+	 *
+	 * The sandbox only replaces the cwd ("run as if I were there"): it bounds nothing.
 	 */
-	public workingDirectory(processCwd: string, sandbox: string | undefined): WSCWorkingDirectory {
-		const { fs, path } = this._ctx.providers;
+	public workingDirectory(processCwd: string, sandbox: WSCSandboxRequest): WSCWorkingDirectory {
+		const { fs, path, system } = this._ctx.providers;
 
-		if (sandbox === undefined) {
+		if (!sandbox.enabled) {
 			return { ok: true, cwd: path.resolve(processCwd), sandboxed: false };
 		}
 
-		const sandboxDir = path.resolve(sandbox);
+		const requested = sandbox.path.trim();
+		if (requested === "") {
+			return { ok: false, event: "sandboxInvalidPath" };
+		}
+
+		const expanded = requested === "~" || requested.startsWith("~/")
+			? path.join(system.homeDir(), requested.slice(1))
+			: requested;
+		const sandboxDir = path.resolve(processCwd, expanded);
 		if (!fs.isDirectory(sandboxDir)) {
 			return { ok: false, event: "sandboxPathNotFound", path: sandboxDir };
 		}
