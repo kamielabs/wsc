@@ -144,3 +144,10 @@ export type ReferentialFailure = {
 export type ReferentialReadResult =
 	| { ok: true; referential: WSCReferential }
 	| ReferentialFailure;
+
+/**
+ * A new referential (ws init): built in memory, nothing is written.
+ */
+export type ReferentialNewResult =
+	| { ok: true; referential: WSCReferential }
+	| { ok: false; event: "workspaceInitInvalidName"; value: string };

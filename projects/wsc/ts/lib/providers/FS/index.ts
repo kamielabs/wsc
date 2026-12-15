@@ -2,3 +2,4 @@
 
 export * from "./NodeProvider";
 export * from "./provider";
+export * from "./types";

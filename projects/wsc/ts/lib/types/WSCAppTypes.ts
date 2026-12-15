@@ -1,4 +1,5 @@
-import { ConsoleManager, GlobalConfigManager, LoggerManager, ReferentialManager, TargetManager } from "@managers"
+import type { ReconcileEngine } from "@engines"
+import { ConsoleManager, GlobalConfigManager, LoggerManager, ReferentialManager, RunManager, TargetManager } from "@managers"
 import type { PromptProvider } from "@providers/Prompt"
 import { ConsoleManagerSettings, GlobalConfigEntries, GlobalConfigFailure, LoggerManagerSettings, ReferentialFailure, WSCReferential, WSCTarget } from "@types"
 
@@ -14,12 +15,26 @@ export type WSCAppType = {
 	};
 	targets: TargetManager;
 	referential: ReferentialManager;
+	/**
+	 * Controls a run: one method per phase, transitions checked, facts frozen.
+	 */
+	run: RunManager;
+	/**
+	 * Engines: each one chains the phases of one run path.
+	 */
+	engines: {
+		reconcile: ReconcileEngine;
+	};
 	data: {
 		/**
 		 * Directory WSC considers as its working directory:
 		 * the sandbox path when sandboxed, the process cwd otherwise.
 		 */
 		cwd: string;
+		/**
+		 * Target as requested (globals): wsc.target and wsc.project ("" when not given).
+		 */
+		targetRequest: { target: string; project: string };
 		target?: WSCTarget;
 		/**
 		 * Referential of the target workspace, read once after the target

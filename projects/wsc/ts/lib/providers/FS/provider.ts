@@ -1,3 +1,5 @@
+import type { FsWriteResult } from "@providers/FS";
+
 /**
  * FS Provider
  *
@@ -10,6 +12,9 @@
  * - Append to text files.
  * - Create directories.
  * - Set permissions.
+ *
+ * Checked writes (createDirectory, writeFile) never throw: they return
+ * the failure, for the engine ledger (done / not done / not attempted).
  *
  * Design principles:
  * - Minimal API.
@@ -65,4 +70,16 @@ export interface FsProvider {
 	 * Sets the permission bits of a file or directory (e.g. 0o600).
 	 */
 	setMode(path: string, mode: number): void;
+
+	/**
+	 * Creates one directory, exclusively: fails with "exists" when the path
+	 * already exists. The parent directory must exist. Never throws.
+	 */
+	createDirectory(path: string): FsWriteResult;
+
+	/**
+	 * Writes a whole UTF-8 text file (created or replaced). The parent
+	 * directory must exist. Never throws.
+	 */
+	writeFile(path: string, content: string): FsWriteResult;
 }

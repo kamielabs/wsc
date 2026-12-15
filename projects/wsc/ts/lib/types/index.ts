@@ -4,6 +4,7 @@ export * from "./ConsoleTypes";
 export * from "./LoggerTypes";
 export * from "./WSCAppTypes";
 export * from "./WSCConfirmation";
+export * from "./WSCEngine";
 export * from "./WSCGlobalConfig";
 export * from "./WSCReferential";
 export * from "./WSCTargets";

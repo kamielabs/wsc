@@ -1,12 +1,19 @@
 import { GlobalConfigManagerContext } from "@contexts";
 import { ConsoleDefaultSettings, LoggerDefaultSettings } from "@data";
 import {
+	ApplyManager,
 	ConsoleManager,
+	GateManager,
 	GlobalConfigManager,
 	LoggerManager,
+	PlanManager,
 	ReferentialManager,
-	TargetManager
+	RunManager,
+	StateManager,
+	TargetManager,
+	WantedManager
 } from "@managers";
+import { ReconcileEngine } from "@engines";
 import { ENVFileNodeProvider } from "@providers/ENVFile";
 import { FsNodeProvider } from "@providers/FS";
 import { JSONFileNodeProvider } from "@providers/JSONFile";
@@ -15,6 +22,7 @@ import { PromptNodeProvider } from "@providers/Prompt";
 import { PathNodeProvider } from "@providers/Path";
 import { SystemNodeProvider } from "@providers/System";
 import { ZodValidatorProvider } from "@providers/Validator";
+import { ActivationService } from "@services";
 import { WSCAppType } from "@types";
 
 const fs = FsNodeProvider.create();
@@ -27,6 +35,32 @@ const json = JSONFileNodeProvider.create({
 		path,
 		validator,
 	},
+});
+
+const system = SystemNodeProvider.create();
+const prompt = PromptNodeProvider.create();
+
+const referential = ReferentialManager.create({
+	providers: {
+		fs,
+		path,
+		json,
+		validator
+	}
+});
+
+const run = RunManager.create({
+	managers: {
+		referential,
+		state: StateManager.create({ providers: { fs, path } }),
+		wanted: WantedManager.create(),
+		plan: PlanManager.create({ providers: { path, system } }),
+		gate: GateManager.create({ providers: { prompt } }),
+		apply: ApplyManager.create({ providers: { fs, path } })
+	},
+	services: {
+		activation: ActivationService.create()
+	}
 });
 
 const console = ConsoleManager.create();
@@ -62,7 +96,7 @@ const globalCfgMgrCtx: GlobalConfigManagerContext = {
 export const WSCApp: WSCAppType = {
 	console,
 	logger,
-	prompt: PromptNodeProvider.create(),
+	prompt,
 	config: {
 		global: GlobalConfigManager.create(globalCfgMgrCtx)
 	},
@@ -70,19 +104,17 @@ export const WSCApp: WSCAppType = {
 		providers: {
 			fs,
 			path,
-			system: SystemNodeProvider.create()
+			system
 		}
 	}),
-	referential: ReferentialManager.create({
-		providers: {
-			fs,
-			path,
-			json,
-			validator
-		}
-	}),
+	referential,
+	run,
+	engines: {
+		reconcile: ReconcileEngine.create({ managers: { run } })
+	},
 	data: {
 		cwd: '',
+		targetRequest: { target: "[auto]", project: "" },
 		yes: false,
 		config: {
 			globalFile: '',

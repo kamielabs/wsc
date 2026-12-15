@@ -8,6 +8,7 @@ import {
 	ProjectRootPart,
 	ProjectRulesFile,
 	ProjectsDir,
+	WSC_WORKSPACE_CONFIG_VERSION,
 	WorkspaceConfigFile,
 	WorkspaceMarker,
 	WorkspaceRulesFile
@@ -17,15 +18,18 @@ import { ProjectConfigSchema, RulesConfigSchema, WorkspaceConfigSchema } from "@
 import {
 	ProjectConceptId,
 	ReferentialFailure,
+	ReferentialNewResult,
 	ReferentialReadResult,
 	WSCConceptValue,
 	WSCProjectConfig,
 	WSCReferentialProject,
-	WSCRuleOverrides
+	WSCRuleOverrides,
+	WSCWorkspaceConfig
 } from "@types";
 
 /**
- * Phase "referential": reads what WSC knows about a workspace, once.
+ * Phase "referential": reads what WSC knows about a workspace, once,
+ * or builds a new one in memory (ws init).
  *
  * Sources, nothing else:
  * - .ws/wsc.json (required) and .ws/rules.json (optional),
@@ -101,6 +105,46 @@ export class ReferentialManager {
 				projectsDir,
 				projects,
 				unmanaged
+			}
+		};
+	}
+
+	/**
+	 * A new, empty referential for `root` (ws init): name = directory name
+	 * when not given, no feature, no project, no rule override.
+	 * Built in memory and validated with the .ws/wsc.json schema: nothing is
+	 * written here, writing .ws/wsc.json is an operation of the plan.
+	 */
+	public newWorkspace(root: string, name: string | undefined): ReferentialNewResult {
+		const { path, validator } = this._ctx.providers;
+		const workspaceRoot = path.resolve(root);
+		const config: WSCWorkspaceConfig = {
+			version: WSC_WORKSPACE_CONFIG_VERSION,
+			name: name ?? path.basename(workspaceRoot),
+			features: []
+		};
+
+		if (!validator.validate(WorkspaceConfigSchema, config).ok) {
+			return { ok: false, event: "workspaceInitInvalidName", value: config.name };
+		}
+
+		return {
+			ok: true,
+			referential: {
+				root: workspaceRoot,
+				workspace: {
+					file: path.join(workspaceRoot, WorkspaceMarker, WorkspaceConfigFile),
+					config,
+					rules: {
+						file: path.join(workspaceRoot, WorkspaceMarker, WorkspaceRulesFile),
+						found: false,
+						severities: {},
+						additions: {}
+					}
+				},
+				projectsDir: path.join(workspaceRoot, ProjectsDir),
+				projects: [],
+				unmanaged: []
 			}
 		};
 	}

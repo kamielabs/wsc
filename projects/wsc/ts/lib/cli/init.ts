@@ -100,66 +100,6 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				scope: CoreEventScope.app,
 				template: "Setting {name} ({env}) set to \"{value}\" in global configuration: {file}"
 			},
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 			targetNotSupported: {
 				name: "target.not.supported",
 				phase: CoreEventPhase.runtime,
@@ -343,6 +283,102 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
 				template: "Language \"{detail}\" belongs to ecosystem \"{expected}\": {file}"
+			},
+			runInvalidTransition: {
+				name: "run.invalid.transition",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.fatal,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Invalid run transition: {detail} (WSC internal error, nothing more was done)"
+			},
+			optionInvalidValue: {
+				name: "option.invalid.value",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Option --{option} expects a text value"
+			},
+			workspaceInitArgsInvalid: {
+				name: "workspace.init.args.invalid",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Usage: {usage}"
+			},
+			workspaceInitTargetOption: {
+				name: "workspace.init.target.option",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "ws init works on the WSC working directory only: run it without -g, -w, -t or -p (target requested: {target})"
+			},
+			workspaceInitInvalidName: {
+				name: "workspace.init.invalid.name",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Invalid workspace name \"{value}\" (lowercase letters, digits, \".\", \"_\" and \"-\", starting with a letter or a digit): choose one with --name=<name>"
+			},
+			workspaceInitAlreadyManaged: {
+				name: "workspace.init.already.managed",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "This directory already belongs to a WSC workspace or project ({path}): nothing was written"
+			},
+			workspaceInitNotEmpty: {
+				name: "workspace.init.not.empty",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Directory is not empty and not managed by WSC, nothing was written: {path}"
+			},
+			workspaceInitForbiddenPath: {
+				name: "workspace.init.forbidden.path",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "System paths are forbidden for a workspace, nothing was written: {path}"
+			},
+			workspaceInitOutsideHome: {
+				name: "workspace.init.outside.home",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Only the current user's home directory is allowed under /home, nothing was written: {path}"
+			},
+			planResourceConflict: {
+				name: "plan.resource.conflict",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Plan refused: {path} exists on disk but is not what WSC expects (file instead of directory, or the other way round), nothing was written"
+			},
+			planOrderImpossible: {
+				name: "plan.order.impossible",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Plan refused: no order satisfies the preconditions of {path} (declaration error), nothing was written"
+			},
+			applyFailed: {
+				name: "apply.failed",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Stopped at {path}: {detail} ({done} done, 1 not done, {notAttempted} not attempted). Nothing was rolled back: fix the cause, then run again"
 			}
 		},
 		texts: WSC_TEXTS,
@@ -622,6 +658,29 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 					},
 					reset: {
 						description: "Reset settings to default of current target"
+					}
+				}
+			},
+			workspaces: {
+				description: "Manage the WSC workspace",
+				aliases: ["ws"],
+				actions: {
+					init: {
+						aliases: ["i"],
+						description: "Create a WSC workspace in the WSC working directory (empty, not managed): shows the plan, asks, then writes",
+						options: {
+							name: {
+								description: "Workspace name (default: the directory name)",
+								long: "name",
+								valueHint: "<name>"
+							},
+							dryRun: {
+								description: "Show the plan, write nothing",
+								long: "dry-run",
+								short: "n",
+								value: true
+							}
+						}
 					}
 				}
 			},

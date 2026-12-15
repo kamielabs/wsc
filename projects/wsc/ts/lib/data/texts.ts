@@ -24,6 +24,33 @@ export const WSC_TEXTS = {
 	referentialUnmanaged: "Not a project (no .pj/): {path}",
 	referentialNone: "none",
 
+	// Run phases (debug): what each phase produced
+	runReferentialNew: "Phase referential: new workspace \"{name}\" in {root} (in memory, nothing written)",
+	runActivation: "Activation: active {declarers}, {count} declared resource(s)",
+	runState: "Phase state: {root} holds {count} entr(y/ies) ({entries})",
+	runStateProbe: "  {path}: {found}",
+	runStateMissing: "missing",
+	runStateFound: "found ({kind})",
+	runWanted: "Phase wanted: {count} resource(s)",
+	runWantedResource: "  {path}: {kind}, nature {nature}, declared by {declarer}",
+	runGate: "Phase gate: confirmed by {by}; lock: {lock}",
+	runGateByYes: "--yes",
+	runGateByUser: "the user",
+	runLockMarker: "exclusive creation of {path} (first operation: a concurrent init fails on it)",
+
+	// Plan and apply (info)
+	planWorkspaceInit: "Plan for workspace \"{name}\" in {root}",
+	planCreateDirectory: "  + {path}   create directory (WSC write, no native command)",
+	planCreateFile: "  + {path}   create file (WSC write, no native command)",
+	planUpdateFile: "  ~ {path}   update file (WSC write, no native command)",
+	planNothing: "Nothing to do: the workspace already matches",
+	confirmPlan: "Apply these {count} operation(s)? [y/N]",
+	planDryRun: "Dry run, nothing written",
+	applyDone: "  ✔ {path}",
+	applyFailed: "  ✘ {path}: {detail}",
+	applyNotAttempted: "  - {path} (not attempted)",
+	workspaceInitDone: "Workspace \"{name}\" created in {root} ({done} done, 0 not done, 0 not attempted)",
+
 	// Confirmation (C2): questions end with the accepted answers, "no" by default
 	confirmedByYes: "Confirmed by --yes",
 	confirmedByUser: "Confirmed by the user",

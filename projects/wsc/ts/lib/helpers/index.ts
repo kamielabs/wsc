@@ -2,5 +2,7 @@
 
 export * from "./config";
 export * from "./confirm";
+export * from "./freeze";
 export * from "./json";
+export * from "./run";
 export * from "./ts";

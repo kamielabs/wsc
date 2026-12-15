@@ -18,6 +18,8 @@
 			"@data": [ "ts/lib/data" ],
 			"@schemas": [ "ts/lib/schemas" ],
 			"@managers": [ "ts/lib/managers" ],
+			"@engines": [ "ts/lib/engines" ],
+			"@services": [ "ts/lib/services" ],
 			"@providers/ENVFile": [ "ts/lib/providers/ENVFile" ],
 			"@providers/FS": [ "ts/lib/providers/FS" ],
 			"@providers/Path": [ "ts/lib/providers/Path" ],

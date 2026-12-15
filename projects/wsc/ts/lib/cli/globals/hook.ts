@@ -76,6 +76,7 @@ export const globalOptionsHook = () => {
 
 		let resolution: TargetResolution;
 		const projectName = options.wsc.project;
+		runtime.app.data.targetRequest = { target: options.wsc.target, project: projectName };
 
 		if (projectName !== "" && options.wsc.target !== "[auto]") {
 			return tools.message.throw("targetConflict", { values: { target: options.wsc.target } });
