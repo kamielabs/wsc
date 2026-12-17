@@ -2,13 +2,12 @@ import { RunManagerContext } from "@contexts";
 import { RunPaths } from "@data";
 import { deepFreeze, isRunAt } from "@helpers";
 import {
-	WSCReconcileRequest,
-	WSCReconcileResult,
+	WSCReferential,
 	WSCRunDraft,
-	WSCRunPath,
 	WSCRunPhase,
 	WSCRun,
-	WSCRunReporter,
+	WSCRunRequest,
+	WSCRunResult,
 	WSCRunState,
 	WSCStep
 } from "@types";
@@ -25,10 +24,11 @@ import {
  *   every earlier fact exists, there is nothing to re-check.
  * - Any other order ends the run (runInvalidTransition): the order is
  *   guaranteed here, not by the caller.
- * - A refusal, a dry run or an empty plan ends the run with its result.
+ * - A refusal, a dry run or an empty plan (reconcile path) ends the run
+ *   with its result; the observe path ends after its plan (observed).
  *
- * Run scope: every start() creates a NEW run object (path, request, reporter,
- * draft); the previous one is dropped, never reset nor reused. That is what
+ * Run scope: every start() creates a NEW run object (request: path, change,
+ * reporter; draft); the previous one is dropped, never reset nor reused. That is what
  * allows several runs in one process (unlike Core, resolved once).
  *
  * It does NOT chain the phases: an engine (ts/lib/engines) does, like Core's
@@ -55,11 +55,11 @@ export class RunManager {
 	/* -------------------------------------------------------------------------- */
 
 	/**
-	 * Starts a new run on a path, at state "start": a new object, the previous
-	 * run is dropped.
+	 * Starts a new run, at state "start": a new object, the previous run is dropped.
+	 * The request says its path (reconcile, observe), change and reporter.
 	 */
-	public start(path: WSCRunPath, request: WSCReconcileRequest, reporter: WSCRunReporter): void {
-		this._run = { path, request, reporter, draft: { phase: "start" } };
+	public start(request: WSCRunRequest): void {
+		this._run = { request, draft: { phase: "start" } };
 	}
 
 	/**
@@ -70,9 +70,10 @@ export class RunManager {
 	}
 
 	/**
-	 * How the run ended. A run that reached "apply" is applied.
+	 * How the run ended. A run that reached "apply" is applied; an observe
+	 * run that reached "plan" (its last phase) is observed.
 	 */
-	public result(): WSCReconcileResult {
+	public result(): WSCRunResult {
 		const run = this._run;
 		if (run === undefined) {
 			return this._invalid("no run started");
@@ -83,6 +84,9 @@ export class RunManager {
 		if (isRunAt(run.draft, "apply")) {
 			return { status: "applied", referential: run.draft.referential, ledger: run.draft.ledger };
 		}
+		if (run.request.path === "observe" && isRunAt(run.draft, "plan")) {
+			return { status: "observed", referential: run.draft.referential, plan: run.draft.plan };
+		}
 		return this._invalid(`run not finished (state: ${run.draft.phase})`);
 	}
 
@@ -91,25 +95,34 @@ export class RunManager {
 	/* -------------------------------------------------------------------------- */
 
 	/**
-	 * Phase referential: the change applied to the referential, in memory,
-	 * and its activation (who is active, what it declares).
+	 * Phase referential: the referential of the run, in memory, and its
+	 * activation (who is active, what it declares).
+	 * - reconcile: the change applied (createWorkspace: a new referential,
+	 *   refused on an invalid name),
+	 * - observe: the referential already read for the target, as is.
 	 */
 	public async setReferential(): Promise<WSCStep> {
 		const run = this._enter("referential", "start");
 		if (run === undefined) return "stop";
 
-		const { change } = run.request;
-		const created = this._ctx.managers.referential.newWorkspace(change.root, change.name);
-		if (!created.ok) {
-			return this._end({ status: "refused", phase: "referential", event: created.event, value: created.value });
+		let referential: WSCReferential;
+		if (run.request.path === "observe") {
+			referential = run.request.observed.referential;
+		} else {
+			const { change } = run.request;
+			const created = this._ctx.managers.referential.newWorkspace(change.root, change.name);
+			if (!created.ok) {
+				return this._end({ status: "refused", phase: "referential", event: created.event, value: created.value });
+			}
+			referential = created.referential;
 		}
 
 		const draft = this._advance({
 			phase: "referential",
-			referential: created.referential,
-			activation: this._ctx.services.activation.activation(created.referential)
+			referential,
+			activation: this._ctx.services.activation.activation(referential)
 		});
-		await run.reporter.referential(draft.referential, draft.activation);
+		await run.request.reporter.referential(draft.referential, draft.activation);
 		return "continue";
 	}
 
@@ -128,7 +141,7 @@ export class RunManager {
 				run.draft.activation.resources.map((resource) => resource.path)
 			)
 		});
-		await run.reporter.state(draft.state);
+		await run.request.reporter.state(draft.state);
 		return "continue";
 	}
 
@@ -144,27 +157,28 @@ export class RunManager {
 			phase: "wanted",
 			wanted: this._ctx.managers.wanted.wanted(run.draft.referential, run.draft.activation, run.draft.state)
 		});
-		await run.reporter.wanted(draft.wanted);
+		await run.request.reporter.wanted(draft.wanted);
 		return "continue";
 	}
 
 	/**
-	 * Phase plan: ordered operations, or a refusal (pure).
-	 * An empty plan ends the run: nothing to confirm, nothing to write.
+	 * Phase plan: findings and ordered operations, or a refusal (pure).
+	 * Reconcile path: an empty plan ends the run, nothing to confirm nor write.
 	 */
 	public async setPlan(): Promise<WSCStep> {
 		const run = this._enter("plan", "wanted");
 		if (run === undefined) return "stop";
 
-		const ready = this._ctx.managers.plan.plan(run.request.change, run.draft.state, run.draft.wanted);
+		const subject = run.request.path === "reconcile" ? run.request.change : run.request.observed;
+		const ready = this._ctx.managers.plan.plan(subject, run.draft.referential.workspace.rules, run.draft.state, run.draft.wanted);
 		if (!ready.ok) {
 			return this._end({ status: "refused", phase: "plan", event: ready.event, path: ready.path });
 		}
 
 		const draft = this._advance({ ...run.draft, phase: "plan", plan: ready });
-		await run.reporter.plan(draft.plan);
+		await run.request.reporter.plan(draft.plan);
 
-		if (draft.plan.operations.length === 0) {
+		if (run.request.path === "reconcile" && draft.plan.operations.length === 0) {
 			return this._end({ status: "applied", referential: draft.referential, ledger: { done: [], notAttempted: [] } });
 		}
 		return "continue";
@@ -176,8 +190,10 @@ export class RunManager {
 	public async setGate(): Promise<WSCStep> {
 		const run = this._enter("gate", "plan");
 		if (run === undefined) return "stop";
+		const { request } = run;
+		if (request.path !== "reconcile") return this._end(this._invalid("gate needs a reconcile request"));
 
-		const green = await this._ctx.managers.gate.gate(run.request.change, run.request.settings, run.reporter.question(run.draft.plan));
+		const green = await this._ctx.managers.gate.gate(request.change, request.settings, request.reporter.question(run.draft.plan));
 		if (!green.ok) {
 			return this._end(green.reason === "dryRun"
 				? { status: "dryRun", referential: run.draft.referential, plan: run.draft.plan }
@@ -185,7 +201,7 @@ export class RunManager {
 		}
 
 		const draft = this._advance({ ...run.draft, phase: "gate", gate: green });
-		await run.reporter.gate(draft.gate);
+		await request.reporter.gate(draft.gate);
 		return "continue";
 	}
 
@@ -195,8 +211,10 @@ export class RunManager {
 	public async setApply(): Promise<WSCStep> {
 		const run = this._enter("apply", "gate");
 		if (run === undefined) return "stop";
+		const { request } = run;
+		if (request.path !== "reconcile") return this._end(this._invalid("apply needs a reconcile request"));
 
-		const ledger = await this._ctx.managers.apply.apply(run.draft.referential.root, run.draft.plan.operations, run.reporter.operation);
+		const ledger = await this._ctx.managers.apply.apply(run.draft.referential.root, run.draft.plan.operations, request.reporter.operation);
 		this._advance({ ...run.draft, phase: "apply", ledger });
 		return "continue";
 	}
@@ -213,15 +231,15 @@ export class RunManager {
 	private _enter<S extends WSCRunState>(
 		phase: WSCRunPhase,
 		after: S
-	): { request: WSCReconcileRequest; reporter: WSCRunReporter; draft: Extract<WSCRunDraft, { phase: S }> } | undefined {
+	): { request: WSCRunRequest; draft: Extract<WSCRunDraft, { phase: S }> } | undefined {
 		const run = this._run;
 		if (run === undefined || run.ended !== undefined) {
 			return undefined;
 		}
 
-		const path: readonly WSCRunPhase[] = RunPaths[run.path];
+		const path: readonly WSCRunPhase[] = RunPaths[run.request.path];
 		if (!path.includes(phase)) {
-			this._end(this._invalid(`${phase} is not a phase of path ${run.path}`));
+			this._end(this._invalid(`${phase} is not a phase of path ${run.request.path}`));
 			return undefined;
 		}
 
@@ -231,7 +249,7 @@ export class RunManager {
 			return undefined;
 		}
 
-		return { request: run.request, reporter: run.reporter, draft };
+		return { request: run.request, draft };
 	}
 
 	/**
@@ -245,14 +263,14 @@ export class RunManager {
 		return frozen;
 	}
 
-	private _end(result: WSCReconcileResult): WSCStep {
+	private _end(result: WSCRunResult): WSCStep {
 		if (this._run !== undefined && this._run.ended === undefined) {
 			this._run = { ...this._run, ended: result };
 		}
 		return "stop";
 	}
 
-	private _invalid(detail: string): WSCReconcileResult {
+	private _invalid(detail: string): WSCRunResult {
 		return { status: "refused", phase: "run", event: "runInvalidTransition", value: detail };
 	}
 }

@@ -37,13 +37,14 @@ export class StateManager {
 
 	private _probe(root: string, relative: string): WSCRealResource {
 		const { fs, path } = this._ctx.providers;
-		const absolute = path.join(root, relative);
+		// Without the trailing "/" of a directory: a file at that path must be found too (wrong kind).
+		const absolute = path.join(root, relative.endsWith("/") ? relative.slice(0, -1) : relative);
 
 		if (!fs.exists(absolute)) {
 			return { path: relative, found: false };
 		}
 		if (fs.isDirectory(absolute)) {
-			return { path: relative, found: true, kind: "directory" };
+			return { path: relative, found: true, kind: "directory", entries: fs.readDir(absolute).sort() };
 		}
 		if (relative.endsWith("/")) {
 			return { path: relative, found: true, kind: "other" };

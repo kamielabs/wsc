@@ -1,4 +1,4 @@
-import type { ReconcileEngine } from "@engines"
+import type { ObserveEngine, ReconcileEngine } from "@engines"
 import { ConsoleManager, GlobalConfigManager, LoggerManager, ReferentialManager, RunManager, TargetManager } from "@managers"
 import type { PromptProvider } from "@providers/Prompt"
 import { ConsoleManagerSettings, GlobalConfigEntries, GlobalConfigFailure, LoggerManagerSettings, ReferentialFailure, WSCReferential, WSCTarget } from "@types"
@@ -24,6 +24,7 @@ export type WSCAppType = {
 	 */
 	engines: {
 		reconcile: ReconcileEngine;
+		observe: ObserveEngine;
 	};
 	data: {
 		/**

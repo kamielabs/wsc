@@ -3,6 +3,7 @@
 export * from "./ConsoleTypes";
 export * from "./LoggerTypes";
 export * from "./WSCAppTypes";
+export * from "./WSCConfigShow";
 export * from "./WSCConfirmation";
 export * from "./WSCEngine";
 export * from "./WSCGlobalConfig";

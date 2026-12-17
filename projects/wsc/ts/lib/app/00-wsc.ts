@@ -13,7 +13,7 @@ import {
 	TargetManager,
 	WantedManager
 } from "@managers";
-import { ReconcileEngine } from "@engines";
+import { ObserveEngine, ReconcileEngine } from "@engines";
 import { ENVFileNodeProvider } from "@providers/ENVFile";
 import { FsNodeProvider } from "@providers/FS";
 import { JSONFileNodeProvider } from "@providers/JSONFile";
@@ -110,7 +110,8 @@ export const WSCApp: WSCAppType = {
 	referential,
 	run,
 	engines: {
-		reconcile: ReconcileEngine.create({ managers: { run } })
+		reconcile: ReconcileEngine.create({ managers: { run } }),
+		observe: ObserveEngine.create({ managers: { run } })
 	},
 	data: {
 		cwd: '',

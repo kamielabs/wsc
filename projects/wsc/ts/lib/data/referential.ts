@@ -1,15 +1,31 @@
+import type { ReferentialFileId, ReferentialFileSpec } from "@types";
+
 /**
- * Referential files: the workspace is described by .ws/ and the
- * .pj/ of each project, nothing else.
+ * Referential files: the workspace is described by .ws/ and the .pj/ of
+ * each project, nothing else. This table is the whole list: ReferentialManager
+ * reads them from it, `config show` and the traces name them from it.
+ *
+ * - scope: in which marker directory the file lives (workspace: .ws/, project: .pj/ of each project),
+ * - file: its name inside that directory,
+ * - whenAbsent: missing = the read fails (a whole referential is needed),
+ *   empty = absent counts as the empty content (no override).
+ *
+ * Schema of each file: ReferentialManager binds the id to it (@schemas); the
+ * complete format, with a real example, is in the comment of its type (@types WSCReferential).
+ *
+ * | id              | path             | whenAbsent | schema                | format             |
+ * | --------------- | ---------------- | ---------- | --------------------- | ------------------ |
+ * | workspaceConfig | .ws/wsc.json     | missing    | WorkspaceConfigSchema | WSCWorkspaceConfig |
+ * | workspaceRules  | .ws/rules.json   | empty      | RulesConfigSchema     | WSCRulesConfig     |
+ * | projectConfig   | .pj/project.json | missing    | ProjectConfigSchema   | WSCProjectConfig   |
+ * | projectRules    | .pj/rules.json   | empty      | RulesConfigSchema     | WSCRulesConfig     |
  */
-
-// .ws/
-export const WorkspaceConfigFile = "wsc.json";
-export const WorkspaceRulesFile = "rules.json";
-
-// .pj/
-export const ProjectConfigFile = "project.json";
-export const ProjectRulesFile = "rules.json";
+export const ReferentialFiles = {
+	workspaceConfig: { scope: "workspace", file: "wsc.json", whenAbsent: "missing" },
+	workspaceRules: { scope: "workspace", file: "rules.json", whenAbsent: "empty" },
+	projectConfig: { scope: "project", file: "project.json", whenAbsent: "missing" },
+	projectRules: { scope: "project", file: "rules.json", whenAbsent: "empty" }
+} as const satisfies Record<ReferentialFileId, ReferentialFileSpec>;
 
 /**
  * Directory of the projects, relative to the workspace root (fixed in v1).

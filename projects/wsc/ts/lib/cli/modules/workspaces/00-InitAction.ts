@@ -1,5 +1,6 @@
 import { cli } from "@app";
-import type { WSCOperation, WSCReferentialChange, WSCRunReporter } from "@types";
+import { WorkspacesHelpers } from "@helpers";
+import type { TextRef, WSCOperation, WSCReconcileReporter, WSCReferentialChange } from "@types";
 
 export const WorkspacesInitAction = () => {
 
@@ -60,45 +61,30 @@ export const WorkspacesInitAction = () => {
 			}
 		};
 
+		const debug = async (texts: TextRef[]) => {
+			for (const text of texts) {
+				await tools.console.debug(tools.i18n.text(text.key, { values: text.values }));
+			}
+		};
+		const trace = async (texts: TextRef[]) => {
+			for (const text of texts) {
+				await tools.console.trace(tools.i18n.text(text.key, { values: text.values }));
+			}
+		};
+
 		let workspaceName = "";
-		const reporter: WSCRunReporter = {
+		const reporter: WSCReconcileReporter = {
 			referential: async (referential, activation) => {
 				workspaceName = referential.workspace.config.name;
 				await tools.console.debug(tools.i18n.text("runReferentialNew", {
 					values: { name: referential.workspace.config.name, root: referential.root }
 				}));
-				await tools.console.debug(tools.i18n.text("runActivation", {
-					values: { declarers: activation.declarers.join(", "), count: String(activation.resources.length) }
-				}));
+				await debug(WorkspacesHelpers.activationDebug(activation));
 			},
-			state: async (state) => {
-				await tools.console.debug(tools.i18n.text("runState", {
-					values: {
-						root: state.root,
-						count: String(state.rootEntries.length),
-						entries: state.rootEntries.length === 0 ? tools.i18n.text("referentialNone") : state.rootEntries.join(", ")
-					}
-				}));
-				for (const resource of state.resources) {
-					await tools.console.debug(tools.i18n.text("runStateProbe", {
-						values: {
-							path: resource.path,
-							found: resource.found
-								? tools.i18n.text("runStateFound", { values: { kind: resource.kind } })
-								: tools.i18n.text("runStateMissing")
-						}
-					}));
-				}
-			},
-			wanted: async (wanted) => {
-				await tools.console.debug(tools.i18n.text("runWanted", { values: { count: String(wanted.resources.length) } }));
-				for (const resource of wanted.resources) {
-					await tools.console.debug(tools.i18n.text("runWantedResource", {
-						values: { path: resource.path, kind: resource.kind, nature: resource.nature, declarer: resource.declarer }
-					}));
-				}
-			},
+			state: async (state) => trace(WorkspacesHelpers.stateTrace(state)),
+			wanted: async (wanted) => trace(WorkspacesHelpers.wantedTrace(wanted)),
 			plan: async (plan) => {
+				await trace(WorkspacesHelpers.planTrace(plan));
 				await tools.console.info(tools.i18n.text("planWorkspaceInit", { values: { name: workspaceName, root: plan.root } }));
 				if (plan.operations.length === 0) {
 					await tools.console.info(tools.i18n.text("planNothing"));

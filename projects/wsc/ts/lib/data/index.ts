@@ -5,6 +5,7 @@ export * from "./concepts";
 export * from "./config";
 export * from "./console";
 export * from "./features";
+export * from "./findings";
 export * from "./languages";
 export * from "./logger";
 export * from "./natures";

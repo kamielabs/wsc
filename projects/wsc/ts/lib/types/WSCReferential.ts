@@ -5,11 +5,55 @@ import type {
 	ProjectFeature,
 	ProjectPartId,
 	RuleSeverity,
+	WhenAbsent,
 	WorkspaceFeature
 } from "@types";
 
 /**
- * `.ws/wsc.json`: the workspace itself. Entirely managed by WSC.
+ * The referential files (@data ReferentialFiles gives each one its place and absence rule).
+ */
+export type ReferentialFileId = "workspaceConfig" | "workspaceRules" | "projectConfig" | "projectRules";
+
+/**
+ * One line of @data ReferentialFiles.
+ * - scope: workspace = in .ws/; project = in the .pj/ of each project,
+ * - file: name inside that marker directory,
+ * - whenAbsent: missing = the read fails; empty = absent counts as the empty content.
+ */
+export type ReferentialFileSpec = {
+	scope: "workspace" | "project";
+	file: string;
+	whenAbsent: WhenAbsent;
+};
+
+/**
+ * A referential file as the read found it: provenance for `config show` and the traces.
+ * found false only for a file whose absence counts as empty (whenAbsent "empty").
+ */
+export type WSCReferentialFile = {
+	id: ReferentialFileId;
+	/** Absolute path. */
+	file: string;
+	found: boolean;
+	whenAbsent: WhenAbsent;
+};
+
+/**
+ * The workspace itself. Entirely managed by WSC.
+ *
+ * `.ws/wsc.json` (@data ReferentialFiles: whenAbsent "missing"), complete format
+ * (every key required, whenAbsent "missing": an absent key makes the file invalid):
+ *
+ * ```json
+ * {
+ *     "version": 1,
+ *     "name": "demo",
+ *     "features": ["vcs"]
+ * }
+ * ```
+ * - version: always 1 before the release,
+ * - name: lowercase letters, digits, ".", "_", "-", starting with a letter or a digit,
+ * - features: opt-in workspace features (@data WorkspaceFeatures: "vcs"), each at most once; [] for none.
  */
 export type WSCWorkspaceConfig = {
 	version: 1;
@@ -19,8 +63,27 @@ export type WSCWorkspaceConfig = {
 };
 
 /**
- * `.pj/project.json`: one project. Entirely managed by WSC.
+ * One project. Entirely managed by WSC.
  * Ecosystem and language are both explicit (no deduction).
+ *
+ * `.pj/project.json` (@data ReferentialFiles: whenAbsent "missing"), complete format.
+ * Keys: "concepts" whenAbsent "empty" (absent = no override); every other key
+ * whenAbsent "missing" (absent = invalid file, no magic):
+ *
+ * ```json
+ * {
+ *     "version": 1,
+ *     "name": "app",
+ *     "ecosystem": "node-system",
+ *     "language": "ts",
+ *     "features": ["lint", "typecheck"],
+ *     "concepts": { "project.distribution": "build" }
+ * }
+ * ```
+ * - name: same pattern as a workspace name, and equal to the project directory name,
+ * - ecosystem: @data Ecosystems ("node-system"); language: @data Languages ("js", "ts"), one of the ecosystem,
+ * - features: opt-in project features (@data ProjectFeatures: "lint", "typecheck", "test", "bundle"), each at most once,
+ * - concepts: value overrides of project concepts (@data ProjectConceptIds), over the default of the language.
  */
 export type WSCProjectConfig = {
 	version: 1;
@@ -34,10 +97,28 @@ export type WSCProjectConfig = {
 };
 
 /**
- * `.ws/rules.json` and `.pj/rules.json`: rule overrides, optional file.
+ * Rule overrides of the workspace or of a project.
  *
- * - severities: severity override, by rule id.
- * - additions: entries the dev adds to what WSC guarantees, by rule id.
+ * `.ws/rules.json` and `.pj/rules.json`, complete format (same shape).
+ * The file is whenAbsent "empty" (@data ReferentialFiles): absent = no override,
+ * so ws init does not write it. Keys: "version" whenAbsent "missing";
+ * "severities" and "additions" whenAbsent "empty" (absent = none):
+ *
+ * ```json
+ * {
+ *     "version": 1,
+ *     "severities": {
+ *         ".ws/wsc.json": "off"
+ *     },
+ *     "additions": {
+ *         ".gitignore": ["*.bak"]
+ *     }
+ * }
+ * ```
+ * - severities: by rule id, "error" | "warning" | "off" (@data RuleSeverities),
+ * - additions: by rule id, entries the dev adds to what WSC guarantees (read, not used yet),
+ * - rule id: "<resource>" or "<resource>#<field or key>" (@data RuleIdPattern); the
+ *   resource path of a base resource (".ws/wsc.json") is its rule id.
  */
 export type WSCRulesConfig = {
 	version: 1;
@@ -46,8 +127,18 @@ export type WSCRulesConfig = {
 };
 
 /**
- * Rule overrides of the workspace or of a project.
- * The rules file is optional: when absent (found: false), there is no override.
+ * What each referential file holds once read and validated (by file id).
+ */
+export type ReferentialFileValues = {
+	workspaceConfig: WSCWorkspaceConfig;
+	workspaceRules: WSCRulesConfig;
+	projectConfig: WSCProjectConfig;
+	projectRules: WSCRulesConfig;
+};
+
+/**
+ * Rule overrides of the workspace or of a project, as read.
+ * found false: the rules file is absent, which counts as empty (no override).
  */
 export type WSCRuleOverrides = {
 	/** Absolute path of the rules file (.ws/rules.json or .pj/rules.json). */
@@ -99,6 +190,8 @@ export type WSCReferentialProject = {
 export type WSCReferential = {
 	/** Absolute workspace root. */
 	root: string;
+	/** Every referential file the read went through, in read order (empty for a new workspace: nothing read). */
+	files: WSCReferentialFile[];
 	workspace: {
 		/** Absolute path of .ws/wsc.json. */
 		file: string;

@@ -4,7 +4,7 @@ import type { ValidatorSchema } from "@providers/Validator";
 import type { WSCProjectConfig } from "@types";
 
 /**
- * `.pj/project.json` schema.
+ * `.pj/project.json` schema. Complete format with an example: @types WSCProjectConfig.
  *
  * Strict objects: the file is entirely managed by WSC, any unknown key
  * is an error. A feature is listed at most once. Contextual rules

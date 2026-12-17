@@ -28,6 +28,14 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				template: "Setting {name} not found"
 			},
 
+			configKeyNotFound: {
+				name: "config.key.not.found",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Key {key} not found in the referential of target {target} (wsc config show lists the keys)"
+			},
 			globalConfigSetArgsMissing: {
 				name: "global.config.set.args.missing",
 				phase: CoreEventPhase.runtime,
@@ -307,6 +315,22 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
 				template: "Usage: {usage}"
+			},
+			workspaceCheckArgsInvalid: {
+				name: "workspace.check.args.invalid",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Usage: {usage}"
+			},
+			workspaceCheckFailed: {
+				name: "workspace.check.failed",
+				phase: CoreEventPhase.runtime,
+				level: CoreLevel.error,
+				kind: CoreEventKind.message,
+				scope: CoreEventScope.app,
+				template: "Workspace \"{name}\" check failed: {errors} error(s), {warnings} warning(s), {off} off"
 			},
 			workspaceInitTargetOption: {
 				name: "workspace.init.target.option",
@@ -681,6 +705,10 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 								value: true
 							}
 						}
+					},
+					check: {
+						aliases: ["c"],
+						description: "Check the workspace of the target (from the workspace or one of its projects) against what WSC declares: never writes, exit 1 on an error"
 					}
 				}
 			},

@@ -3,27 +3,28 @@ import {
 	LanguageEcosystems,
 	ProjectConceptIds,
 	ProjectConcepts,
-	ProjectConfigFile,
 	ProjectMarker,
 	ProjectRootPart,
-	ProjectRulesFile,
 	ProjectsDir,
+	ReferentialFiles,
 	WSC_WORKSPACE_CONFIG_VERSION,
-	WorkspaceConfigFile,
-	WorkspaceMarker,
-	WorkspaceRulesFile
+	WorkspaceMarker
 } from "@data";
 import type { ValidatorSchema } from "@providers/Validator";
 import { ProjectConfigSchema, RulesConfigSchema, WorkspaceConfigSchema } from "@schemas";
 import {
 	ProjectConceptId,
 	ReferentialFailure,
+	ReferentialFileId,
+	ReferentialFileValues,
 	ReferentialNewResult,
 	ReferentialReadResult,
 	WSCConceptValue,
 	WSCProjectConfig,
+	WSCReferentialFile,
 	WSCReferentialProject,
 	WSCRuleOverrides,
+	WSCRulesConfig,
 	WSCWorkspaceConfig
 } from "@types";
 
@@ -31,10 +32,14 @@ import {
  * Phase "referential": reads what WSC knows about a workspace, once,
  * or builds a new one in memory (ws init).
  *
- * Sources, nothing else:
- * - .ws/wsc.json (required) and .ws/rules.json (optional),
- * - for each direct sub-directory of the projects directory holding a
- *   project marker: .pj/project.json (required) and .pj/rules.json (optional).
+ * Sources, nothing else: the files of @data ReferentialFiles,
+ * - workspace scope, in .ws/: wsc.json (absent = read fails), rules.json (absent = empty),
+ * - project scope, in the .pj/ of each direct sub-directory of the projects
+ *   directory holding one: project.json (absent = read fails), rules.json (absent = empty).
+ *
+ * The table says where each file is and what its absence means (_readFile);
+ * the assembly of the referential and its meaning rules stay written here
+ * in plain code: they are the WSC model, not a declaration.
  *
  * Read only, never writes. The first invalid file stops the read: the
  * following phases need a whole referential. Contextual invariants checked
@@ -56,6 +61,16 @@ export class ReferentialManager {
 	}
 
 	/**
+	 * The schema of each referential file (the format is documented on its type).
+	 */
+	private static readonly _schemas: { [Id in ReferentialFileId]: ValidatorSchema<ReferentialFileValues[Id]> } = {
+		workspaceConfig: WorkspaceConfigSchema,
+		workspaceRules: RulesConfigSchema,
+		projectConfig: ProjectConfigSchema,
+		projectRules: RulesConfigSchema
+	};
+
+	/**
 	 * Reads the referential of a workspace.
 	 *
 	 * @param workspaceRoot - Absolute workspace root (holding .ws/).
@@ -63,14 +78,18 @@ export class ReferentialManager {
 	public read(workspaceRoot: string): ReferentialReadResult {
 		const { fs, path } = this._ctx.providers;
 		const root = path.resolve(workspaceRoot);
+		const workspaceDir = path.join(root, WorkspaceMarker);
+		const files: WSCReferentialFile[] = [];
 
-		const workspaceFile = path.join(root, WorkspaceMarker, WorkspaceConfigFile);
-		const workspace = this._readFile(workspaceFile, WorkspaceConfigSchema);
+		// Workspace scope: .ws/wsc.json, then .ws/rules.json
+		const workspace = this._readFile("workspaceConfig", workspaceDir, files);
 		if (!workspace.ok) return workspace;
+		if (workspace.value === undefined) return this._failure("referentialFileMissing", workspace.file, "");
 
-		const workspaceRules = this._readRules(path.join(root, WorkspaceMarker, WorkspaceRulesFile));
+		const workspaceRules = this._readFile("workspaceRules", workspaceDir, files);
 		if (!workspaceRules.ok) return workspaceRules;
 
+		// Projects: direct sub-directories of projects/ holding a .pj/
 		const projectsDir = path.join(root, ProjectsDir);
 		const projects: WSCReferentialProject[] = [];
 		const unmanaged: string[] = [];
@@ -91,7 +110,7 @@ export class ReferentialManager {
 					continue;
 				}
 
-				const project = this._readProject(projectDir, name);
+				const project = this._readProject(projectDir, name, files);
 				if (!project.ok) return project;
 				projects.push(project.project);
 			}
@@ -101,7 +120,12 @@ export class ReferentialManager {
 			ok: true,
 			referential: {
 				root,
-				workspace: { file: workspaceFile, config: workspace.value, rules: workspaceRules.rules },
+				files,
+				workspace: {
+					file: workspace.file,
+					config: workspace.value,
+					rules: this._rules(workspaceRules.file, workspaceRules.value)
+				},
 				projectsDir,
 				projects,
 				unmanaged
@@ -118,6 +142,7 @@ export class ReferentialManager {
 	public newWorkspace(root: string, name: string | undefined): ReferentialNewResult {
 		const { path, validator } = this._ctx.providers;
 		const workspaceRoot = path.resolve(root);
+		const workspaceDir = path.join(workspaceRoot, WorkspaceMarker);
 		const config: WSCWorkspaceConfig = {
 			version: WSC_WORKSPACE_CONFIG_VERSION,
 			name: name ?? path.basename(workspaceRoot),
@@ -132,15 +157,11 @@ export class ReferentialManager {
 			ok: true,
 			referential: {
 				root: workspaceRoot,
+				files: [],
 				workspace: {
-					file: path.join(workspaceRoot, WorkspaceMarker, WorkspaceConfigFile),
+					file: path.join(workspaceDir, ReferentialFiles.workspaceConfig.file),
 					config,
-					rules: {
-						file: path.join(workspaceRoot, WorkspaceMarker, WorkspaceRulesFile),
-						found: false,
-						severities: {},
-						additions: {}
-					}
+					rules: this._rules(path.join(workspaceDir, ReferentialFiles.workspaceRules.file), undefined)
 				},
 				projectsDir: path.join(workspaceRoot, ProjectsDir),
 				projects: [],
@@ -149,23 +170,28 @@ export class ReferentialManager {
 		};
 	}
 
-	private _readProject(projectDir: string, dirName: string): { ok: true; project: WSCReferentialProject } | ReferentialFailure {
+	/**
+	 * Project scope: .pj/project.json, then .pj/rules.json, and the meaning
+	 * rules of a project (name = directory name, language of the ecosystem).
+	 */
+	private _readProject(projectDir: string, dirName: string, files: WSCReferentialFile[]): { ok: true; project: WSCReferentialProject } | ReferentialFailure {
 		const { path } = this._ctx.providers;
-		const file = path.join(projectDir, ProjectMarker, ProjectConfigFile);
+		const markerDir = path.join(projectDir, ProjectMarker);
 
-		const config = this._readFile(file, ProjectConfigSchema);
+		const config = this._readFile("projectConfig", markerDir, files);
 		if (!config.ok) return config;
+		if (config.value === undefined) return this._failure("referentialFileMissing", config.file, "");
 
 		if (config.value.name !== dirName) {
-			return this._failure("referentialProjectNameMismatch", file, config.value.name, dirName);
+			return this._failure("referentialProjectNameMismatch", config.file, config.value.name, dirName);
 		}
 
 		const ecosystem = LanguageEcosystems[config.value.language];
 		if (ecosystem !== config.value.ecosystem) {
-			return this._failure("referentialProjectLanguageMismatch", file, config.value.language, ecosystem);
+			return this._failure("referentialProjectLanguageMismatch", config.file, config.value.language, ecosystem);
 		}
 
-		const rules = this._readRules(path.join(projectDir, ProjectMarker, ProjectRulesFile));
+		const rules = this._readFile("projectRules", markerDir, files);
 		if (!rules.ok) return rules;
 
 		return {
@@ -173,9 +199,9 @@ export class ReferentialManager {
 			project: {
 				name: config.value.name,
 				path: projectDir,
-				file,
+				file: config.file,
 				config: config.value,
-				rules: rules.rules,
+				rules: this._rules(rules.file, rules.value),
 				parts: [{
 					id: ProjectRootPart,
 					dir: projectDir,
@@ -207,41 +233,50 @@ export class ReferentialManager {
 	}
 
 	/**
-	 * Optional rules file: missing = no override.
+	 * Rule overrides from a rules file. An absent file (undefined) and an
+	 * absent key count as empty: no override.
 	 */
-	private _readRules(file: string): { ok: true; rules: WSCRuleOverrides } | ReferentialFailure {
-		if (!this._ctx.providers.json.exists(file)) {
-			return { ok: true, rules: { file, found: false, severities: {}, additions: {} } };
-		}
-
-		const read = this._readFile(file, RulesConfigSchema);
-		if (!read.ok) return read;
-
+	private _rules(file: string, value: WSCRulesConfig | undefined): WSCRuleOverrides {
 		return {
-			ok: true,
-			rules: {
-				file,
-				found: true,
-				severities: read.value.severities ?? {},
-				additions: read.value.additions ?? {}
-			}
+			file,
+			found: value !== undefined,
+			severities: value?.severities ?? {},
+			additions: value?.additions ?? {}
 		};
 	}
 
 	/**
-	 * Reads and validates a referential file.
-	 * Version first (another version may have another shape),
-	 * then unknown keys (the most likely cause: typo, other version).
+	 * Reads one referential file of @data ReferentialFiles, in `markerDir`
+	 * (.ws/ or a .pj/), and records it in `files` (provenance).
+	 *
+	 * - absent: whenAbsent "missing" → read failure; "empty" → value undefined (counts as empty),
+	 * - present: parsed then validated with its schema. Version first (another
+	 *   version may have another shape), then unknown keys (the most likely
+	 *   cause: typo, other version).
 	 */
-	private _readFile<T>(file: string, schema: ValidatorSchema<T>): { ok: true; value: T } | ReferentialFailure {
-		const parsed = this._ctx.providers.json.parse(file);
+	private _readFile<Id extends ReferentialFileId>(
+		id: Id,
+		markerDir: string,
+		files: WSCReferentialFile[]
+	): { ok: true; file: string; value: ReferentialFileValues[Id] | undefined } | ReferentialFailure {
+		const { json, path, validator } = this._ctx.providers;
+		const spec = ReferentialFiles[id];
+		const file = path.join(markerDir, spec.file);
+
+		const parsed = json.parse(file);
+		if (!parsed.ok && parsed.reason === "missing") {
+			if (spec.whenAbsent === "missing") return this._failure("referentialFileMissing", file, "");
+			files.push({ id, file, found: false, whenAbsent: spec.whenAbsent });
+			return { ok: true, file, value: undefined };
+		}
 		if (!parsed.ok) {
-			return this._failure(parsed.reason === "missing" ? "referentialFileMissing" : "referentialFileInvalidJson", file, "");
+			return this._failure("referentialFileInvalidJson", file, "");
 		}
 
-		const validated = this._ctx.providers.validator.validate(schema, parsed.value);
+		const validated = validator.validate(ReferentialManager._schemas[id], parsed.value);
 		if (validated.ok) {
-			return { ok: true, value: validated.value };
+			files.push({ id, file, found: true, whenAbsent: spec.whenAbsent });
+			return { ok: true, file, value: validated.value };
 		}
 
 		const version = validated.issues.find((issue) => issue.path === "version");

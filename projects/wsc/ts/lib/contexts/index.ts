@@ -5,6 +5,7 @@ export * from "./ConsoleManagerContext";
 export * from "./GateManagerContext";
 export * from "./GlobalConfigManagerContext";
 export * from "./LoggerManagerContext";
+export * from "./ObserveEngineContext";
 export * from "./PlanManagerContext";
 export * from "./ReconcileEngineContext";
 export * from "./ReferentialManagerContext";

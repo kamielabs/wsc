@@ -1,4 +1,4 @@
-import { WSCActivation, WSCBaseResource, WSCContentSource, WSCReferential, WSCState, WSCWanted, WSCWantedResource } from "@types";
+import { WSCActivation, WSCBaseResource, WSCContentOwner, WSCReferential, WSCState, WSCWanted, WSCWantedContent, WSCWantedResource } from "@types";
 
 /**
  * Phase "wanted": what the workspace must hold, computed from the
@@ -32,12 +32,13 @@ export class WantedManager {
 	private _base(resource: WSCBaseResource, referential: WSCReferential): WSCWantedResource {
 		switch (resource.kind) {
 			case "directory":
-				return { path: resource.path, kind: "directory", nature: resource.nature, declarer: "base" };
+				return { path: resource.path, kind: "directory", nature: resource.nature, whenAbsent: resource.whenAbsent, declarer: "base" };
 			case "file":
 				return {
 					path: resource.path,
 					kind: "file",
 					nature: resource.nature,
+					whenAbsent: resource.whenAbsent,
 					declarer: "base",
 					content: this._content(resource.content, referential)
 				};
@@ -45,13 +46,24 @@ export class WantedManager {
 	}
 
 	/**
-	 * Same serialization as the JSONFile provider (4 spaces), so that a
-	 * file written by one is never seen as changed by the other.
+	 * The content a file must have. Owned by wsc: the value, and the text WSC
+	 * writes (same serialization as the JSONFile provider, 4 spaces); a file on
+	 * disk is compared by meaning (format json), never by text. Owned by the dev: not compared.
 	 */
-	private _content(source: WSCContentSource, referential: WSCReferential): string {
-		switch (source) {
-			case "workspaceConfig":
-				return JSON.stringify(referential.workspace.config, null, 4);
+	private _content(content: WSCContentOwner, referential: WSCReferential): WSCWantedContent {
+		switch (content.owner) {
+			case "dev":
+				return { owner: "dev" };
+			case "wsc":
+				switch (content.source) {
+					case "workspaceConfig":
+						return {
+							owner: "wsc",
+							format: "json",
+							text: JSON.stringify(referential.workspace.config, null, 4),
+							value: referential.workspace.config
+						};
+				}
 		}
 	}
 }

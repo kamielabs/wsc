@@ -1,6 +1,21 @@
 import { PlanManagerContext } from "@contexts";
-import { ForbiddenPaths, UsersHomeRoot } from "@data";
-import { WSCOperation, WSCPlan, WSCRealResource, WSCReferentialChange, WSCState, WSCWanted, WSCWantedResource } from "@types";
+import { deepEqual } from "@helpers";
+import { FindingSeverities, ForbiddenPaths, Natures, UsersHomeRoot } from "@data";
+import {
+	RuleSeverity,
+	WSCFinding,
+	WSCGap,
+	WSCObserved,
+	WSCOperation,
+	WSCPlan,
+	WSCRealResource,
+	WSCReferentialChange,
+	WSCRuleOverrides,
+	WSCSeveritySource,
+	WSCState,
+	WSCWanted,
+	WSCWantedResource
+} from "@types";
 
 /**
  * Phase "plan": the gap between wanted and real state, as ordered
@@ -8,10 +23,23 @@ import { WSCOperation, WSCPlan, WSCRealResource, WSCReferentialChange, WSCState,
  *
  * 1. Preconditions of the referential change (e.g. ws init: an empty,
  *    unmanaged directory, outside system paths and other users' homes).
- * 2. Diff, resource by resource: missing → create; file with another
- *    content → update; same → nothing; another kind on disk → refusal.
- * 3. Order: an operation runs once its parent directory exists, or is
+ * 2. Gaps, resource by resource: missing (absent, when its absence is a gap),
+ *    wrongKind (another kind on disk), contentDiffers (a file whose content
+ *    WSC owns, with another meaning: JSON compared value by value, the dev's
+ *    formatting is never a gap), or none. An absent resource whose
+ *    absence counts as empty (whenAbsent "empty") has no gap: listed in absentEmpty.
+ * 3. Findings: each gap with its rule (the resource path) and its severity:
+ *    default (@data FindingSeverities), unless .ws/rules.json overrides it.
+ * 4. Operations: missing → create, contentDiffers → update; none for
+ *    wrongKind (WSC never writes over it) nor for a rule set to "off".
+ *    A wrongKind refuses the whole plan of a change that writes (ws init).
+ * 5. Order: an operation runs once its parent directory exists, or is
  *    created by an earlier operation.
+ * 6. Ignored: entries found inside a declared directory that nobody
+ *    declares; WSC only checks what it declares, they are just listed.
+ *
+ * Two axes, never mixed: whenAbsent is the model (fixed by the declarer),
+ * the severity is the dev's opinion on a gap (rules.json).
  */
 export class PlanManager {
 	private constructor(
@@ -26,27 +54,51 @@ export class PlanManager {
 		return new PlanManager(ctx);
 	}
 
-	public plan(change: WSCReferentialChange, state: WSCState, wanted: WSCWanted): WSCPlan {
-		const refusal = this._preconditions(change, state);
+	/**
+	 * @param subject - The referential change of a writing command, or what an observing command looks at.
+	 * @param rules - Severity overrides of the workspace (.ws/rules.json; none for a new workspace).
+	 */
+	public plan(subject: WSCReferentialChange | WSCObserved, rules: WSCRuleOverrides, state: WSCState, wanted: WSCWanted): WSCPlan {
+		const refusal = this._preconditions(subject, state);
 		if (refusal !== undefined) return refusal;
 
+		const findings: WSCFinding[] = [];
 		const operations: WSCOperation[] = [];
+		const absentEmpty: string[] = [];
 		for (const resource of wanted.resources) {
 			const real = state.resources.find((candidate) => candidate.path === resource.path) ?? { path: resource.path, found: false };
-			const diff = this._diff(resource, real);
-			if (diff === "conflict") {
+			if (!real.found && resource.whenAbsent === "empty") {
+				absentEmpty.push(resource.path);
+				continue;
+			}
+
+			const gap = this._gap(resource, real);
+			if (gap === undefined) continue;
+
+			if (gap === "wrongKind" && this._writes(subject)) {
 				return { ok: false, event: "planResourceConflict", path: resource.path };
 			}
-			if (diff !== undefined) operations.push(diff);
+
+			const finding = this._finding(resource, gap, rules);
+			findings.push(finding);
+
+			const operation = this._operation(resource, gap);
+			if (operation !== undefined && finding.severity !== "off") operations.push(operation);
 		}
 
-		return this._order(wanted.root, operations, state);
+		const ordered = this._order(operations, state);
+		if (!ordered.ok) return ordered;
+
+		return { ok: true, root: wanted.root, findings, operations: ordered.operations, absentEmpty, ignored: this._ignored(state, wanted) };
 	}
 
-	private _preconditions(change: WSCReferentialChange, state: WSCState): Extract<WSCPlan, { ok: false }> | undefined {
+	private _preconditions(change: WSCReferentialChange | WSCObserved, state: WSCState): Extract<WSCPlan, { ok: false }> | undefined {
 		const { path, system } = this._ctx.providers;
 
 		switch (change.kind) {
+			case "currentWorkspace":
+				return undefined;
+
 			case "createWorkspace": {
 				const root = path.resolve(change.root);
 
@@ -76,31 +128,111 @@ export class PlanManager {
 	}
 
 	/**
-	 * The operation that makes `real` match `resource`, undefined when it already does.
+	 * Whether the change writes (a refused plan then writes nothing), or only observes.
 	 */
-	private _diff(resource: WSCWantedResource, real: WSCRealResource): WSCOperation | "conflict" | undefined {
-		if (!real.found) {
-			return resource.kind === "directory"
-				? { kind: "createDirectory", path: resource.path, by: "wsc" }
-				: { kind: "writeFile", path: resource.path, content: resource.content, change: "create", by: "wsc" };
+	private _writes(subject: WSCReferentialChange | WSCObserved): boolean {
+		switch (subject.kind) {
+			case "createWorkspace": return true;
+			case "currentWorkspace": return false;
 		}
+	}
 
-		if (real.kind !== resource.kind) {
-			return "conflict";
+	/**
+	 * The gap between `resource` and what the disk holds, undefined when there is none.
+	 * (An absent resource that counts as empty never gets here.)
+	 */
+	private _gap(resource: WSCWantedResource, real: WSCRealResource): WSCGap | undefined {
+		if (!real.found) return "missing";
+		if (real.kind !== resource.kind) return "wrongKind";
+		if (resource.kind === "file" && resource.content.owner === "wsc" && real.kind === "file" && !this._sameJson(real.content, resource.content.value)) {
+			return "contentDiffers";
 		}
-
-		if (resource.kind === "file" && real.kind === "file" && real.content !== resource.content) {
-			return { kind: "writeFile", path: resource.path, content: resource.content, change: "update", by: "wsc" };
-		}
-
 		return undefined;
+	}
+
+	/**
+	 * Whether a file on disk means the same JSON as `wanted`: parsed, then
+	 * compared value by value (layout, indentation, key order ignored).
+	 * An unreadable JSON file never means the same.
+	 */
+	private _sameJson(text: string, wanted: unknown): boolean {
+		let parsed: unknown;
+		try {
+			parsed = JSON.parse(text);
+		} catch {
+			return false;
+		}
+		return deepEqual(parsed, wanted);
+	}
+
+	/**
+	 * The finding of a gap: rule id = resource path; severity = override of
+	 * .ws/rules.json if any, else the default of the gap (missing: by nature).
+	 */
+	private _finding(resource: WSCWantedResource, gap: WSCGap, rules: WSCRuleOverrides): WSCFinding {
+		const rule = resource.path;
+		const overridden = rules.severities[rule];
+
+		let severity: RuleSeverity;
+		let source: WSCSeveritySource;
+		if (overridden !== undefined) {
+			severity = overridden;
+			source = { from: "rules", file: rules.file };
+		} else if (gap === "missing") {
+			const versioned = Natures[resource.nature].versioned;
+			severity = versioned ? FindingSeverities.missing.versioned : FindingSeverities.missing.notVersioned;
+			source = { from: "nature", nature: resource.nature, versioned };
+		} else {
+			severity = FindingSeverities[gap];
+			source = { from: "gap", gap };
+		}
+
+		return { path: resource.path, kind: resource.kind, nature: resource.nature, gap, rule, severity, source };
+	}
+
+	/**
+	 * The operation that closes a gap; none for wrongKind (WSC never writes
+	 * over it) nor for a file whose content the dev owns (WSC never writes it).
+	 */
+	private _operation(resource: WSCWantedResource, gap: WSCGap): WSCOperation | undefined {
+		if (resource.kind === "directory") {
+			return gap === "missing" ? { kind: "createDirectory", path: resource.path, by: "wsc" } : undefined;
+		}
+		if (resource.content.owner === "dev") return undefined;
+
+		switch (gap) {
+			case "missing":
+				return { kind: "writeFile", path: resource.path, content: resource.content.text, change: "create", by: "wsc" };
+			case "contentDiffers":
+				return { kind: "writeFile", path: resource.path, content: resource.content.text, change: "update", by: "wsc" };
+			case "wrongKind":
+				return undefined;
+		}
+	}
+
+	/**
+	 * Entries found inside a declared directory, declared by nobody
+	 * (relative paths, a directory ends with "/" only when declared as one).
+	 */
+	private _ignored(state: WSCState, wanted: WSCWanted): string[] {
+		const declared = new Set(wanted.resources.map((resource) => resource.path));
+		const ignored: string[] = [];
+		for (const real of state.resources) {
+			if (!real.found || real.kind !== "directory") continue;
+			for (const entry of real.entries) {
+				const path = real.path + entry;
+				const known = declared.has(path) || declared.has(path + "/");
+				if (!known) ignored.push(path);
+			}
+		}
+		return ignored;
 	}
 
 	/**
 	 * Orders the operations by their precondition: the parent directory
 	 * (the root itself, a directory found on disk, or one created earlier).
 	 */
-	private _order(root: string, operations: WSCOperation[], state: WSCState): WSCPlan {
+	private _order(operations: WSCOperation[], state: WSCState): { ok: true; operations: WSCOperation[] } | Extract<WSCPlan, { ok: false }> {
 		const available = new Set(state.resources
 			.filter((resource) => resource.found && resource.kind === "directory")
 			.map((resource) => resource.path));
@@ -120,7 +252,7 @@ export class PlanManager {
 			if (next.kind === "createDirectory") available.add(next.path);
 		}
 
-		return { ok: true, root, operations: ordered };
+		return { ok: true, operations: ordered };
 	}
 
 	/**

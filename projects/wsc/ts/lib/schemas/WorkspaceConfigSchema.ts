@@ -4,7 +4,7 @@ import type { ValidatorSchema } from "@providers/Validator";
 import type { WSCWorkspaceConfig } from "@types";
 
 /**
- * `.ws/wsc.json` schema.
+ * `.ws/wsc.json` schema. Complete format with an example: @types WSCWorkspaceConfig.
  *
  * Strict object: the file is entirely managed by WSC, any unknown key
  * is an error. A feature is listed at most once.

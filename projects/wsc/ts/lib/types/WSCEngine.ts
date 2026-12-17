@@ -1,4 +1,4 @@
-import type { Nature, WSCReferential } from "@types";
+import type { Nature, RuleSeverity, WhenAbsent, WSCReferential } from "@types";
 
 /* -------------------------------------------------------------------------- */
 /* Change of the referential: what a writing command asks                      */
@@ -15,23 +15,40 @@ import type { Nature, WSCReferential } from "@types";
 export type WSCReferentialChange =
 	| { kind: "createWorkspace"; root: string; name?: string | undefined; enclosing?: string | undefined };
 
+/**
+ * What an observing command looks at: no change, a referential already read.
+ * Closed set, one kind per observing command family.
+ *
+ * - currentWorkspace (ws check): the referential read once for the target
+ *   (process scope), used as is.
+ */
+export type WSCObserved =
+	| { kind: "currentWorkspace"; referential: WSCReferential };
+
 /* -------------------------------------------------------------------------- */
 /* Declarations and wanted state                                                */
 /* -------------------------------------------------------------------------- */
 
 /**
- * Where the content of a declared file comes from (closed set).
- * - workspaceConfig: .ws/wsc.json, serialized from the referential.
+ * Who owns the content of a declared file (closed set):
+ * - wsc: WSC writes it whole, from a source (WantedManager._content):
+ *   "workspaceConfig" = .ws/wsc.json, serialized from the referential;
+ *   a file with another content is a gap (contentDiffers).
+ * - dev: the dev writes it, WSC only reads it (a referential file, validated
+ *   by the referential read): never written, its content is never a gap.
  */
-export type WSCContentSource = "workspaceConfig";
+export type WSCContentOwner =
+	| { owner: "wsc"; source: "workspaceConfig" }
+	| { owner: "dev" };
 
 /**
  * A resource declared by the WSC base (@data BaseResources).
  * Path relative to the workspace root, "/" separated, directories end with "/".
+ * whenAbsent: missing = absent is a gap; empty = absent counts as empty (no finding, nothing created).
  */
 export type WSCBaseResource =
-	| { path: string; kind: "directory"; nature: Nature }
-	| { path: string; kind: "file"; nature: Nature; content: WSCContentSource };
+	| { path: string; kind: "directory"; nature: Nature; whenAbsent: WhenAbsent }
+	| { path: string; kind: "file"; nature: Nature; whenAbsent: WhenAbsent; content: WSCContentOwner };
 
 /**
  * Who declares a resource: only the WSC base for now, providers later.
@@ -39,11 +56,23 @@ export type WSCBaseResource =
 export type WSCDeclarer = "base";
 
 /**
- * A resource of the wanted state, with its exact content for a file.
+ * The content a wanted file must have:
+ * - wsc: what WSC writes (`text`), and how a file on disk is compared to it.
+ *   format "json": by meaning: the file is parsed and compared value by value
+ *   with `value` (layout, indentation and key order ignored: the dev's formatting
+ *   is never a gap). An unreadable JSON file differs.
+ * - dev: whatever the dev wrote (never compared).
+ */
+export type WSCWantedContent =
+	| { owner: "wsc"; format: "json"; text: string; value: unknown }
+	| { owner: "dev" };
+
+/**
+ * A resource of the wanted state, with the content a file must have.
  */
 export type WSCWantedResource =
-	| { path: string; kind: "directory"; nature: Nature; declarer: WSCDeclarer }
-	| { path: string; kind: "file"; nature: Nature; declarer: WSCDeclarer; content: string };
+	| { path: string; kind: "directory"; nature: Nature; whenAbsent: WhenAbsent; declarer: WSCDeclarer }
+	| { path: string; kind: "file"; nature: Nature; whenAbsent: WhenAbsent; declarer: WSCDeclarer; content: WSCWantedContent };
 
 /**
  * Activation: who is active for this referential, and what it declares.
@@ -76,7 +105,7 @@ export type WSCWanted = {
  */
 export type WSCRealResource =
 	| { path: string; found: false }
-	| { path: string; found: true; kind: "directory" }
+	| { path: string; found: true; kind: "directory"; entries: string[] }
 	| { path: string; found: true; kind: "file"; content: string }
 	| { path: string; found: true; kind: "other" };
 
@@ -107,6 +136,41 @@ export type WSCOperation =
 	| { kind: "writeFile"; path: string; content: string; change: "create" | "update"; by: "wsc" };
 
 /**
+ * A gap between a wanted resource and the disk (closed set):
+ * - missing: nothing on disk at this path, for a resource whose absence is a gap (whenAbsent "missing"),
+ * - wrongKind: a file where a directory is wanted, or the other way round,
+ * - contentDiffers: the file exists, with another content than WSC writes (content owned by wsc only;
+ *   compared by meaning for JSON: a reformatted file is not a gap).
+ */
+export type WSCGap = "missing" | "wrongKind" | "contentDiffers";
+
+/**
+ * Where the severity of a finding comes from, said in words by the hook:
+ * - nature: default for a missing resource, from its nature (versioned or not),
+ * - gap: default of the gap itself (wrongKind, contentDiffers),
+ * - rules: overridden in a rules file (.ws/rules.json).
+ */
+export type WSCSeveritySource =
+	| { from: "nature"; nature: Nature; versioned: boolean }
+	| { from: "gap"; gap: WSCGap }
+	| { from: "rules"; file: string };
+
+/**
+ * A finding: one gap of one declared resource, with its rule and severity.
+ * Rule id = the resource path (e.g. ".ws/.state/"), the key of a severity
+ * override in .ws/rules.json.
+ */
+export type WSCFinding = {
+	path: string;
+	kind: "directory" | "file";
+	nature: Nature;
+	gap: WSCGap;
+	rule: string;
+	severity: RuleSeverity;
+	source: WSCSeveritySource;
+};
+
+/**
  * Core event keys a plan can be refused with.
  */
 export type WSCPlanRefusalEvent =
@@ -118,11 +182,16 @@ export type WSCPlanRefusalEvent =
 	| "planOrderImpossible";
 
 /**
- * Plan: the ordered operations that make the real state the wanted one,
- * or a refusal (nothing is written then).
+ * Plan: the findings (every gap, with its severity), the ordered operations
+ * that make the real state the wanted one, the absent resources that count
+ * as empty (whenAbsent "empty": no finding, nothing created), and the entries seen inside
+ * declared directories but declared by nobody (ignored: WSC only checks what
+ * it declares). Or a refusal (nothing is written then).
+ *
+ * A finding whose severity is "off" gets no operation: WSC no longer guarantees it.
  */
 export type WSCPlan =
-	| { ok: true; root: string; operations: WSCOperation[] }
+	| { ok: true; root: string; findings: WSCFinding[]; operations: WSCOperation[]; absentEmpty: string[]; ignored: string[] }
 	| { ok: false; event: WSCPlanRefusalEvent; path: string };
 
 /* -------------------------------------------------------------------------- */
@@ -214,16 +283,23 @@ export type WSCRunDraft =
 export type WSCRunState = WSCRunDraft["phase"];
 
 /**
+ * What starts a run, by path:
+ * - reconcile: the referential change, the gate settings, its reporter,
+ * - observe: what it looks at, its reporter.
+ */
+export type WSCRunRequest =
+	| { path: "reconcile"; change: WSCReferentialChange; settings: WSCGateSettings; reporter: WSCReconcileReporter }
+	| { path: "observe"; observed: WSCObserved; reporter: WSCObserveReporter };
+
+/**
  * One run: a new object for every execution of a command (run scope),
- * never reset nor reused: its path, its request, its reporter, its draft,
- * and how it ended, once it did (refusal, dry run, nothing to do, applied).
+ * never reset nor reused: its request (path, change, reporter), its draft,
+ * and how it ended, once it did (refusal, dry run, nothing to do, applied, observed).
  */
 export type WSCRun = {
-	path: WSCRunPath;
-	request: WSCReconcileRequest;
-	reporter: WSCRunReporter;
+	request: WSCRunRequest;
 	draft: WSCRunDraft;
-	ended?: WSCReconcileResult | undefined;
+	ended?: WSCRunResult | undefined;
 };
 
 /**
@@ -241,15 +317,22 @@ export type WSCReconcileRequest = {
 };
 
 /**
- * What the run reports while it goes, phase by phase. Implemented by the
+ * What a run reports while it goes, phase by phase. Implemented by the
  * hook (console, i18n): managers never write text themselves.
+ * Observe path: the four phases it has.
  */
-export type WSCRunReporter = {
+export type WSCObserveReporter = {
 	referential(referential: WSCReferential, activation: WSCActivation): Promise<void>;
 	state(state: WSCState): Promise<void>;
 	wanted(wanted: WSCWanted): Promise<void>;
-	/** Shows the plan, before the gate asks anything. */
+	/** Shows the plan (findings for a check, operations for a write). */
 	plan(plan: Extract<WSCPlan, { ok: true }>): Promise<void>;
+};
+
+/**
+ * Reconcile path: the observe phases, then the gate question, the gate and each operation.
+ */
+export type WSCReconcileReporter = WSCObserveReporter & {
 	/** The confirmation question for this plan. */
 	question(plan: Extract<WSCPlan, { ok: true }>): string;
 	gate(gate: Extract<WSCGateResult, { ok: true }>): Promise<void>;
@@ -257,12 +340,14 @@ export type WSCRunReporter = {
 };
 
 /**
- * Result of a reconciliation, phase that stopped it included.
+ * Result of a run, phase that stopped it included.
+ * observed: the observe path went through its last phase (plan).
  */
-export type WSCReconcileResult =
+export type WSCRunResult =
 	| { status: "refused"; phase: "run"; event: "runInvalidTransition"; value: string }
 	| { status: "refused"; phase: "referential"; event: "workspaceInitInvalidName"; value: string }
 	| { status: "refused"; phase: "plan"; event: WSCPlanRefusalEvent; path: string }
 	| { status: "refused"; phase: "gate"; event: "confirmationRequired" | "confirmationDeclined" }
 	| { status: "dryRun"; referential: WSCReferential; plan: Extract<WSCPlan, { ok: true }> }
-	| { status: "applied"; referential: WSCReferential; ledger: WSCLedger };
+	| { status: "applied"; referential: WSCReferential; ledger: WSCLedger }
+	| { status: "observed"; referential: WSCReferential; plan: Extract<WSCPlan, { ok: true }> };

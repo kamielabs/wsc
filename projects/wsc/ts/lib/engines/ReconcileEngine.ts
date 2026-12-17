@@ -1,5 +1,5 @@
 import { ReconcileEngineContext } from "@contexts";
-import { WSCReconcileRequest, WSCReconcileResult, WSCRunReporter } from "@types";
+import { WSCReconcileReporter, WSCReconcileRequest, WSCRunResult } from "@types";
 
 /**
  * Chains the phases of the "reconcile" path, like Core's StandardEngine
@@ -21,10 +21,10 @@ export class ReconcileEngine {
 		return new ReconcileEngine(ctx);
 	}
 
-	public async run(request: WSCReconcileRequest, reporter: WSCRunReporter): Promise<WSCReconcileResult> {
+	public async run(request: WSCReconcileRequest, reporter: WSCReconcileReporter): Promise<WSCRunResult> {
 		const { run } = this._ctx.managers;
 
-		run.start("reconcile", request, reporter);
+		run.start({ path: "reconcile", change: request.change, settings: request.settings, reporter });
 
 		if (await run.setReferential() === "stop") return run.result();
 		if (await run.setState() === "stop") return run.result();

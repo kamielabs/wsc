@@ -6,7 +6,7 @@ import type { WSCRulesConfig } from "@types";
 const RuleId = z.string().regex(RuleIdPattern);
 
 /**
- * `.ws/rules.json` and `.pj/rules.json` schema (same shape).
+ * `.ws/rules.json` and `.pj/rules.json` schema (same shape). Complete format with an example: @types WSCRulesConfig.
  *
  * Strict object: any unknown key is an error. Only the shape of a rule
  * id is checked here: its existence and scope come from the providers.

@@ -38,6 +38,16 @@ export type Nature =
 
 export type RuleSeverity = (typeof RuleSeverities)[number];
 
+/**
+ * What an absence means, for a declared file, directory or JSON key (model, fixed by WSC):
+ * - missing: it must be there; absent = a gap (a finding, or a read failure for a referential file),
+ * - empty: absent = its empty content (no override, no entry); never a finding.
+ *
+ * The dev's opinion on a gap is a separate axis: its severity (error | warning | off, rules.json).
+ * Something WSC does not manage is simply not declared.
+ */
+export type WhenAbsent = "missing" | "empty";
+
 export type ProjectConceptId = (typeof ProjectConceptIds)[number];
 export type WorkspaceConceptId = (typeof WorkspaceConceptIds)[number];
 

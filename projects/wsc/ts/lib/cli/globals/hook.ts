@@ -72,7 +72,7 @@ export const globalOptionsHook = () => {
 			workingDirectory.sandboxed ? "workingDirectorySandbox" : "workingDirectoryProcess",
 			{ values: { path: cwd } }
 		));
-		await tools.console.debug(tools.i18n.text("targetRequest", { values: { target: options.wsc.target } }));
+		await tools.console.trace(tools.i18n.text("targetRequest", { values: { target: options.wsc.target } }));
 
 		let resolution: TargetResolution;
 		const projectName = options.wsc.project;
@@ -160,17 +160,24 @@ export const globalOptionsHook = () => {
 		const none = tools.i18n.text("referentialNone");
 		const list = (items: readonly string[]) => items.length === 0 ? none : items.join(", ");
 		const traceRules = async (rules: WSCRuleOverrides) => {
-			await tools.console.trace(rules.found
-				? tools.i18n.text("referentialRules", {
-					values: {
-						file: rules.file,
-						severities: String(Object.keys(rules.severities).length),
-						additions: String(Object.keys(rules.additions).length)
-					}
-				})
-				: tools.i18n.text("referentialRulesNone", { values: { file: rules.file } }));
+			if (!rules.found) return; // already traced: absent, counts as empty
+			await tools.console.trace(tools.i18n.text("referentialRules", {
+				values: {
+					file: rules.file,
+					severities: String(Object.keys(rules.severities).length),
+					additions: String(Object.keys(rules.additions).length)
+				}
+			}));
 		};
 
+		// trace: each file the read went through, found or absent (counts as empty)
+		for (const file of referential.files) {
+			await tools.console.trace(tools.i18n.text(file.found ? "referentialFileRead" : "referentialFileAbsentEmpty", {
+				values: { file: file.file }
+			}));
+		}
+
+		// debug: the workspace read (decision: this is the referential of the run), each project kept
 		await tools.console.debug(tools.i18n.text("referentialRead", {
 			values: {
 				name: referential.workspace.config.name,
@@ -192,9 +199,10 @@ export const globalOptionsHook = () => {
 					features: list(project.config.features)
 				}
 			}));
+			// trace: intermediate values, each concept and where its value comes from
 			for (const part of project.parts) {
 				for (const [concept, value] of Object.entries(part.concepts)) {
-					await tools.console.debug(value.source === "language"
+					await tools.console.trace(value.source === "language"
 						? tools.i18n.text("referentialConceptLanguage", {
 							values: { concept, project: project.name, value: value.value, language: part.language }
 						})
