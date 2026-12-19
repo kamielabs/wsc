@@ -10,7 +10,7 @@ import { CoreEventsShape } from "@kamie-oss/core";
 /**
  * Every WSC event, given to CLI.init().
  *
- * One file per domain (00-events-*.ts), merged here.
+ * One file per domain in @data/cli/events, merged here.
  * WARNING: the merge must end with `as const`, otherwise the spread drops
  * `readonly` and the inferred types of ctx() and hooks() change (Core changelog 20261219.1).
  */

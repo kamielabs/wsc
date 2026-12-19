@@ -3,7 +3,7 @@ import { CoreEventKind, CoreEventPhase, CoreEventScope, CoreEventsShape, CoreLev
 /**
  * Events of the run workflow: gate (confirmation), run transitions, plan, apply.
  *
- * Part of the WSC_EVENTS declaration (@data/cli 10-events.ts) given to CLI.init().
+ * Part of the WSC_EVENTS declaration (@data/cli 20-events.ts) given to CLI.init().
  */
 export const WSC_RUN_EVENTS = {
 	confirmationRequired: {

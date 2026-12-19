@@ -1,7 +1,9 @@
 import { CoreModulesShape } from "@kamie-oss/core";
 
 /**
- * WSC modules and their actions, given to CLI.init(). Hooks are registered in @app 10-bootstrap.ts.
+ * The workspaces module and its actions.
+ *
+ * Part of the WSC_MODULES declaration (@data/cli 50-modules.ts) given to CLI.init().
  */
 export const WSC_WORKSPACES_MODULE = {
 	workspaces: {

@@ -4,7 +4,7 @@ import { CoreGlobalsShape } from "@kamie-oss/core";
 /**
  * Globals of the console group: settings of the WSC console on the default channel.
  *
- * Part of the WSC_GLOBALS declaration (@data/cli 10-globals.ts) given to CLI.init().
+ * Part of the WSC_GLOBALS declaration (@data/cli 40-globals.ts) given to CLI.init().
  */
 export const WSC_CONSOLE_GLOBALS = {
 	console: {
