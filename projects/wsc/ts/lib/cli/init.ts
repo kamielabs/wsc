@@ -228,69 +228,13 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				scope: CoreEventScope.app,
 				template: "--project cannot be combined with another target ({target}): use one of --global, --workspace, --target-path, --project"
 			},
-			referentialFileMissing: {
-				name: "referential.file.missing",
+			referentialLineFailed: {
+				name: "referential.line.failed",
 				phase: CoreEventPhase.runtime,
 				level: CoreLevel.error,
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
-				template: "WSC file missing: {file}"
-			},
-			referentialFileInvalidJson: {
-				name: "referential.file.invalid.json",
-				phase: CoreEventPhase.runtime,
-				level: CoreLevel.error,
-				kind: CoreEventKind.message,
-				scope: CoreEventScope.app,
-				template: "Not valid JSON: {file}"
-			},
-			referentialFileUnsupportedVersion: {
-				name: "referential.file.unsupported.version",
-				phase: CoreEventPhase.runtime,
-				level: CoreLevel.error,
-				kind: CoreEventKind.message,
-				scope: CoreEventScope.app,
-				template: "Unsupported format version {detail}: {file}"
-			},
-			referentialFileUnknownKey: {
-				name: "referential.file.unknown.key",
-				phase: CoreEventPhase.runtime,
-				level: CoreLevel.error,
-				kind: CoreEventKind.message,
-				scope: CoreEventScope.app,
-				template: "Unknown key \"{detail}\" (file managed by WSC): {file}"
-			},
-			referentialFileInvalid: {
-				name: "referential.file.invalid",
-				phase: CoreEventPhase.runtime,
-				level: CoreLevel.error,
-				kind: CoreEventKind.message,
-				scope: CoreEventScope.app,
-				template: "Invalid or missing \"{detail}\": {file}"
-			},
-			referentialProjectsNotDirectory: {
-				name: "referential.projects.not.directory",
-				phase: CoreEventPhase.runtime,
-				level: CoreLevel.error,
-				kind: CoreEventKind.message,
-				scope: CoreEventScope.app,
-				template: "Projects path exists and is not a directory: {file}"
-			},
-			referentialProjectNameMismatch: {
-				name: "referential.project.name.mismatch",
-				phase: CoreEventPhase.runtime,
-				level: CoreLevel.error,
-				kind: CoreEventKind.message,
-				scope: CoreEventScope.app,
-				template: "Project name \"{detail}\" differs from its directory \"{expected}\": {file}"
-			},
-			referentialProjectLanguageMismatch: {
-				name: "referential.project.language.mismatch",
-				phase: CoreEventPhase.runtime,
-				level: CoreLevel.error,
-				kind: CoreEventKind.message,
-				scope: CoreEventScope.app,
-				template: "Language \"{detail}\" belongs to ecosystem \"{expected}\": {file}"
+				template: "✘ {path}: {problem} → error, rule \"{rule}\" (the WSC model cannot be read: nothing else is checked)"
 			},
 			runInvalidTransition: {
 				name: "run.invalid.transition",
@@ -346,7 +290,7 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				level: CoreLevel.error,
 				kind: CoreEventKind.message,
 				scope: CoreEventScope.app,
-				template: "Invalid workspace name \"{value}\" (lowercase letters, digits, \".\", \"_\" and \"-\", starting with a letter or a digit): choose one with --name=<name>"
+				template: "The directory name \"{value}\" cannot be a workspace name: {problem}, rule \"workspaceConfigName\" (rename the directory)"
 			},
 			workspaceInitAlreadyManaged: {
 				name: "workspace.init.already.managed",
@@ -691,13 +635,8 @@ export const cliInstance = (WSCApp: WSCAppType) => {
 				actions: {
 					init: {
 						aliases: ["i"],
-						description: "Create a WSC workspace in the WSC working directory (empty, not managed): shows the plan, asks, then writes",
+						description: "Create a WSC workspace in the WSC working directory (empty, not managed), named after the directory: shows the plan, asks, then writes",
 						options: {
-							name: {
-								description: "Workspace name (default: the directory name)",
-								long: "name",
-								valueHint: "<name>"
-							},
 							dryRun: {
 								description: "Show the plan, write nothing",
 								long: "dry-run",

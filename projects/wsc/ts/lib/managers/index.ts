@@ -1,5 +1,6 @@
 // ⚙️ Auto-generated file — DO NOT EDIT
 
+export * from "./ActivationManager";
 export * from "./ApplyManager";
 export * from "./ConsoleManager";
 export * from "./GateManager";

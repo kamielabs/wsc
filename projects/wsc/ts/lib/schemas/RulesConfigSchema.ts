@@ -1,19 +1,18 @@
 import { z } from "zod";
-import { RuleIdPattern, RuleSeverities, WSC_RULES_CONFIG_VERSION } from "@data";
+import { RuleSeverities, WSC_RULES_CONFIG_VERSION } from "@data";
 import type { ValidatorSchema } from "@providers/Validator";
 import type { WSCRulesConfig } from "@types";
 
-const RuleId = z.string().regex(RuleIdPattern);
-
 /**
- * `.ws/rules.json` and `.pj/rules.json` schema (same shape). Complete format with an example: @types WSCRulesConfig.
+ * `.ws/rules.json` and `.pj/rules.json` as a TypeScript value (same shape).
+ * Complete format with an example: @types WSCRulesConfig.
  *
- * Strict object: any unknown key is an error. Only the shape of a rule
- * id is checked here: its existence and scope come from the providers.
- * An addition lists each entry at most once.
+ * NOT the rules: every rule of these files (version, known and overridable
+ * rule names, severities, unknown keys) is a line of @data BaseReferential,
+ * checked first by the referential phase. This schema only turns the checked
+ * JSON into its type; after those lines passed, it cannot fail.
  */
 export const RulesConfigSchema: ValidatorSchema<WSCRulesConfig> = z.strictObject({
 	version: z.literal(WSC_RULES_CONFIG_VERSION),
-	severities: z.record(RuleId, z.enum(RuleSeverities)).optional(),
-	additions: z.record(RuleId, z.array(z.string().min(1)).refine((entries) => new Set(entries).size === entries.length)).optional()
+	severities: z.record(z.string(), z.enum(RuleSeverities)).optional()
 });

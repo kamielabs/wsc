@@ -1,5 +1,5 @@
 import { GateManagerContext } from "@contexts";
-import { WorkspaceMarker } from "@data";
+import { ReferentialHelpers } from "@helpers";
 import { WSCGateResult, WSCGateSettings, WSCLock, WSCReferentialChange } from "@types";
 
 /**
@@ -49,7 +49,7 @@ export class GateManager {
 	private _lock(change: WSCReferentialChange): WSCLock {
 		switch (change.kind) {
 			case "createWorkspace":
-				return { kind: "markerCreation", path: `${WorkspaceMarker}/` };
+				return { kind: "markerCreation", path: `${ReferentialHelpers.markers().workspace}/` };
 		}
 	}
 }

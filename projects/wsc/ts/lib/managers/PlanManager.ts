@@ -1,6 +1,6 @@
 import { PlanManagerContext } from "@contexts";
-import { deepEqual } from "@helpers";
-import { FindingSeverities, ForbiddenPaths, Natures, UsersHomeRoot } from "@data";
+import { deepEqual, ReferentialChecks } from "@helpers";
+import { ForbiddenPaths, UsersHomeRoot } from "@data";
 import {
 	RuleSeverity,
 	WSCFinding,
@@ -28,15 +28,17 @@ import {
  *    WSC owns, with another meaning: JSON compared value by value, the dev's
  *    formatting is never a gap), or none. An absent resource whose
  *    absence counts as empty (whenAbsent "empty") has no gap: listed in absentEmpty.
- * 3. Findings: each gap with its rule (the resource path) and its severity:
- *    default (@data FindingSeverities), unless .ws/rules.json overrides it.
+ * 3. Findings: each gap with its rule (the line name) and its severity:
+ *    the line's, unless .ws/rules.json overrides it (overridable lines only,
+ *    checked by the referential: none in the WSC base).
  * 4. Operations: missing → create, contentDiffers → update; none for
  *    wrongKind (WSC never writes over it) nor for a rule set to "off".
  *    A wrongKind refuses the whole plan of a change that writes (ws init).
  * 5. Order: an operation runs once its parent directory exists, or is
  *    created by an earlier operation.
  * 6. Ignored: entries found inside a declared directory that nobody
- *    declares; WSC only checks what it declares, they are just listed.
+ *    declares (a project directory is known: its own lines check it);
+ *    WSC only checks what it declares, they are just listed.
  *
  * Two axes, never mixed: whenAbsent is the model (fixed by the declarer),
  * the severity is the dev's opinion on a gap (rules.json).
@@ -143,7 +145,7 @@ export class PlanManager {
 	 */
 	private _gap(resource: WSCWantedResource, real: WSCRealResource): WSCGap | undefined {
 		if (!real.found) return "missing";
-		if (real.kind !== resource.kind) return "wrongKind";
+		if (!ReferentialChecks.exists(resource.kind === "directory" ? "dir" : "file", real.kind).ok) return "wrongKind";
 		if (resource.kind === "file" && resource.content.owner === "wsc" && real.kind === "file" && !this._sameJson(real.content, resource.content.value)) {
 			return "contentDiffers";
 		}
@@ -166,28 +168,14 @@ export class PlanManager {
 	}
 
 	/**
-	 * The finding of a gap: rule id = resource path; severity = override of
-	 * .ws/rules.json if any, else the default of the gap (missing: by nature).
+	 * The finding of a gap: rule id = the line name; severity = override of
+	 * .ws/rules.json if any, else the severity of the line.
 	 */
 	private _finding(resource: WSCWantedResource, gap: WSCGap, rules: WSCRuleOverrides): WSCFinding {
-		const rule = resource.path;
-		const overridden = rules.severities[rule];
-
-		let severity: RuleSeverity;
-		let source: WSCSeveritySource;
-		if (overridden !== undefined) {
-			severity = overridden;
-			source = { from: "rules", file: rules.file };
-		} else if (gap === "missing") {
-			const versioned = Natures[resource.nature].versioned;
-			severity = versioned ? FindingSeverities.missing.versioned : FindingSeverities.missing.notVersioned;
-			source = { from: "nature", nature: resource.nature, versioned };
-		} else {
-			severity = FindingSeverities[gap];
-			source = { from: "gap", gap };
-		}
-
-		return { path: resource.path, kind: resource.kind, nature: resource.nature, gap, rule, severity, source };
+		const overridden = rules.severities[resource.rule];
+		const severity: RuleSeverity = overridden ?? resource.severity;
+		const source: WSCSeveritySource = overridden === undefined ? { from: "line" } : { from: "rules", file: rules.file };
+		return { path: resource.path, kind: resource.kind, nature: resource.nature, gap, rule: resource.rule, severity, source };
 	}
 
 	/**
@@ -215,7 +203,7 @@ export class PlanManager {
 	 * (relative paths, a directory ends with "/" only when declared as one).
 	 */
 	private _ignored(state: WSCState, wanted: WSCWanted): string[] {
-		const declared = new Set(wanted.resources.map((resource) => resource.path));
+		const declared = new Set([...wanted.resources.map((resource) => resource.path), ...wanted.projects]);
 		const ignored: string[] = [];
 		for (const real of state.resources) {
 			if (!real.found || real.kind !== "directory") continue;

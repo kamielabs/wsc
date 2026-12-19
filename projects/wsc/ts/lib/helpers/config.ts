@@ -1,4 +1,4 @@
-import { ProjectsDir } from "@data";
+import { ReferentialHelpers } from "@helpers";
 import type { ConfigRow, GlobalConfigEntries, WSCReferential, WSCReferentialProject, WSCRuleOverrides } from "@types";
 
 type DeclaredOption = { readonly env: string; readonly default: string | number | boolean };
@@ -53,7 +53,7 @@ export class ConfigHelpers {
 			{
 				key: "projects",
 				value: referential.projects.map((project) => project.name),
-				source: { key: "configSourceProjects", values: { dir: ProjectsDir } }
+				source: { key: "configSourceProjects", values: { dir: ReferentialHelpers.markers().projects, marker: ReferentialHelpers.markers().project } }
 			}
 		];
 
@@ -61,7 +61,7 @@ export class ConfigHelpers {
 			rows.push({
 				key: "unmanaged",
 				value: referential.unmanaged.map((dir) => ConfigHelpers._relative(referential, dir)),
-				source: { key: "configSourceUnmanaged", values: { dir: ProjectsDir } }
+				source: { key: "configSourceUnmanaged", values: { dir: ReferentialHelpers.markers().projects, marker: ReferentialHelpers.markers().project } }
 			});
 		}
 		return rows;
@@ -97,7 +97,7 @@ export class ConfigHelpers {
 	}
 
 	/**
-	 * Rule overrides: one row per severity and per addition; a single "rules"
+	 * Rule overrides: one row per severity; a single "rules"
 	 * row when there is none (the file absent counts as empty, said in the source).
 	 */
 	private static _rulesRows(referential: WSCReferential, rules: WSCRuleOverrides): ConfigRow[] {
@@ -106,9 +106,6 @@ export class ConfigHelpers {
 		const rows: ConfigRow[] = [
 			...Object.entries(rules.severities).map(([rule, severity]): ConfigRow => ({
 				key: `rules.severities[${rule}]`, value: [severity], source: fromFile
-			})),
-			...Object.entries(rules.additions).map(([rule, entries]): ConfigRow => ({
-				key: `rules.additions[${rule}]`, value: entries, source: fromFile
 			}))
 		];
 

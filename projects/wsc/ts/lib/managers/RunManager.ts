@@ -15,7 +15,7 @@ import {
 /**
  * Controls a run, like Core's RuntimeManager controls the runtime.
  *
- * - One method per phase (setReferential … setApply). Its first line states
+ * - One method per phase (setReferential, setActivation … setApply). Its first line states
  *   its place: `this._enter("state", "referential")` = phase state, allowed
  *   only right after phase referential, and only on a path that has it
  *   (@data RunPaths). Then it calls the phase manager, adds what it produced
@@ -95,8 +95,7 @@ export class RunManager {
 	/* -------------------------------------------------------------------------- */
 
 	/**
-	 * Phase referential: the referential of the run, in memory, and its
-	 * activation (who is active, what it declares).
+	 * Phase referential: the referential of the run, in memory.
 	 * - reconcile: the change applied (createWorkspace: a new referential,
 	 *   refused on an invalid name),
 	 * - observe: the referential already read for the target, as is.
@@ -110,19 +109,31 @@ export class RunManager {
 			referential = run.request.observed.referential;
 		} else {
 			const { change } = run.request;
-			const created = this._ctx.managers.referential.newWorkspace(change.root, change.name);
+			const created = this._ctx.managers.referential.newWorkspace(change.root);
 			if (!created.ok) {
-				return this._end({ status: "refused", phase: "referential", event: created.event, value: created.value });
+				return this._end({ status: "refused", phase: "referential", event: created.event, value: created.value, problem: created.problem });
 			}
 			referential = created.referential;
 		}
 
+		const draft = this._advance({ phase: "referential", referential });
+		await run.request.reporter.referential(draft.referential);
+		return "continue";
+	}
+
+	/**
+	 * Phase activation: the active tables, and their lines compared to the disk (pure).
+	 */
+	public async setActivation(): Promise<WSCStep> {
+		const run = this._enter("activation", "referential");
+		if (run === undefined) return "stop";
+
 		const draft = this._advance({
-			phase: "referential",
-			referential,
-			activation: this._ctx.services.activation.activation(referential)
+			...run.draft,
+			phase: "activation",
+			activation: this._ctx.managers.activation.activation(run.draft.referential)
 		});
-		await run.request.reporter.referential(draft.referential, draft.activation);
+		await run.request.reporter.activation(draft.activation);
 		return "continue";
 	}
 
@@ -130,7 +141,7 @@ export class RunManager {
 	 * Phase state: what the disk holds at the declared paths.
 	 */
 	public async setState(): Promise<WSCStep> {
-		const run = this._enter("state", "referential");
+		const run = this._enter("state", "activation");
 		if (run === undefined) return "stop";
 
 		const draft = this._advance({
@@ -138,7 +149,7 @@ export class RunManager {
 			phase: "state",
 			state: this._ctx.managers.state.read(
 				run.draft.referential.root,
-				run.draft.activation.resources.map((resource) => resource.path)
+				run.draft.activation.lines.map((active) => active.path)
 			)
 		});
 		await run.request.reporter.state(draft.state);

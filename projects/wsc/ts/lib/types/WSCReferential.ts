@@ -1,48 +1,177 @@
 import type {
 	Ecosystem,
 	Language,
+	Nature,
 	ProjectConceptId,
 	ProjectFeature,
 	ProjectPartId,
 	RuleSeverity,
 	WhenAbsent,
-	WorkspaceFeature
+	WorkspaceFeature,
+	WSCDeclarer
 } from "@types";
 
-/**
- * The referential files (@data ReferentialFiles gives each one its place and absence rule).
- */
-export type ReferentialFileId = "workspaceConfig" | "workspaceRules" | "projectConfig" | "projectRules";
+/* -------------------------------------------------------------------------- */
+/* The referential table (@data BaseReferential)                              */
+/* -------------------------------------------------------------------------- */
+
+/** What a line manages: a directory, a file, or a key of a JSON file. */
+export type ReferentialLineType = "dir" | "file" | "prop";
 
 /**
- * One line of @data ReferentialFiles.
- * - scope: workspace = in .ws/; project = in the .pj/ of each project,
- * - file: name inside that marker directory,
- * - whenAbsent: missing = the read fails; empty = absent counts as the empty content.
+ * Where it lives. `<root>` = the workspace root, `<project>` = each project directory.
+ * A directory ends with "/"; a prop is its file + "#key" (".ws/wsc.json#name").
+ * The scope (workspace or project) is read from the prefix.
  */
-export type ReferentialFileSpec = {
-	scope: "workspace" | "project";
-	file: string;
+export type ReferentialPath = `<root>/${string}` | `<project>/${string}`;
+
+/**
+ * Closed lists a `memberOf` check names (resolved in one place: ReferentialChecks.memberOf).
+ * ecosystemLanguages = the languages of the ecosystem read in the same file.
+ */
+export type ReferentialListId =
+	| "workspaceFeatures"
+	| "projectFeatures"
+	| "ecosystems"
+	| "ecosystemLanguages"
+	| "projectConcepts"
+	| "ruleSeverities";
+
+/** Closed patterns a `pattern` check names (@data ReferentialPatterns). */
+export type ReferentialPatternId = "workspaceName" | "projectName" | "conceptPath";
+
+/**
+ * What a check looks at in a prop value:
+ * - value: the value itself (a text),
+ * - items: each item of a list,
+ * - keys / values: each key / each value of an object.
+ */
+export type ReferentialCheckOn = "value" | "items" | "keys" | "values";
+
+/**
+ * Closed set of checks. One kind = one method of the same name in
+ * ReferentialChecks (@helpers), nowhere else. A new kind is code (one
+ * place); a new line is data.
+ *
+ * - exists        dir/file: the right kind on disk (a file where a directory is wanted is a gap)
+ * - json          file: a JSON object, every key declared by a prop line of this file
+ * - equals        prop: exactly this value
+ * - equalsDirName prop: the name of the directory holding the marker (workspace or project)
+ * - pattern       prop: matches a declared pattern
+ * - memberOf      prop: in a declared list
+ * - unique        prop: a list without duplicates
+ * - ruleKnown     prop: each key names a line of a known table, and that line is overridable
+ */
+export type ReferentialCheck =
+	| { kind: "exists" }
+	| { kind: "json" }
+	| { kind: "equals"; value: string | number }
+	| { kind: "equalsDirName" }
+	| { kind: "pattern"; pattern: ReferentialPatternId; on: Exclude<ReferentialCheckOn, "keys"> }
+	| { kind: "memberOf"; list: ReferentialListId; on: ReferentialCheckOn }
+	| { kind: "unique" }
+	| { kind: "ruleKnown" };
+
+/**
+ * One line of a referential table, without its name (the name is its key in the table).
+ *
+ * Example (real, from the base table):
+ * workspaceConfigName: { type: "prop", path: "<root>/.ws/wsc.json#name", managed: true, nature: "config",
+ *   whenAbsent: "missing", check: [{ kind: "pattern", pattern: "workspaceName", on: "value" }, { kind: "equalsDirName" }],
+ *   severity: "error", overridable: false }
+ *
+ * - managed     true: WSC writes it; false: WSC reads and checks it, the dev writes it
+ * - nature      what it is (config = versioned, local = this machine only...)
+ * - whenAbsent  missing: absence is a gap; empty: absence = empty content, never a gap
+ * - check       what is checked when present, in order
+ * - severity    severity of a gap
+ * - overridable false: severity frozen, rules.json cannot name it
+ */
+export type ReferentialLineSpec = {
+	type: ReferentialLineType;
+	path: ReferentialPath;
+	managed: boolean;
+	nature: Nature;
 	whenAbsent: WhenAbsent;
+	check: readonly ReferentialCheck[];
+	severity: Exclude<RuleSeverity, "off">;
+	overridable: boolean;
 };
+
+/** A line with its name: the line id, and the rule id. */
+export type ReferentialLine = ReferentialLineSpec & { name: string };
+
+/**
+ * A component's table: the component guarantees every line of it.
+ * "base" today; ts, lint... later, added by activation.
+ */
+export type ReferentialTable = {
+	component: WSCDeclarer;
+	lines: Readonly<Record<string, ReferentialLineSpec>>;
+};
+
+/**
+ * A path of the table, split: scope (from the prefix), the path relative to
+ * the root of that scope (".ws/wsc.json", ".ws/"), the key of a prop ("name"; "" otherwise).
+ */
+export type ReferentialPathParts = {
+	scope: "workspace" | "project";
+	relative: string;
+	key: string;
+};
+
+/**
+ * Why a check failed (closed set, one text each). found/expected are shown as written.
+ */
+export type ReferentialProblem =
+	| { kind: "absent" }
+	| { kind: "wrongKind"; expected: "dir" | "file" }
+	| { kind: "invalidJson" }
+	| { kind: "notObject" }
+	| { kind: "unknownKey"; key: string }
+	| { kind: "wrongType"; found: string; expected: "text" | "list" | "object" }
+	| { kind: "notEqual"; found: string; expected: string }
+	| { kind: "notDirName"; found: string; expected: string }
+	| { kind: "patternMismatch"; found: string; pattern: ReferentialPatternId }
+	| { kind: "notMember"; found: string; list: ReferentialListId; allowed: string }
+	| { kind: "duplicate"; found: string }
+	| { kind: "ruleUnknown"; found: string }
+	| { kind: "ruleNotOverridable"; found: string }
+	/** The file passed every line of its table but does not fit its type: a WSC bug (a line is missing in the table). */
+	| { kind: "tableIncomplete"; detail: string };
+
+export type ReferentialCheckResult = { ok: true } | { ok: false; problem: ReferentialProblem };
+
+/**
+ * What a prop check may need besides the value:
+ * - dirName: name of the directory holding the marker (workspace or project directory),
+ * - file: the whole JSON object of the file (ecosystemLanguages reads its "ecosystem").
+ */
+export type ReferentialCheckContext = {
+	dirName: string;
+	file: Readonly<Record<string, unknown>>;
+};
+
+/** The model files the referential phase reads: the file lines of the base table it reads. */
+export type ReferentialFileId = "workspaceConfigFile" | "workspaceRulesFile" | "projectConfigFile" | "projectRulesFile";
 
 /**
  * A referential file as the read found it: provenance for `config show` and the traces.
  * found false only for a file whose absence counts as empty (whenAbsent "empty").
  */
 export type WSCReferentialFile = {
-	id: ReferentialFileId;
+	/** The file line of the table. */
+	line: ReferentialFileId;
 	/** Absolute path. */
 	file: string;
 	found: boolean;
-	whenAbsent: WhenAbsent;
 };
 
 /**
  * The workspace itself. Entirely managed by WSC.
  *
- * `.ws/wsc.json` (@data ReferentialFiles: whenAbsent "missing"), complete format
- * (every key required, whenAbsent "missing": an absent key makes the file invalid):
+ * `.ws/wsc.json`, complete format. Its rules are the lines workspaceConfig* of
+ * @data BaseReferential (every key whenAbsent "missing": an absent key is a gap):
  *
  * ```json
  * {
@@ -52,7 +181,8 @@ export type WSCReferentialFile = {
  * }
  * ```
  * - version: always 1 before the release,
- * - name: lowercase letters, digits, ".", "_", "-", starting with a letter or a digit,
+ * - name: the name of the workspace directory (pattern workspaceName: lowercase letters,
+ *   digits, ".", "_", "-", starting with a letter or a digit),
  * - features: opt-in workspace features (@data WorkspaceFeatures: "vcs"), each at most once; [] for none.
  */
 export type WSCWorkspaceConfig = {
@@ -66,9 +196,9 @@ export type WSCWorkspaceConfig = {
  * One project. Entirely managed by WSC.
  * Ecosystem and language are both explicit (no deduction).
  *
- * `.pj/project.json` (@data ReferentialFiles: whenAbsent "missing"), complete format.
- * Keys: "concepts" whenAbsent "empty" (absent = no override); every other key
- * whenAbsent "missing" (absent = invalid file, no magic):
+ * `.pj/project.json`, complete format. Its rules are the lines projectConfig* of
+ * @data BaseReferential. Keys: "concepts" whenAbsent "empty" (absent = no override);
+ * every other key whenAbsent "missing" (absent = a gap, no magic):
  *
  * ```json
  * {
@@ -99,41 +229,37 @@ export type WSCProjectConfig = {
 /**
  * Rule overrides of the workspace or of a project.
  *
- * `.ws/rules.json` and `.pj/rules.json`, complete format (same shape).
- * The file is whenAbsent "empty" (@data ReferentialFiles): absent = no override,
- * so ws init does not write it. Keys: "version" whenAbsent "missing";
- * "severities" and "additions" whenAbsent "empty" (absent = none):
+ * `.ws/rules.json` and `.pj/rules.json`, complete format (same shape). Its rules
+ * are the lines *RulesFile, *RulesVersion, *RulesSeverities of @data BaseReferential.
+ * The file is whenAbsent "empty": absent = no override, so ws init does not write it.
+ * Keys: "version" whenAbsent "missing"; "severities" whenAbsent "empty" (absent = none):
  *
  * ```json
  * {
  *     "version": 1,
  *     "severities": {
- *         ".ws/wsc.json": "off"
- *     },
- *     "additions": {
- *         ".gitignore": ["*.bak"]
+ *         "lintScriptsKey": "warning"
  *     }
  * }
  * ```
- * - severities: by rule id, "error" | "warning" | "off" (@data RuleSeverities),
- * - additions: by rule id, entries the dev adds to what WSC guarantees (read, not used yet),
- * - rule id: "<resource>" or "<resource>#<field or key>" (@data RuleIdPattern); the
- *   resource path of a base resource (".ws/wsc.json") is its rule id.
+ * - severities: by rule id = the NAME of a line of a referential table, "error" | "warning" | "off"
+ *   (@data RuleSeverities). Only an overridable line can be named (check ruleKnown):
+ *   no line of the WSC base is, so today any key is refused (the example names a
+ *   future lint line).
  */
 export type WSCRulesConfig = {
 	version: 1;
 	severities?: Record<string, RuleSeverity> | undefined;
-	additions?: Record<string, string[]> | undefined;
 };
 
 /**
- * What each referential file holds once read and validated (by file id).
+ * What each model file holds once read and checked (by its file line).
  */
 export type ReferentialFileValues = {
-	workspaceConfig: WSCWorkspaceConfig;
-	workspaceRules: WSCRulesConfig;
-	projectConfig: WSCProjectConfig;
-	projectRules: WSCRulesConfig;
+	workspaceConfigFile: WSCWorkspaceConfig;
+	workspaceRulesFile: WSCRulesConfig;
+	projectConfigFile: WSCProjectConfig;
+	projectRulesFile: WSCRulesConfig;
 };
 
 /**
@@ -144,8 +270,8 @@ export type WSCRuleOverrides = {
 	/** Absolute path of the rules file (.ws/rules.json or .pj/rules.json). */
 	file: string;
 	found: boolean;
+	/** By rule id (line name). */
 	severities: Record<string, RuleSeverity>;
-	additions: Record<string, string[]>;
 };
 
 /**
@@ -192,6 +318,12 @@ export type WSCReferential = {
 	root: string;
 	/** Every referential file the read went through, in read order (empty for a new workspace: nothing read). */
 	files: WSCReferentialFile[];
+	/**
+	 * The content WSC writes for each managed file of the workspace scope, by
+	 * file line name (workspaceConfigFile: the model of .ws/wsc.json). The
+	 * wanted phase reads it; a file line without content here is never written.
+	 */
+	contents: Record<string, unknown>;
 	workspace: {
 		/** Absolute path of .ws/wsc.json. */
 		file: string;
@@ -207,31 +339,20 @@ export type WSCReferential = {
 };
 
 /**
- * Core event keys a referential read can fail with.
- */
-export type ReferentialErrorEvent =
-	| "referentialFileMissing"
-	| "referentialFileInvalidJson"
-	| "referentialFileUnsupportedVersion"
-	| "referentialFileUnknownKey"
-	| "referentialFileInvalid"
-	| "referentialProjectsNotDirectory"
-	| "referentialProjectNameMismatch"
-	| "referentialProjectLanguageMismatch";
-
-/**
- * Referential read failure.
+ * Referential read failure: the first line of the table whose check failed.
+ * Shown like a finding of the plan (path, problem, severity, rule), then the run stops.
  *
- * - file: the offending file or directory,
- * - detail: the offending key, value or name,
- * - expected: what was expected instead, when it applies ("" otherwise).
+ * - rule: the line name,
+ * - path: where, relative to the workspace root, with the key of a prop
+ *   ("projects/app/.pj/project.json#name"),
+ * - problem: why (one text per kind).
  */
 export type ReferentialFailure = {
 	ok: false;
-	event: ReferentialErrorEvent;
-	file: string;
-	detail: string;
-	expected: string;
+	event: "referentialLineFailed";
+	rule: string;
+	path: string;
+	problem: ReferentialProblem;
 };
 
 export type ReferentialReadResult =
@@ -243,4 +364,4 @@ export type ReferentialReadResult =
  */
 export type ReferentialNewResult =
 	| { ok: true; referential: WSCReferential }
-	| { ok: false; event: "workspaceInitInvalidName"; value: string };
+	| { ok: false; event: "workspaceInitInvalidName"; value: string; problem: ReferentialProblem };

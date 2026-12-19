@@ -28,7 +28,3 @@ export const ProjectConceptIds = ["project.sources", "project.distribution"] as 
  */
 export const WorkspaceConceptIds = ["workspace.noise", "workspace.env", "workspace.pm"] as const;
 
-/**
- * Value of a directory concept: relative, "/" separated, no "." nor ".." segment.
- */
-export const ConceptPathPattern = /^(?!\.{1,2}(\/|$))[A-Za-z0-9_-][A-Za-z0-9._-]*(\/(?!\.{1,2}(\/|$))[A-Za-z0-9_-][A-Za-z0-9._-]*)*$/;

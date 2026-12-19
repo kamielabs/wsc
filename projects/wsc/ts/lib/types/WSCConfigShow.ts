@@ -5,7 +5,7 @@ import type { TextRef } from "@types";
  * referential, its value, and where the value comes from (provenance).
  *
  * - key: the JSON path in its file ("name", "features", "concepts.project.distribution",
- *   "rules.severities[<rule id>]": rule ids hold dots, hence the brackets), or "projects" / "unmanaged" for the projects directory,
+ *   "rules.severities[<rule id>]": the rule id is a line name, in brackets), or "projects" / "unmanaged" for the projects directory,
  * - value: the values, as written ([] = none),
  * - source: the file (relative to the workspace root), or the default it comes from.
  *

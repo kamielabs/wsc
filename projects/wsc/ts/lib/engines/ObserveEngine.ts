@@ -6,7 +6,7 @@ import { WSCObserveReporter, WSCObserved, WSCRunResult } from "@types";
  * reconcile up to the plan, never gate nor apply, so it never writes.
  * It decides nothing: RunManager checks every transition.
  *
- * referential → state → wanted → plan
+ * referential → activation → state → wanted → plan
  */
 export class ObserveEngine {
 	private constructor(
@@ -27,6 +27,7 @@ export class ObserveEngine {
 		run.start({ path: "observe", observed, reporter });
 
 		if (await run.setReferential() === "stop") return run.result();
+		if (await run.setActivation() === "stop") return run.result();
 		if (await run.setState() === "stop") return run.result();
 		if (await run.setWanted() === "stop") return run.result();
 		await run.setPlan();

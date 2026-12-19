@@ -1,23 +1,21 @@
 import { cli } from "@app";
-import { WorkspacesHelpers } from "@helpers";
+import { ReferentialHelpers, WorkspacesHelpers } from "@helpers";
 import type { TextRef, WSCOperation, WSCReconcileReporter, WSCReferentialChange } from "@types";
 
 export const WorkspacesInitAction = () => {
 
 	/**
-	 * wsc ws init [--name=<name>] [-n]
+	 * wsc ws init [-n]
 	 *
-	 * Turns the arguments into a referential change (createWorkspace),
+	 * The workspace is named after its directory (line workspaceConfigName:
+	 * equalsDirName). Turns the arguments into a referential change (createWorkspace),
 	 * lets RunManager reconcile, renders what it reports.
 	 */
 	cli.hooks().onModuleAction("workspaces", "init", async ({ tools, runtime, options, args }) => {
 
 		// 1. Arguments → request
 		if (args.length > 0) {
-			return tools.message.throw("workspaceInitArgsInvalid", { values: { usage: "wsc ws init [--name=<name>] [-n|--dry-run]" } });
-		}
-		if (options.name !== undefined && typeof options.name !== "string") {
-			return tools.message.throw("optionInvalidValue", { values: { option: "name" } });
+			return tools.message.throw("workspaceInitArgsInvalid", { values: { usage: "wsc ws init [-n|--dry-run]" } });
 		}
 
 		const requested = runtime.app.data.targetRequest;
@@ -43,7 +41,6 @@ export const WorkspacesInitAction = () => {
 		const change: WSCReferentialChange = {
 			kind: "createWorkspace",
 			root: runtime.app.data.cwd,
-			name: options.name,
 			enclosing
 		};
 
@@ -74,13 +71,13 @@ export const WorkspacesInitAction = () => {
 
 		let workspaceName = "";
 		const reporter: WSCReconcileReporter = {
-			referential: async (referential, activation) => {
+			referential: async (referential) => {
 				workspaceName = referential.workspace.config.name;
 				await tools.console.debug(tools.i18n.text("runReferentialNew", {
 					values: { name: referential.workspace.config.name, root: referential.root }
 				}));
-				await debug(WorkspacesHelpers.activationDebug(activation));
 			},
+			activation: async (activation) => debug(WorkspacesHelpers.activationDebug(activation)),
 			state: async (state) => trace(WorkspacesHelpers.stateTrace(state)),
 			wanted: async (wanted) => trace(WorkspacesHelpers.wantedTrace(wanted)),
 			plan: async (plan) => {
@@ -125,8 +122,12 @@ export const WorkspacesInitAction = () => {
 				switch (result.phase) {
 					case "run":
 						return tools.message.throw(result.event, { values: { detail: result.value } });
-					case "referential":
-						return tools.message.throw(result.event, { values: { value: result.value } });
+					case "referential": {
+						const problem = ReferentialHelpers.problemText(result.problem);
+						return tools.message.throw(result.event, {
+							values: { value: result.value, problem: tools.i18n.text(problem.key, { values: problem.values }) }
+						});
+					}
 					case "plan":
 						return tools.message.throw(result.event, { values: { path: result.path } });
 					case "gate":

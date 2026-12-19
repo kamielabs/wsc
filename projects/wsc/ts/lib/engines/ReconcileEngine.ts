@@ -6,7 +6,7 @@ import { WSCReconcileReporter, WSCReconcileRequest, WSCRunResult } from "@types"
  * chains the runtime phases. It decides nothing: RunManager checks every
  * transition and ends the run on a refusal, a dry run or an empty plan.
  *
- * referential → state → wanted → plan → gate → apply
+ * referential → activation → state → wanted → plan → gate → apply
  */
 export class ReconcileEngine {
 	private constructor(
@@ -27,6 +27,7 @@ export class ReconcileEngine {
 		run.start({ path: "reconcile", change: request.change, settings: request.settings, reporter });
 
 		if (await run.setReferential() === "stop") return run.result();
+		if (await run.setActivation() === "stop") return run.result();
 		if (await run.setState() === "stop") return run.result();
 		if (await run.setWanted() === "stop") return run.result();
 		if (await run.setPlan() === "stop") return run.result();

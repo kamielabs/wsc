@@ -1,5 +1,6 @@
 import { TargetManagerContext } from "@contexts";
-import { ProjectMarker, ProjectNamePattern, ProjectsDir, WorkspaceMarker } from "@data";
+import { ReferentialPatterns } from "@data";
+import { ReferentialHelpers } from "@helpers";
 import { TargetResolution, WSCSandboxRequest, WSCTarget, WSCWorkingDirectory } from "@types";
 
 /**
@@ -79,11 +80,11 @@ export class TargetManager {
 		while (true) {
 			checked.push(current);
 
-			if (project === undefined && this._has(current, ProjectMarker)) {
+			if (project === undefined && this._has(current, ReferentialHelpers.markers().project)) {
 				project = current;
 			}
 
-			if (this._has(current, WorkspaceMarker)) {
+			if (this._has(current, ReferentialHelpers.markers().workspace)) {
 				return {
 					ok: true,
 					target: project === undefined
@@ -158,12 +159,12 @@ export class TargetManager {
 	public project(workspace: string, name: string): TargetResolution {
 		const { path } = this._ctx.providers;
 
-		if (!ProjectNamePattern.test(name)) {
+		if (!ReferentialPatterns.projectName.test(name)) {
 			return { ok: false, event: "targetProjectInvalidName", path: name, checked: [] };
 		}
 
-		const project = path.resolve(workspace, ProjectsDir, name);
-		if (!this._has(project, ProjectMarker)) {
+		const project = path.resolve(workspace, ReferentialHelpers.markers().projects, name);
+		if (!this._has(project, ReferentialHelpers.markers().project)) {
 			return { ok: false, event: "targetProjectNotFound", path: project, checked: [project] };
 		}
 

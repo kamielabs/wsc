@@ -11,11 +11,11 @@ import type { TextRef, WSCActivation, WSCPlan, WSCState, WSCWanted } from "@type
 export class WorkspacesHelpers {
 	private constructor() { }
 
-	/** debug: who is active, how many resources it declares. */
+	/** debug: which tables are active, how many of their lines are compared to the disk. */
 	public static activationDebug(activation: WSCActivation): TextRef[] {
 		return [{
 			key: "runActivation",
-			values: { declarers: activation.declarers.join(", "), count: String(activation.resources.length) }
+			values: { declarers: activation.declarers.join(", "), count: String(activation.lines.length) }
 		}];
 	}
 
@@ -31,13 +31,13 @@ export class WorkspacesHelpers {
 		];
 	}
 
-	/** trace: each wanted resource: kind, nature, what its absence means, who declares it. */
+	/** trace: each wanted resource: its line, kind, nature, what its absence means, severity, who declares it. */
 	public static wantedTrace(wanted: WSCWanted): TextRef[] {
 		return [
 			{ key: "runWanted", values: { count: String(wanted.resources.length) } },
 			...wanted.resources.map((resource): TextRef => ({
 				key: "runWantedResource",
-				values: { path: resource.path, kind: resource.kind, nature: resource.nature, whenAbsent: resource.whenAbsent, declarer: resource.declarer }
+				values: { path: resource.path, rule: resource.rule, kind: resource.kind, nature: resource.nature, whenAbsent: resource.whenAbsent, severity: resource.severity, declarer: resource.declarer }
 			}))
 		];
 	}

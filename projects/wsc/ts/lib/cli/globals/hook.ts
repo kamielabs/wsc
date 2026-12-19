@@ -1,4 +1,5 @@
 import { cli } from "@app"
+import { ReferentialHelpers } from "@helpers";
 import { ConsoleManagerSettings, LoggerManagerSettings, TargetResolution, WSCRuleOverrides, WSCSandboxRequest } from "@types";
 
 export const globalOptionsHook = () => {
@@ -164,8 +165,7 @@ export const globalOptionsHook = () => {
 			await tools.console.trace(tools.i18n.text("referentialRules", {
 				values: {
 					file: rules.file,
-					severities: String(Object.keys(rules.severities).length),
-					additions: String(Object.keys(rules.additions).length)
+					severities: String(Object.keys(rules.severities).length)
 				}
 			}));
 		};
@@ -173,7 +173,7 @@ export const globalOptionsHook = () => {
 		// trace: each file the read went through, found or absent (counts as empty)
 		for (const file of referential.files) {
 			await tools.console.trace(tools.i18n.text(file.found ? "referentialFileRead" : "referentialFileAbsentEmpty", {
-				values: { file: file.file }
+				values: { file: file.file, line: file.line }
 			}));
 		}
 
@@ -216,7 +216,7 @@ export const globalOptionsHook = () => {
 
 		for (const dir of referential.unmanaged) {
 			await tools.console.debug(tools.i18n.text("referentialUnmanaged", {
-				values: { path: dir }
+				values: { path: dir, marker: ReferentialHelpers.markers().project }
 			}));
 		}
 	})

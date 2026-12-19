@@ -51,10 +51,8 @@ export const WorkspacesCheckAction = () => {
 		};
 		const sourceText = (source: WSCSeveritySource) => {
 			switch (source.from) {
-				case "nature":
-					return tools.i18n.text(source.versioned ? "checkSourceNatureVersioned" : "checkSourceNatureNotVersioned", { values: { nature: source.nature } });
-				case "gap":
-					return tools.i18n.text("checkSourceGap");
+				case "line":
+					return tools.i18n.text("checkSourceLine");
 				case "rules":
 					return tools.i18n.text("checkSourceRules", { values: { file: source.file } });
 			}
@@ -69,12 +67,12 @@ export const WorkspacesCheckAction = () => {
 
 		let wanted: WSCWanted | undefined;
 		const reporter: WSCObserveReporter = {
-			referential: async (current, activation) => {
+			referential: async (current) => {
 				await tools.console.debug(tools.i18n.text("runReferentialCurrent", {
 					values: { name: current.workspace.config.name, file: current.workspace.file }
 				}));
-				await debug(WorkspacesHelpers.activationDebug(activation));
 			},
+			activation: async (activation) => debug(WorkspacesHelpers.activationDebug(activation)),
 			state: async (state) => trace(WorkspacesHelpers.stateTrace(state)),
 			wanted: async (computed) => {
 				wanted = computed;
@@ -91,7 +89,7 @@ export const WorkspacesCheckAction = () => {
 				const width = Math.max(0, ...resources.map((resource) => resource.path.length));
 				for (const resource of resources) {
 					const path = resource.path.padEnd(width);
-					const values = { path, kind: resource.kind, nature: resource.nature };
+					const values = { path, rule: resource.rule, kind: resource.kind, nature: resource.nature };
 					if (plan.absentEmpty.includes(resource.path)) {
 						await tools.console.info(tools.i18n.text("checkResourceAbsentEmpty", { values }), line);
 						continue;
@@ -104,12 +102,12 @@ export const WorkspacesCheckAction = () => {
 							values: {
 								icon: iconText(finding),
 								path,
+								rule: finding.rule,
 								kind: finding.kind,
 								nature: finding.nature,
 								gap: gapText(finding),
 								severity: finding.severity,
-								source: sourceText(finding.source),
-								rule: finding.rule
+								source: sourceText(finding.source)
 							}
 						}), line);
 				}

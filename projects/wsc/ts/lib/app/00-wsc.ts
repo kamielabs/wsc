@@ -1,6 +1,7 @@
 import { GlobalConfigManagerContext } from "@contexts";
 import { ConsoleDefaultSettings, LoggerDefaultSettings } from "@data";
 import {
+	ActivationManager,
 	ApplyManager,
 	ConsoleManager,
 	GateManager,
@@ -22,7 +23,6 @@ import { PromptNodeProvider } from "@providers/Prompt";
 import { PathNodeProvider } from "@providers/Path";
 import { SystemNodeProvider } from "@providers/System";
 import { ZodValidatorProvider } from "@providers/Validator";
-import { ActivationService } from "@services";
 import { WSCAppType } from "@types";
 
 const fs = FsNodeProvider.create();
@@ -52,14 +52,12 @@ const referential = ReferentialManager.create({
 const run = RunManager.create({
 	managers: {
 		referential,
+		activation: ActivationManager.create(),
 		state: StateManager.create({ providers: { fs, path } }),
 		wanted: WantedManager.create(),
 		plan: PlanManager.create({ providers: { path, system } }),
 		gate: GateManager.create({ providers: { prompt } }),
 		apply: ApplyManager.create({ providers: { fs, path } })
-	},
-	services: {
-		activation: ActivationService.create()
 	}
 });
 
