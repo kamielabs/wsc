@@ -4,7 +4,7 @@ import { CoreGlobalsShape } from "@kamie-oss/core";
 /**
  * Globals of the wsc group: target, project, yes (script mode).
  *
- * Part of the WSC_GLOBALS declaration (@data/cli 40-globals.ts) given to CLI.init().
+ * Part of the WSC_GLOBALS declaration (@cli/init 50-globals.ts) given to CLI.init().
  */
 export const WSC_WSC_GLOBALS = {
 	wsc: {

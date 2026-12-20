@@ -5,6 +5,10 @@ import {
 } from "@data";
 import { globalConfigEntries } from "@helpers";
 
+/**
+ * Defaults of the Core builtin stage (dev): its stage file
+ * (devStageConfigPath + wscConfigFileName) and its default language.
+ */
 export const setDevStageDefaults = () => {
 	cli.hooks().setBuiltinStageDefaults({
 		file: devStageConfigPath + wscConfigFileName,
@@ -13,7 +17,6 @@ export const setDevStageDefaults = () => {
 		}
 	});
 }
-
 
 /**
  * Default (dev) stage: registers the global configuration file and its

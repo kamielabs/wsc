@@ -1,7 +1,7 @@
 import { CoreTextsShape } from "@kamie-oss/core";
 
 /**
- * WSC standalone texts (English source).
+ * WSC standalone texts (English source), given to CLI.init().
  *
  * Declared in CLI.init({ texts }) and resolved with tools.i18n.text():
  * translations are loaded from the stage localesDir (e.g. fr.json).

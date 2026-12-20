@@ -6,7 +6,7 @@ import {
 } from "@cli/init/modules";
 
 /**
- * WSC modules and their actions, given to CLI.init(). One file per module in @data/cli/modules, merged here. Hooks are registered in @app 10-bootstrap.ts.
+ * WSC modules and their actions, given to CLI.init(). One file per module in @cli/init/modules, merged here. Hooks are registered in @app 10-bootstrap.ts.
  */
 export const WSC_MODULES = {
 	...WSC_CONFIG_MODULE,

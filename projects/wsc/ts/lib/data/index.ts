@@ -12,4 +12,3 @@ export * from "./paths";
 export * from "./referential";
 export * from "./rules";
 export * from "./run";
-export * from "./texts";

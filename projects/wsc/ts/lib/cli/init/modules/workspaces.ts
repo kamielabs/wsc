@@ -3,7 +3,7 @@ import { CoreModulesShape } from "@kamie-oss/core";
 /**
  * The workspaces module and its actions.
  *
- * Part of the WSC_MODULES declaration (@data/cli 50-modules.ts) given to CLI.init().
+ * Part of the WSC_MODULES declaration (@cli/init 60-modules.ts) given to CLI.init().
  */
 export const WSC_WORKSPACES_MODULE = {
 	workspaces: {

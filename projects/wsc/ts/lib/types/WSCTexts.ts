@@ -1,4 +1,4 @@
-import type { WSC_TEXTS } from "@data";
+import type { WSC_TEXTS } from "@cli/init";
 
 /**
  * WSC standalone texts declaration (CLI.init texts).

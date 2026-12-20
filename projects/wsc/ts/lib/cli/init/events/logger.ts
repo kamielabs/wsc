@@ -3,7 +3,7 @@ import { CoreEventKind, CoreEventPhase, CoreEventScope, CoreEventsShape, CoreLev
 /**
  * Events of the WSC logger (log channel).
  *
- * Part of the WSC_EVENTS declaration (@data/cli 20-events.ts) given to CLI.init().
+ * Part of the WSC_EVENTS declaration (@cli/init 20-events.ts) given to CLI.init().
  */
 export const WSC_LOGGER_EVENTS = {
 	loggerWriteFailed: {

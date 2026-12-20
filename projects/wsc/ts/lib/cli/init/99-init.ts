@@ -4,15 +4,15 @@ import {
 	WSC_GLOBALS,
 	WSC_MODULES,
 	WSC_SETTINGS,
-	WSC_STAGES
+	WSC_STAGES,
+	WSC_TEXTS
 } from "@cli/init";
-import { WSC_TEXTS } from "@data";
 import { CLI } from "@kamie-oss/core";
 import { WSCAppType } from "@types";
 
 /**
- * The WSC CLI instance: every declaration part lives in @data/cli
- * (texts in @data), one constant per Core shape.
+ * The WSC CLI instance: every declaration part lives in @cli/init,
+ * one constant per Core shape, numbered in the order of CLI.init().
  */
 export const cliInstance = (WSCApp: WSCAppType) => {
 	return CLI.init({

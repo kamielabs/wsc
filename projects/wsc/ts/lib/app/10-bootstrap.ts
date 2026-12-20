@@ -1,6 +1,8 @@
 import { cliInstance } from "@cli/init";
-import { beforeActionHook } from "@cli";
-import { globalOptionsHook } from "@cli";
+import {
+	beforeActionHook,
+	globalOptionsHook
+} from "@cli";
 import { ConfigModule } from "@cli/modules/config";
 import { WorkspacesModule } from "@cli/modules/workspaces";
 import {
