@@ -4,20 +4,30 @@ import {
 	ProjectConceptIds,
 	ProjectConcepts,
 	ProjectRootPart,
+	ReferentialScopes,
 	WSC_WORKSPACE_CONFIG_VERSION
 } from "@data";
-import { isRecord, ReferentialChecks, ReferentialHelpers } from "@helpers";
+import {
+	isRecord,
+	ReferentialChecks,
+	ReferentialHelpers
+} from "@helpers";
 import type { ValidatorSchema } from "@providers/Validator";
-import { ProjectConfigSchema, RulesConfigSchema, WorkspaceConfigSchema } from "@schemas";
+import {
+	ProjectConfigSchema,
+	RulesConfigSchema,
+	WorkspaceConfigSchema
+} from "@schemas";
 import {
 	ProjectConceptId,
 	ReferentialFailure,
 	ReferentialFileId,
 	ReferentialFileValues,
-	ReferentialLine,
+	ReferentialPathLine,
 	ReferentialNewResult,
 	ReferentialProblem,
 	ReferentialReadResult,
+	ReferentialScopeId,
 	WSCConceptValue,
 	WSCProjectConfig,
 	WSCReferentialFile,
@@ -28,25 +38,31 @@ import {
 } from "@types";
 
 /**
+ * What the lines of one instance of a scope gave: the checked value of each
+ * model file, by file line name (undefined: absent, counted as empty).
+ */
+type InstanceValues = Record<string, unknown>;
+
+/**
  * Phase "referential": reads what WSC knows about a workspace, once, or
  * builds a new one in memory (ws init). Read only, never writes.
  *
- * Everything it reads, and every rule of what it reads, is a line of
- * @data BaseReferential; nothing is written here about a file or a key:
- * 1. the model files (file lines workspaceConfigFile, workspaceRulesFile, then
- *    projectConfigFile, projectRulesFile of each project), each with its own
- *    lines in table order: absent (whenAbsent), exists, json (a JSON object
- *    holding only the keys of its prop lines),
- * 2. each prop line of that file: absent (whenAbsent), then its checks in order
- *    (ReferentialChecks, one helper per kind),
- * 3. the schema of the file only turns the checked JSON into its type.
- *
+ * Everything it reads, and every rule of what it reads, comes from the table
+ * (@data BaseReferential) and its scopes (@data ReferentialScopes):
+ * 1. the instances of each scope: the target workspace; then each direct
+ *    sub-directory of the base of the scope project holding its marker
+ *    (the others are listed as unmanaged),
+ * 2. on each instance, each model file of its scope (a file line holding
+ *    prop lines), in table order: absent (whenAbsent), its own checks
+ *    (exists, json: a JSON object holding only the keys of its prop lines),
+ * 3. then each of its prop lines: absent (whenAbsent), then its checks in
+ *    order (ReferentialChecks, one helper per kind).
  * The first failing line stops the read (ReferentialFailure: its name, where,
- * why): the following phases need a whole model (the activation phase reads it).
+ * why): the following phases need a whole model.
  *
- * The projects: the direct sub-directories of the projects directory (line
- * projectsDir) holding a project marker (line projectConfigDir); the others
- * are listed as unmanaged.
+ * A new line is data only: it is read and checked without code. Only the
+ * typed assembly below names the model files the app uses (config, rules),
+ * through their schema (it turns a checked file into its type).
  */
 export class ReferentialManager {
 	private constructor(
@@ -74,49 +90,31 @@ export class ReferentialManager {
 	/**
 	 * Reads the referential of a workspace.
 	 *
-	 * @param workspaceRoot - Absolute workspace root (holding the workspace marker).
+	 * @param workspaceRoot - Absolute workspace root (the instance of the scope workspace).
 	 */
 	public read(workspaceRoot: string): ReferentialReadResult {
-		const { fs, path } = this._ctx.providers;
+		const { path } = this._ctx.providers;
 		const root = path.resolve(workspaceRoot);
 		const files: WSCReferentialFile[] = [];
-		const dirName = path.basename(root);
 
-		// 1. Workspace scope: .ws/wsc.json, then .ws/rules.json
-		const workspace = this._readFile("workspaceConfigFile", root, root, dirName, files);
+		// 1. Scope workspace: its instance is the target
+		const workspace = this._readInstance("workspace", root, root, files);
 		if (!workspace.ok) return workspace;
-		const workspaceRules = this._readFile("workspaceRulesFile", root, root, dirName, files);
-		if (!workspaceRules.ok) return workspaceRules;
-		if (workspace.value === undefined) {
-			// whenAbsent "missing": _readFile already failed; kept for the type
-			return this._failure(root, "workspaceConfigFile", workspace.file, { kind: "absent" });
-		}
+		const config = this._typed(root, root, "workspaceConfigFile", workspace.values);
+		if (!config.ok) return config;
+		const rules = this._typed(root, root, "workspaceRulesFile", workspace.values);
+		if (!rules.ok) return rules;
+		if (config.value === undefined) return this._failure(root, "workspaceConfigFile", config.file, { kind: "absent" });
 
-		// 2. Projects: direct sub-directories of projects/ holding a .pj/
-		const markers = ReferentialHelpers.markers();
-		const projectsDir = path.join(root, markers.projects);
+		// 2. Scope project: its instances, then each one
+		const instances = this._instances(root, "project");
+		if (!instances.ok) return instances;
+
 		const projects: WSCReferentialProject[] = [];
-		const unmanaged: string[] = [];
-
-		if (fs.exists(projectsDir)) {
-			const kind = ReferentialChecks.exists("dir", fs.isDirectory(projectsDir) ? "directory" : "file");
-			if (!kind.ok) return this._failure(root, "projectsDir", projectsDir, kind.problem);
-
-			const names = fs.readDir(projectsDir)
-				.filter((name) => fs.isDirectory(path.join(projectsDir, name)))
-				.sort();
-
-			for (const name of names) {
-				const projectDir = path.join(projectsDir, name);
-				if (!fs.exists(path.join(projectDir, markers.project))) {
-					unmanaged.push(projectDir);
-					continue;
-				}
-
-				const project = this._readProject(root, projectDir, name, files);
-				if (!project.ok) return project;
-				projects.push(project.project);
-			}
+		for (const dir of instances.dirs) {
+			const project = this._readProject(root, dir, files);
+			if (!project.ok) return project;
+			projects.push(project.project);
 		}
 
 		return {
@@ -124,15 +122,15 @@ export class ReferentialManager {
 			referential: {
 				root,
 				files,
-				contents: { workspaceConfigFile: workspace.value },
+				contents: this._contents("workspace", workspace.values),
 				workspace: {
-					file: workspace.file,
-					config: workspace.value,
-					rules: this._rules(workspaceRules.file, workspaceRules.value)
+					file: config.file,
+					config: config.value,
+					rules: this._rules(rules.file, rules.value)
 				},
-				projectsDir,
+				projectsDir: instances.base,
 				projects,
-				unmanaged
+				unmanaged: instances.unmanaged
 			}
 		};
 	}
@@ -147,14 +145,13 @@ export class ReferentialManager {
 	public newWorkspace(root: string): ReferentialNewResult {
 		const { path } = this._ctx.providers;
 		const workspaceRoot = path.resolve(root);
-		const fileLine = this._line("workspaceConfigFile");
 		const config: WSCWorkspaceConfig = {
 			version: WSC_WORKSPACE_CONFIG_VERSION,
 			name: path.basename(workspaceRoot),
 			features: []
 		};
 
-		const checked = this._checkProps(fileLine, { ...config }, config.name);
+		const checked = this._checkProps("workspaceConfigFile", { ...config }, config.name);
 		if (!checked.ok) {
 			return { ok: false, event: "workspaceInitInvalidName", value: config.name, problem: checked.problem };
 		}
@@ -166,11 +163,11 @@ export class ReferentialManager {
 				files: [],
 				contents: { workspaceConfigFile: config },
 				workspace: {
-					file: this._absolute(workspaceRoot, "workspaceConfigFile"),
+					file: this._absolute(workspaceRoot, BaseReferential.lines.workspaceConfigFile.path),
 					config,
-					rules: this._rules(this._absolute(workspaceRoot, "workspaceRulesFile"), undefined)
+					rules: this._rules(this._absolute(workspaceRoot, BaseReferential.lines.workspaceRulesFile.path), undefined)
 				},
-				projectsDir: path.join(workspaceRoot, ReferentialHelpers.markers().projects),
+				projectsDir: this._absolute(workspaceRoot, BaseReferential.lines[ReferentialScopes.project.base.line].path),
 				projects: [],
 				unmanaged: []
 			}
@@ -178,18 +175,61 @@ export class ReferentialManager {
 	}
 
 	/**
-	 * Project scope: .pj/project.json, then .pj/rules.json; the project
-	 * directory name is the one its name must equal (equalsDirName).
+	 * The instances of a scope based on the children of a dir line: each
+	 * direct sub-directory holding the marker of the scope; the others are unmanaged.
+	 * The base itself is a dir line of the workspace: absent = no instance,
+	 * another kind on disk = its line fails.
 	 */
-	private _readProject(root: string, projectDir: string, dirName: string, files: WSCReferentialFile[]): { ok: true; project: WSCReferentialProject } | ReferentialFailure {
-		const config = this._readFile("projectConfigFile", root, projectDir, dirName, files);
-		if (!config.ok) return config;
-		const rules = this._readFile("projectRulesFile", root, projectDir, dirName, files);
-		if (!rules.ok) return rules;
-		if (config.value === undefined) {
-			// whenAbsent "missing": _readFile already failed; kept for the type
-			return this._failure(root, "projectConfigFile", config.file, { kind: "absent" });
+	private _instances(root: string, scope: "project"): { ok: true; base: string; dirs: string[]; unmanaged: string[] } | ReferentialFailure {
+		const { fs, path } = this._ctx.providers;
+		const spec = ReferentialScopes[scope];
+		const base = this._absolute(root, BaseReferential.lines[spec.base.line].path);
+		const marker = BaseReferential.lines[spec.marker].path;
+
+		if (!fs.exists(base)) return { ok: true, base, dirs: [], unmanaged: [] };
+		const kind = ReferentialChecks.exists("dir", fs.isDirectory(base) ? "directory" : "file");
+		if (!kind.ok) return this._failure(root, spec.base.line, base, kind.problem);
+
+		const dirs: string[] = [];
+		const unmanaged: string[] = [];
+		const names = fs.readDir(base).filter((name) => fs.isDirectory(path.join(base, name))).sort();
+		for (const name of names) {
+			const dir = path.join(base, name);
+			if (fs.exists(this._absolute(dir, marker))) dirs.push(dir);
+			else unmanaged.push(dir);
 		}
+		return { ok: true, base, dirs, unmanaged };
+	}
+
+	/**
+	 * One instance of a scope: each model file of the scope (a file line
+	 * holding prop lines), in table order, read and checked by its lines.
+	 * The directory name of the instance is the one its name must equal (equalsDirName).
+	 */
+	private _readInstance(scope: ReferentialScopeId, root: string, base: string, files: WSCReferentialFile[]): { ok: true; values: InstanceValues } | ReferentialFailure {
+		const values: InstanceValues = {};
+		const dirName = this._ctx.providers.path.basename(base);
+
+		for (const line of ReferentialHelpers.pathLines(BaseReferential, scope)) {
+			if (line.type !== "file" || ReferentialHelpers.propsOf(BaseReferential, line.name).length === 0) continue;
+			const read = this._readFile(line, root, base, dirName, files);
+			if (!read.ok) return read;
+			values[line.name] = read.value;
+		}
+		return { ok: true, values };
+	}
+
+	/**
+	 * A project: its instance read, then turned into its types.
+	 */
+	private _readProject(root: string, projectDir: string, files: WSCReferentialFile[]): { ok: true; project: WSCReferentialProject } | ReferentialFailure {
+		const instance = this._readInstance("project", root, projectDir, files);
+		if (!instance.ok) return instance;
+		const config = this._typed(root, projectDir, "projectConfigFile", instance.values);
+		if (!config.ok) return config;
+		const rules = this._typed(root, projectDir, "projectRulesFile", instance.values);
+		if (!rules.ok) return rules;
+		if (config.value === undefined) return this._failure(root, "projectConfigFile", config.file, { kind: "absent" });
 
 		return {
 			ok: true,
@@ -211,28 +251,26 @@ export class ReferentialManager {
 	}
 
 	/**
-	 * Reads one model file, by its file line, from `scopeDir` (the workspace
-	 * root or a project directory), and records it in `files` (provenance).
+	 * Reads one model file of an instance, by its file line, and records it in
+	 * `files` (provenance).
 	 *
 	 * - absent: whenAbsent "missing" → failure; "empty" → value undefined (counts as empty),
-	 * - present: the checks of its file line, in order (exists, json), then its prop lines,
-	 *   then the schema turns it into its type.
+	 * - present: the checks of its file line, in order (exists, json), then its prop lines.
 	 */
-	private _readFile<Id extends ReferentialFileId>(
-		id: Id,
+	private _readFile(
+		line: Extract<ReferentialPathLine, { type: "file" }>,
 		root: string,
-		scopeDir: string,
+		base: string,
 		dirName: string,
 		files: WSCReferentialFile[]
-	): { ok: true; file: string; value: ReferentialFileValues[Id] | undefined } | ReferentialFailure {
-		const { fs, json, validator } = this._ctx.providers;
-		const line = this._line(id);
-		const file = this._absolute(scopeDir, id);
+	): { ok: true; value: unknown } | ReferentialFailure {
+		const { fs, json } = this._ctx.providers;
+		const file = this._absolute(base, line.path);
 
 		if (!fs.exists(file)) {
-			if (line.whenAbsent === "missing") return this._failure(root, id, file, { kind: "absent" });
-			files.push({ line: id, file, found: false });
-			return { ok: true, file, value: undefined };
+			if (line.whenAbsent === "missing") return this._failure(root, line.name, file, { kind: "absent" });
+			files.push({ line: line.name, file, found: false });
+			return { ok: true, value: undefined };
 		}
 
 		// The file line's own checks, in table order
@@ -241,15 +279,15 @@ export class ReferentialManager {
 			switch (check.kind) {
 				case "exists": {
 					const kind = ReferentialChecks.exists("file", fs.isDirectory(file) ? "directory" : "file");
-					if (!kind.ok) return this._failure(root, id, file, kind.problem);
+					if (!kind.ok) return this._failure(root, line.name, file, kind.problem);
 					break;
 				}
 				case "json": {
 					const read = json.parse(file);
-					if (!read.ok) return this._failure(root, id, file, { kind: "invalidJson" });
-					const keys = ReferentialHelpers.propsOf(BaseReferential, line).map((prop) => ReferentialHelpers.parse(prop.path).key);
+					if (!read.ok) return this._failure(root, line.name, file, { kind: "invalidJson" });
+					const keys = ReferentialHelpers.propsOf(BaseReferential, line.name).map((prop) => prop.key);
 					const shape = ReferentialChecks.json(read.value, keys);
-					if (!shape.ok) return this._failure(root, id, file, shape.problem);
+					if (!shape.ok) return this._failure(root, line.name, file, shape.problem);
 					parsed = read.value;
 					break;
 				}
@@ -259,18 +297,12 @@ export class ReferentialManager {
 		}
 
 		// Its prop lines, in table order
-		if (!isRecord(parsed)) return this._failure(root, id, file, { kind: "notObject" });
-		const props = this._checkProps(line, parsed, dirName);
+		if (!isRecord(parsed)) return this._failure(root, line.name, file, { kind: "notObject" });
+		const props = this._checkProps(line.name, parsed, dirName);
 		if (!props.ok) return this._failure(root, props.rule, file, props.problem, props.key);
 
-		// Its type (cannot fail once every line passed)
-		const typed = validator.validate(ReferentialManager._schemas[id], parsed);
-		if (!typed.ok) {
-			return this._failure(root, id, file, { kind: "tableIncomplete", detail: typed.issues.map((issue) => issue.path).join(", ") });
-		}
-
-		files.push({ line: id, file, found: true });
-		return { ok: true, file, value: typed.value };
+		files.push({ line: line.name, file, found: true });
+		return { ok: true, value: parsed };
 	}
 
 	/**
@@ -278,25 +310,58 @@ export class ReferentialManager {
 	 * then each check in order. The first failure: its line, key and problem.
 	 */
 	private _checkProps(
-		fileLine: ReferentialLine,
+		fileName: string,
 		value: Readonly<Record<string, unknown>>,
 		dirName: string
 	): { ok: true } | { ok: false; rule: string; key: string; problem: ReferentialProblem } {
-		for (const prop of ReferentialHelpers.propsOf(BaseReferential, fileLine)) {
-			const key = ReferentialHelpers.parse(prop.path).key;
-			const found = value[key];
+		for (const prop of ReferentialHelpers.propsOf(BaseReferential, fileName)) {
+			const found = value[prop.key];
 
 			if (found === undefined) {
-				if (prop.whenAbsent === "missing") return { ok: false, rule: prop.name, key, problem: { kind: "absent" } };
+				if (prop.whenAbsent === "missing") return { ok: false, rule: prop.name, key: prop.key, problem: { kind: "absent" } };
 				continue;
 			}
 
 			for (const check of prop.check) {
 				const result = ReferentialChecks.prop(check, found, { dirName, file: value });
-				if (!result.ok) return { ok: false, rule: prop.name, key, problem: result.problem };
+				if (!result.ok) return { ok: false, rule: prop.name, key: prop.key, problem: result.problem };
 			}
 		}
 		return { ok: true };
+	}
+
+	/**
+	 * A checked model file turned into its type (its schema cannot fail once
+	 * every line passed; if it does, a line is missing in the table).
+	 */
+	private _typed<Id extends ReferentialFileId>(
+		root: string,
+		base: string,
+		id: Id,
+		values: InstanceValues
+	): { ok: true; file: string; value: ReferentialFileValues[Id] | undefined } | ReferentialFailure {
+		const file = this._absolute(base, BaseReferential.lines[id].path);
+		const value = values[id];
+		if (value === undefined) return { ok: true, file, value: undefined };
+
+		const typed = this._ctx.providers.validator.validate(ReferentialManager._schemas[id], value);
+		if (!typed.ok) {
+			return this._failure(root, id, file, { kind: "tableIncomplete", detail: typed.issues.map((issue) => issue.path).join(", ") });
+		}
+		return { ok: true, file, value: typed.value };
+	}
+
+	/**
+	 * What WSC writes for each managed file of an instance, by file line name:
+	 * the value read (the next phases compare the disk to it by meaning).
+	 */
+	private _contents(scope: ReferentialScopeId, values: InstanceValues): Record<string, unknown> {
+		const contents: Record<string, unknown> = {};
+		for (const line of ReferentialHelpers.pathLines(BaseReferential, scope)) {
+			const value = values[line.name];
+			if (line.type === "file" && line.managed && value !== undefined) contents[line.name] = value;
+		}
+		return contents;
 	}
 
 	/**
@@ -330,14 +395,9 @@ export class ReferentialManager {
 		};
 	}
 
-	/** A file line of the base table, with its name. */
-	private _line(id: ReferentialFileId): ReferentialLine {
-		return { name: id, ...BaseReferential.lines[id] };
-	}
-
-	/** Absolute path of a file line, from the directory of its scope. */
-	private _absolute(scopeDir: string, id: ReferentialFileId): string {
-		return this._ctx.providers.path.join(scopeDir, ReferentialHelpers.parse(BaseReferential.lines[id].path).relative);
+	/** Absolute path of a line path (relative to the base of its scope; a trailing "/" dropped). */
+	private _absolute(base: string, relative: string): string {
+		return this._ctx.providers.path.join(base, relative.replace(/\/$/, ""));
 	}
 
 	/**

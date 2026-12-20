@@ -68,7 +68,7 @@ export type WSCWantedResource =
 
 /**
  * Activation: which tables are active for this referential, and which of
- * their lines are compared to the disk. Produced by the phase activation
+ * their path lines the next phases look for on disk. Produced by the phase activation
  * (ActivationManager, pure), read by the state phase (what to probe) and
  * the wanted phase (what to build).
  */

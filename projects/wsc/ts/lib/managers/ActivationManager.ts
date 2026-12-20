@@ -3,15 +3,15 @@ import { ReferentialHelpers } from "@helpers";
 import { ReferentialTable, WSCActivation, WSCActiveLine, WSCReferential } from "@types";
 
 /**
- * Phase "activation": which tables are active for the referential, and which
- * of their lines the next phases compare to the disk (state probes them,
- * wanted builds them, plan compares them). Pure: never touches the machine,
- * never checks a line.
+ * Phase "activation": chooses the active tables for the referential and,
+ * among their lines, the path lines the next phases will look for on disk
+ * (state probes them, wanted builds them, plan compares them). It does not
+ * look at the disk and checks no line: it only selects.
  *
  * Active today: the table of the WSC base only, always. Ecosystems, languages
  * and opt-in features will add their own tables here, read from the referential.
- * Compared to the disk today: the dir and file lines of the workspace scope;
- * the project scope ones come with T2.
+ * Selected today: the path lines of the scope workspace (relative to the
+ * workspace root); the scope project comes with T2.
  */
 export class ActivationManager {
 	private constructor() { }
@@ -28,19 +28,8 @@ export class ActivationManager {
 		const tables: ReferentialTable[] = [BaseReferential];
 		return {
 			declarers: tables.map((table) => table.component),
-			lines: tables.flatMap((table) => this._diskLines(table))
+			lines: tables.flatMap((table) => ReferentialHelpers.pathLines(table, "workspace")
+				.map((line): WSCActiveLine => ({ declarer: table.component, line, path: line.path })))
 		};
-	}
-
-	/** The dir and file lines of the workspace scope of a table, with their path relative to the root. */
-	private _diskLines(table: ReferentialTable): WSCActiveLine[] {
-		const active: WSCActiveLine[] = [];
-		for (const line of ReferentialHelpers.lines(table)) {
-			if (line.type === "prop") continue;
-			const parts = ReferentialHelpers.parse(line.path);
-			if (parts.scope !== "workspace") continue;
-			active.push({ declarer: table.component, line, path: parts.relative });
-		}
-		return active;
 	}
 }

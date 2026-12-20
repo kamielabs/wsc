@@ -11,7 +11,7 @@ import type { TextRef, WSCActivation, WSCPlan, WSCState, WSCWanted } from "@type
 export class WorkspacesHelpers {
 	private constructor() { }
 
-	/** debug: which tables are active, how many of their lines are compared to the disk. */
+	/** debug: which tables are active, how many of their path lines the next phases look for. */
 	public static activationDebug(activation: WSCActivation): TextRef[] {
 		return [{
 			key: "runActivation",

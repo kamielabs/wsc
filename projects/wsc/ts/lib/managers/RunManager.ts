@@ -122,7 +122,7 @@ export class RunManager {
 	}
 
 	/**
-	 * Phase activation: the active tables, and their lines compared to the disk (pure).
+	 * Phase activation: the active tables, and their path lines for the next phases (pure, no disk).
 	 */
 	public async setActivation(): Promise<WSCStep> {
 		const run = this._enter("activation", "referential");

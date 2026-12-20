@@ -43,7 +43,7 @@ export const WSC_TEXTS = {
 
 	// Run phases: decisions in debug, what each phase produced in trace
 	runReferentialNew: "Phase referential: new workspace \"{name}\" in {root} (in memory, nothing written)",
-	runActivation: "Phase activation: active table(s) {declarers}, {count} line(s) compared to the disk",
+	runActivation: "Phase activation: active table(s) {declarers}, {count} path line(s) for the next phases",
 	runReferentialCurrent: "Phase referential: workspace \"{name}\" from {file} (read once for the target, used as is)",
 	runState: "Phase state: {root} holds {count} entr(y/ies) ({entries})",
 	runStateNoEntry: "Phase state: {root} holds 0 entr(y/ies) (none)",
@@ -70,7 +70,7 @@ export const WSC_TEXTS = {
 	applyFailed: "  ✘ {path}: {detail}",
 	applyNotAttempted: "  - {path} (not attempted)",
 	// Check (info)
-	checkHeader: "Check of workspace \"{name}\" in {root}: {count} line(s) of the referential compared to the disk",
+	checkHeader: "Check of workspace \"{name}\" in {root}: {count} path line(s) of the referential",
 	checkResourceOk: "  ✔ {path}   {rule}: {kind}, nature {nature}, as WSC wants it",
 	checkResourceDevOk: "  ✔ {path}   {rule}: {kind}, nature {nature}, present, content written by the dev (its lines passed at the referential read)",
 	checkResourceAbsentEmpty: "  ∅ {path}   {rule}: {kind}, nature {nature}, absent, counts as empty (nothing to check)",

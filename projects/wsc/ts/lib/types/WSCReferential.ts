@@ -18,12 +18,19 @@ import type {
 /** What a line manages: a directory, a file, or a key of a JSON file. */
 export type ReferentialLineType = "dir" | "file" | "prop";
 
+/** Where a line applies (@data ReferentialScopes). */
+export type ReferentialScopeId = "workspace" | "project";
+
 /**
- * Where it lives. `<root>` = the workspace root, `<project>` = each project directory.
- * A directory ends with "/"; a prop is its file + "#key" (".ws/wsc.json#name").
- * The scope (workspace or project) is read from the prefix.
+ * One scope (@data ReferentialScopes): its base directory, and its marker
+ * (the name of a dir line of the scope: an instance is a base holding it).
+ * - base target: the workspace the command runs on,
+ * - base childrenOf: each direct sub-directory of the dir line `line`.
  */
-export type ReferentialPath = `<root>/${string}` | `<project>/${string}`;
+export type ReferentialScopeSpec<LineName extends string = string> = {
+	base: { kind: "target" } | { kind: "childrenOf"; line: LineName };
+	marker: LineName;
+};
 
 /**
  * Closed lists a `memberOf` check names (resolved in one place: ReferentialChecks.memberOf).
@@ -75,11 +82,16 @@ export type ReferentialCheck =
 /**
  * One line of a referential table, without its name (the name is its key in the table).
  *
- * Example (real, from the base table):
- * workspaceConfigName: { type: "prop", path: "<root>/.ws/wsc.json#name", managed: true, nature: "config",
- *   whenAbsent: "missing", check: [{ kind: "pattern", pattern: "workspaceName", on: "value" }, { kind: "equalsDirName" }],
- *   severity: "error", overridable: false }
+ * Examples (real, from the base table):
+ * workspaceConfigFile: { scope: "workspace", type: "file", path: ".ws/wsc.json", managed: true, nature: "config",
+ *   whenAbsent: "missing", check: [{ kind: "exists" }, { kind: "json" }], severity: "error", overridable: false }
+ * workspaceConfigName: { scope: "workspace", type: "prop", file: "workspaceConfigFile", key: "name", managed: true,
+ *   nature: "config", whenAbsent: "missing", check: [{ kind: "pattern", pattern: "workspaceName", on: "value" },
+ *   { kind: "equalsDirName" }], severity: "error", overridable: false }
  *
+ * - scope       where it applies (@data ReferentialScopes)
+ * - path        dir/file: relative to the base of the scope, "/" separated, a dir ends with "/"
+ * - file, key   prop: the name of its file line, and the JSON key
  * - managed     true: WSC writes it; false: WSC reads and checks it, the dev writes it
  * - nature      what it is (config = versioned, local = this machine only...)
  * - whenAbsent  missing: absence is a gap; empty: absence = empty content, never a gap
@@ -87,9 +99,8 @@ export type ReferentialCheck =
  * - severity    severity of a gap
  * - overridable false: severity frozen, rules.json cannot name it
  */
-export type ReferentialLineSpec = {
-	type: ReferentialLineType;
-	path: ReferentialPath;
+export type ReferentialLineSpec = ReferentialLineWhere & {
+	scope: ReferentialScopeId;
 	managed: boolean;
 	nature: Nature;
 	whenAbsent: WhenAbsent;
@@ -98,8 +109,20 @@ export type ReferentialLineSpec = {
 	overridable: boolean;
 };
 
+/** What a line is and where it is: on disk (dir, file) or a key of a file line (prop). */
+export type ReferentialLineWhere =
+	| { type: "dir"; path: string }
+	| { type: "file"; path: string }
+	| { type: "prop"; file: string; key: string };
+
 /** A line with its name: the line id, and the rule id. */
 export type ReferentialLine = ReferentialLineSpec & { name: string };
+
+/** A line that names a path (dir or file, relative to the base of its scope): not a prop. */
+export type ReferentialPathLine = Extract<ReferentialLine, { type: "dir" | "file" }>;
+
+/** A prop line, with its file line and key. */
+export type ReferentialPropLine = Extract<ReferentialLine, { type: "prop" }>;
 
 /**
  * A component's table: the component guarantees every line of it.
@@ -108,16 +131,6 @@ export type ReferentialLine = ReferentialLineSpec & { name: string };
 export type ReferentialTable = {
 	component: WSCDeclarer;
 	lines: Readonly<Record<string, ReferentialLineSpec>>;
-};
-
-/**
- * A path of the table, split: scope (from the prefix), the path relative to
- * the root of that scope (".ws/wsc.json", ".ws/"), the key of a prop ("name"; "" otherwise).
- */
-export type ReferentialPathParts = {
-	scope: "workspace" | "project";
-	relative: string;
-	key: string;
 };
 
 /**
@@ -152,7 +165,7 @@ export type ReferentialCheckContext = {
 	file: Readonly<Record<string, unknown>>;
 };
 
-/** The model files the referential phase reads: the file lines of the base table it reads. */
+/** The model files the app uses typed (their file lines in the base table). */
 export type ReferentialFileId = "workspaceConfigFile" | "workspaceRulesFile" | "projectConfigFile" | "projectRulesFile";
 
 /**
@@ -161,7 +174,7 @@ export type ReferentialFileId = "workspaceConfigFile" | "workspaceRulesFile" | "
  */
 export type WSCReferentialFile = {
 	/** The file line of the table. */
-	line: ReferentialFileId;
+	line: string;
 	/** Absolute path. */
 	file: string;
 	found: boolean;

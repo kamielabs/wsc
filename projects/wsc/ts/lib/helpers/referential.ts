@@ -5,6 +5,7 @@ import {
 	ProjectConceptIds,
 	ProjectFeatures,
 	ReferentialPatterns,
+	ReferentialScopes,
 	ReferentialTables,
 	RuleSeverities,
 	WorkspaceFeatures
@@ -15,11 +16,12 @@ import type {
 	ReferentialCheckContext,
 	ReferentialCheckOn,
 	ReferentialCheckResult,
+	ReferentialPathLine,
 	ReferentialLine,
 	ReferentialListId,
-	ReferentialPath,
-	ReferentialPathParts,
 	ReferentialProblem,
+	ReferentialPropLine,
+	ReferentialScopeId,
 	ReferentialTable,
 	TextRef,
 	WSCRealResource
@@ -40,33 +42,32 @@ export class ReferentialHelpers {
 	}
 
 	/**
-	 * Splits a path of the table:
-	 * "<root>/.ws/wsc.json#name" → { scope: "workspace", relative: ".ws/wsc.json", key: "name" },
-	 * "<project>/.pj/" → { scope: "project", relative: ".pj/", key: "" }.
+	 * The directories the code looks for, read from the table and its scopes (never written elsewhere):
+	 * - workspace: the marker of the scope workspace (".ws", line workspaceConfigDir),
+	 * - project: the marker of the scope project (".pj", line projectConfigDir),
+	 * - projects: the base of the scope project ("projects", line projectsDir).
 	 */
-	public static parse(path: ReferentialPath): ReferentialPathParts {
-		const workspace = "<root>/";
-		const scope = path.startsWith(workspace) ? "workspace" : "project";
-		const rest = path.slice(scope === "workspace" ? workspace.length : "<project>/".length);
-		const hash = rest.indexOf("#");
-		return hash === -1
-			? { scope, relative: rest, key: "" }
-			: { scope, relative: rest.slice(0, hash), key: rest.slice(hash + 1) };
+	public static markers(): { workspace: string; project: string; projects: string } {
+		const dir = (path: string) => path.replace(/\/$/, "");
+		const lines = BaseReferential.lines;
+		return {
+			workspace: dir(lines[ReferentialScopes.workspace.marker].path),
+			project: dir(lines[ReferentialScopes.project.marker].path),
+			projects: dir(lines[ReferentialScopes.project.base.line].path)
+		};
 	}
 
 	/**
-	 * The directories the code looks for, read from the base table (never written elsewhere):
-	 * - workspace: the workspace marker (".ws", line workspaceConfigDir),
-	 * - project: the project marker (".pj", line projectConfigDir),
-	 * - projects: the projects directory ("projects", line projectsDir).
+	 * The lines of a scope that name a path (dir or file), relative to the base
+	 * of the scope, in table order. It does not look at the disk: what is
+	 * checked, and whether the path must exist (whenAbsent), is in their columns.
 	 */
-	public static markers(): { workspace: string; project: string; projects: string } {
-		const dir = (path: ReferentialPath) => ReferentialHelpers.parse(path).relative.replace(/\/$/, "");
-		return {
-			workspace: dir(BaseReferential.lines.workspaceConfigDir.path),
-			project: dir(BaseReferential.lines.projectConfigDir.path),
-			projects: dir(BaseReferential.lines.projectsDir.path)
-		};
+	public static pathLines(table: ReferentialTable, scope: ReferentialScopeId): ReferentialPathLine[] {
+		const found: ReferentialPathLine[] = [];
+		for (const line of ReferentialHelpers.lines(table)) {
+			if (line.scope === scope && line.type !== "prop") found.push(line);
+		}
+		return found;
 	}
 
 	/**
@@ -92,16 +93,15 @@ export class ReferentialHelpers {
 	}
 
 	/**
-	 * The prop lines of a file line (same scope, same file), in table order:
-	 * the keys this file may hold.
+	 * The prop lines of a file line (their column `file` names it), in table
+	 * order: the keys this file may hold.
 	 */
-	public static propsOf(table: ReferentialTable, fileLine: ReferentialLine): ReferentialLine[] {
-		const file = ReferentialHelpers.parse(fileLine.path);
-		return ReferentialHelpers.lines(table).filter((line) => {
-			if (line.type !== "prop") return false;
-			const prop = ReferentialHelpers.parse(line.path);
-			return prop.scope === file.scope && prop.relative === file.relative;
-		});
+	public static propsOf(table: ReferentialTable, fileName: string): ReferentialPropLine[] {
+		const found: ReferentialPropLine[] = [];
+		for (const line of ReferentialHelpers.lines(table)) {
+			if (line.type === "prop" && line.file === fileName) found.push(line);
+		}
+		return found;
 	}
 }
 
