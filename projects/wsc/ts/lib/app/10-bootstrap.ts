@@ -1,10 +1,13 @@
-import { cliInstance } from "@cli";
-import { beforeActionHook } from "@cli/actions";
-import { setDevStageDefaults } from "@cli/defaults";
-import { globalOptionsHook } from "@cli/globals";
+import { cliInstance } from "@cli/init";
+import { beforeActionHook } from "@cli";
+import { globalOptionsHook } from "@cli";
 import { ConfigModule } from "@cli/modules/config";
 import { WorkspacesModule } from "@cli/modules/workspaces";
-import { devStageHook, releaseStageHook } from "@cli/stages";
+import {
+	devStageHook,
+	releaseStageHook,
+	setDevStageDefaults
+} from "@cli/stages";
 import { WSCApp } from "@app";
 
 export const cli = cliInstance(WSCApp);

@@ -1,4 +1,11 @@
-import { WSC_CHANNELS, WSC_EVENTS, WSC_GLOBALS, WSC_MODULES, WSC_SETTINGS, WSC_STAGES } from "@data/cli";
+import {
+	WSC_CHANNELS,
+	WSC_EVENTS,
+	WSC_GLOBALS,
+	WSC_MODULES,
+	WSC_SETTINGS,
+	WSC_STAGES
+} from "@cli/init";
 import { WSC_TEXTS } from "@data";
 import { CLI } from "@kamie-oss/core";
 import { WSCAppType } from "@types";

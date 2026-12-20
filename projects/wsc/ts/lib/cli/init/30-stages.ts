@@ -1,4 +1,9 @@
-import { devSandboxPath, GlobalConfigEnv, releaseStageConfigPath, wscConfigFileName } from "@data";
+import {
+	devSandboxPath,
+	GlobalConfigEnv,
+	releaseStageConfigPath,
+	wscConfigFileName
+} from "@data";
 import { CoreStagesShape } from "@kamie-oss/core";
 
 /**

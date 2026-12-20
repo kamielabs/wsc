@@ -3,7 +3,7 @@ import {
 	WSC_CONFIG_MODULE,
 	WSC_DAEMONS_MODULE,
 	WSC_WORKSPACES_MODULE
-} from "@data/cli/modules";
+} from "@cli/init/modules";
 
 /**
  * WSC modules and their actions, given to CLI.init(). One file per module in @data/cli/modules, merged here. Hooks are registered in @app 10-bootstrap.ts.

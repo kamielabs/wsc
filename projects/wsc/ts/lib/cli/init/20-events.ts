@@ -4,7 +4,7 @@ import {
 	WSC_RUN_EVENTS,
 	WSC_TARGET_EVENTS,
 	WSC_WORKSPACE_EVENTS
-} from "@data/cli/events";
+} from "@cli/init/events";
 import { CoreEventsShape } from "@kamie-oss/core";
 
 /**

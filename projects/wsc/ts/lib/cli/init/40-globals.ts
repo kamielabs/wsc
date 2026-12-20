@@ -2,7 +2,7 @@ import {
 	WSC_CONSOLE_GLOBALS,
 	WSC_LOG_GLOBALS,
 	WSC_WSC_GLOBALS
-} from "@data/cli/globals";
+} from "@cli/init/globals";
 import { CoreGlobalsShape } from "@kamie-oss/core";
 
 /**

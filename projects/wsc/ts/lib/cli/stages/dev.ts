@@ -1,5 +1,19 @@
 import { cli } from "@app";
+import {
+	devStageConfigPath,
+	wscConfigFileName
+} from "@data";
 import { globalConfigEntries } from "@helpers";
+
+export const setDevStageDefaults = () => {
+	cli.hooks().setBuiltinStageDefaults({
+		file: devStageConfigPath + wscConfigFileName,
+		options: {
+			lang: "en"
+		}
+	});
+}
+
 
 /**
  * Default (dev) stage: registers the global configuration file and its
