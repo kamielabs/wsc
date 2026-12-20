@@ -1,5 +1,12 @@
 import { CoreModulesShape } from "@kamie-oss/core";
 
+/* 
+ * NOTE: config module works by target scope , its not only core, it holds:
+ * - target [global]: WSC Core/Global settings,
+ * - target [workspace]: WSC current workspace settings,
+ * - target [project]: WSC current project settings
+ */
+
 /**
  * The config module and its actions.
  *

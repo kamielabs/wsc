@@ -1,3 +1,5 @@
+import { CoreTextsShape } from "@kamie-oss/core";
+
 /**
  * WSC standalone texts (English source).
  *
@@ -106,4 +108,4 @@ export const WSC_TEXTS = {
 	configSourceLanguage: "default of language {language}",
 	configSourceProjects: "{dir}/ (sub-directories holding {marker}/)",
 	configSourceUnmanaged: "{dir}/ (sub-directories without {marker}/: not projects)"
-} as const satisfies Record<string, string>;
+} as const satisfies CoreTextsShape;
