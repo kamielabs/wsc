@@ -107,12 +107,17 @@ export const WorkspacesInitAction = () => {
 			}
 		};
 
+		const consoleSettings = runtime.app.console.getSettings();
+		if (!consoleSettings.ok) {
+			return tools.message.throw(consoleSettings.event);
+		}
+
 		const result = await runtime.app.engines.reconcile.run({
 			change,
 			settings: {
 				dryRun: options["dry-run"] === true,
 				yes: runtime.app.data.yes,
-				quiet: runtime.app.data.config.console.quiet
+				quiet: consoleSettings.settings.quiet
 			}
 		}, reporter);
 

@@ -1,6 +1,6 @@
 import { cli } from "@app"
 import { ReferentialHelpers } from "@helpers";
-import { ConsoleManagerSettings, LoggerManagerSettings, TargetResolution, WSCRuleOverrides, WSCSandboxRequest } from "@types";
+import { ConsoleSettings, LoggerSettings, TargetResolution, WSCRuleOverrides, WSCSandboxRequest } from "@types";
 
 export const globalOptionsHook = () => {
 
@@ -9,20 +9,20 @@ export const globalOptionsHook = () => {
 
 		// Logger first: everything below, config errors included, is logged.
 		// Earlier events (stage, parsing) are replayed: those not yet dispatched on "log".
-		const logSettings: Required<LoggerManagerSettings> = {
+		// init: the logger is usable from here on (resolved global options, file resolved).
+		const logSettings: LoggerSettings = {
 			...options.log,
 			file: tools.paths.resolve(options.log.file)
 		};
 
-		runtime.app.data.config.log = logSettings;
-		runtime.app.logger.updateSettings(logSettings);
+		const writeLog = runtime.app.logger.init(logSettings);
 		if (logSettings.enabled) {
 			runtime.app.logger.onWriteFailed(async (failure) => {
 				await tools.message.warn("loggerWriteFailed", {
 					values: { file: failure.file, detail: failure.detail }
 				});
 			});
-			await tools.outputs.set(runtime.app.logger.write, {
+			await tools.outputs.set(writeLog, {
 				channel: "log",
 				scope: logSettings.scope,
 				level: logSettings.level,
@@ -40,13 +40,14 @@ export const globalOptionsHook = () => {
 		// action but the recovery ones (config reset, help, version).
 		runtime.app.data.config.invalid = config.ok ? undefined : config;
 
-		// Closed value sets (Core): level and displayMode are already typed and checked.
-		const consoleSettings: Required<ConsoleManagerSettings> = { ...options.console };
+		// Console: init with the resolved global options (closed value sets
+		// checked by Core: level and displayMode are already typed).
+		// The console is usable from here on.
+		const consoleSettings: ConsoleSettings = { ...options.console };
 
-		runtime.app.data.config.console = consoleSettings;
 		runtime.app.data.yes = options.wsc.yes;
-		runtime.app.console.updateSettings(consoleSettings);
-		await tools.outputs.set(runtime.app.console.print, {
+		const print = runtime.app.console.init(consoleSettings);
+		await tools.outputs.set(print, {
 			channel: "default",
 			scope: "app",
 			level: consoleSettings.level

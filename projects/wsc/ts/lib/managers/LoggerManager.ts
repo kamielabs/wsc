@@ -1,7 +1,6 @@
 import chalk from "chalk";
 import { format } from "node:util";
 import { LoggerManagerContext } from "@contexts";
-import { LoggerDefaultSettings } from "@data";
 import {
 	CoreEventKind,
 	CoreEventPhase,
@@ -11,7 +10,7 @@ import {
 	OutputListenerHandler,
 	RuntimeCoreEvent
 } from "@kamie-oss/core";
-import { LoggerManagerSettings, LoggerWriteFailedHandler, LoggerWriteFailure } from "@types";
+import { LoggerManagerState, LoggerSettings, LoggerWriteFailedHandler, LoggerWriteFailure } from "@types";
 
 /**
  * WSC logger.
@@ -23,38 +22,50 @@ import { LoggerManagerSettings, LoggerWriteFailedHandler, LoggerWriteFailure } f
  * Level and scope filtering are delegated to Core listener options.
  * On the first write failure the logger disables itself for the run and
  * reports the failure once through the registered handler.
+ *
+ * Created empty: unusable until init(settings), called by the globals hook
+ * with the resolved global options (like a Core brick before its phase).
  */
 export class LoggerManager {
 	// ---------------------------------------------------------------------
-	// 🧩 Class settings and instanciation init
+	// 🧩 State: created empty, usable only once init(settings) ran
 	// ---------------------------------------------------------------------
-	private _settings: Required<LoggerManagerSettings>;
+	private _state: LoggerManagerState = { initialized: false };
 	private _failure: LoggerWriteFailure | undefined;
 	private _onWriteFailed: LoggerWriteFailedHandler | undefined;
 
-	private constructor(private readonly _ctx: LoggerManagerContext) {
-		this._settings = {
-			...LoggerDefaultSettings,
-			..._ctx.settings
-		};
-	}
+	private constructor(private readonly _ctx: LoggerManagerContext) { }
 
 	public static create(ctx: LoggerManagerContext): LoggerManager {
 		return new LoggerManager(ctx);
 	}
 
+	/**
+	 * Same as create(): a test calls init() with its own settings.
+	 */
 	public static createTest(ctx: LoggerManagerContext): LoggerManager {
-		return new LoggerManager({
-			...ctx,
-			settings: {
-				colorMode: false,
-				...ctx.settings,
-			},
-		});
+		return new LoggerManager(ctx);
 	}
 
-	public updateSettings(settings: Required<LoggerManagerSettings>): void {
-		this._settings = settings;
+	/**
+	 * Initializes the logger with the settings resolved by the globals hook
+	 * (the defaults live in the global options only, @data logger.ts; file resolved).
+	 * Returns the output listener handler to register on the "log" channel:
+	 * there is no handler before init, so nothing can be written before it.
+	 */
+	public init(settings: LoggerSettings): OutputListenerHandler {
+		this._state = { initialized: true, settings };
+		return async (content: OutputContent): Promise<undefined> => await this._write(settings, content);
+	}
+
+	/**
+	 * The settings given to init(). Before init: the event loggerNotInitialized,
+	 * thrown by the caller (the logger is created but not usable yet).
+	 */
+	public getSettings(): { ok: true; settings: LoggerSettings } | { ok: false; event: "loggerNotInitialized" } {
+		return this._state.initialized
+			? { ok: true, settings: this._state.settings }
+			: { ok: false, event: "loggerNotInitialized" };
 	}
 
 	/**
@@ -68,23 +79,22 @@ export class LoggerManager {
 	// 🧩 Output listener
 	// ---------------------------------------------------------------------
 	/**
-	 * Core output listener handler: appends the rendered lines to the log
-	 * file. Always returns undefined: nothing is printed.
+	 * Core output listener handler (returned by init): appends the rendered
+	 * lines to the log file. Always returns undefined: nothing is printed.
 	 */
-	public readonly write: OutputListenerHandler = async (content: OutputContent): Promise<undefined> => {
+	private async _write(settings: LoggerSettings, content: OutputContent): Promise<undefined> {
 		if (this._failure !== undefined) {
 			return undefined;
 		}
 
-		const result = this._ctx.providers.logFile.append(this._settings.file, `${this._render(content)}\n`);
-
+		const result = this._ctx.providers.logFile.append(settings.file, `${this._render(settings, content)}\n`);
 		if (!result.ok) {
-			this._failure = { file: this._settings.file, detail: result.detail };
+			this._failure = { file: settings.file, detail: result.detail };
 			await this._onWriteFailed?.(this._failure);
 		}
 
 		return undefined;
-	};
+	}
 
 	// ---------------------------------------------------------------------
 	// 🧩 Rendering
@@ -97,17 +107,19 @@ export class LoggerManager {
 	 *
 	 * A multi-line body gets the same prefix on every line.
 	 */
-	private _render(content: OutputContent): string {
+	private _render(settings: LoggerSettings, content: OutputContent): string {
 		if ("kind" in content) {
 			return this._renderLines(
-				this._prefix(content.ts, content.level, CoreEventScope[content.scope], CoreEventPhase[content.phase]),
+				settings,
+				this._prefix(settings, content.ts, content.level, CoreEventScope[content.scope], CoreEventPhase[content.phase]),
 				this._eventBody(content),
 				content.level
 			);
 		}
 
 		return this._renderLines(
-			this._prefix(content.ts, content.level, "console", "-"),
+			settings,
+			this._prefix(settings, content.ts, content.level, "console", "-"),
 			this._value(content.content),
 			content.level
 		);
@@ -141,26 +153,26 @@ export class LoggerManager {
 		return format(value);
 	}
 
-	private _prefix(ts: number, level: CoreLevel, scope: string, phase: string): string {
+	private _prefix(settings: LoggerSettings, ts: number, level: CoreLevel, scope: string, phase: string): string {
 		const columns: string[] = [];
 
-		if (this._settings.showTS) columns.push(LoggerManager._localDateTime(ts));
-		if (this._settings.showLevel) columns.push(CoreLevel[level].toUpperCase().padEnd(7));
-		if (this._settings.showScope) columns.push(scope.padEnd(7));
-		if (this._settings.showPhase) columns.push(phase.toUpperCase().padEnd(10));
+		if (settings.showTS) columns.push(LoggerManager._localDateTime(ts));
+		if (settings.showLevel) columns.push(CoreLevel[level].toUpperCase().padEnd(7));
+		if (settings.showScope) columns.push(scope.padEnd(7));
+		if (settings.showPhase) columns.push(phase.toUpperCase().padEnd(10));
 
 		return columns.map((column) => `${column} `).join("");
 	}
 
-	private _renderLines(prefix: string, body: string, level: CoreLevel): string {
+	private _renderLines(settings: LoggerSettings, prefix: string, body: string, level: CoreLevel): string {
 		return body
 			.split("\n")
-			.map((line) => this._colorize(`${prefix}${line}`, level))
+			.map((line) => this._colorize(settings, `${prefix}${line}`, level))
 			.join("\n");
 	}
 
-	private _colorize(line: string, level: CoreLevel): string {
-		if (!this._settings.colorMode) return line;
+	private _colorize(settings: LoggerSettings, line: string, level: CoreLevel): string {
+		if (!settings.colorMode) return line;
 
 		switch (level) {
 			case CoreLevel.trace:

@@ -1,7 +1,6 @@
 // ⚙️ Auto-generated file — DO NOT EDIT
 
 export * from "./ApplyManagerContext";
-export * from "./ConsoleManagerContext";
 export * from "./GateManagerContext";
 export * from "./GlobalConfigManagerContext";
 export * from "./LoggerManagerContext";

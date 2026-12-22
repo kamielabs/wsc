@@ -1,9 +1,5 @@
 import { GlobalConfigManagerContext } from "@contexts";
 import {
-	ConsoleDefaultSettings,
-	LoggerDefaultSettings
-} from "@data";
-import {
 	ActivationManager,
 	ApplyManager,
 	ConsoleManager,
@@ -123,9 +119,7 @@ export const WSCApp: WSCAppType = {
 		yes: false,
 		config: {
 			globalFile: '',
-			global: [],
-			console: { ...ConsoleDefaultSettings },
-			log: { ...LoggerDefaultSettings }
+			global: []
 		}
 	}
 }

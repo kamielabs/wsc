@@ -16,12 +16,12 @@ import type {
 	ReferentialCheckContext,
 	ReferentialCheckOn,
 	ReferentialCheckResult,
-	ReferentialPathLine,
 	ReferentialLine,
+	ReferentialLineFilters,
+	ReferentialLineOfType,
+	ReferentialLineType,
 	ReferentialListId,
 	ReferentialProblem,
-	ReferentialPropLine,
-	ReferentialScopeId,
 	ReferentialTable,
 	TextRef,
 	WSCRealResource
@@ -58,16 +58,40 @@ export class ReferentialHelpers {
 	}
 
 	/**
-	 * The lines of a scope that name a path (dir or file), relative to the base
-	 * of the scope, in table order. It does not look at the disk: what is
-	 * checked, and whether the path must exist (whenAbsent), is in their columns.
+	 * The lines of a table that match every given filter, in table order
+	 * (@types ReferentialLineFilters: one criterion per filterable column, plus withProps).
+	 * The result is typed by `type`: `{ type: "file" }` gives file lines only.
+	 * It does not look at the disk: what is checked, and whether a path must
+	 * exist (whenAbsent), is in the columns of the lines it returns.
+	 *
+	 * Example, the model files of the scope project:
+	 * `getFilteredLines(BaseReferential, { scope: "project", type: "file", withProps: true })`.
 	 */
-	public static pathLines(table: ReferentialTable, scope: ReferentialScopeId): ReferentialPathLine[] {
-		const found: ReferentialPathLine[] = [];
-		for (const line of ReferentialHelpers.lines(table)) {
-			if (line.scope === scope && line.type !== "prop") found.push(line);
+	public static getFilteredLines<Type extends ReferentialLineType = ReferentialLineType>(
+		table: ReferentialTable,
+		filters: ReferentialLineFilters<Type> = {}
+	): ReferentialLineOfType<Type>[] {
+		const lines = ReferentialHelpers.lines(table);
+		const filesWithProps = new Set<string>();
+		for (const line of lines) {
+			if (line.type === "prop") filesWithProps.add(line.file);
 		}
-		return found;
+
+		const { type } = filters;
+		const types: readonly Type[] | undefined = type === undefined || Array.isArray(type) ? type : [type];
+		const hasType = (line: ReferentialLine): line is ReferentialLineOfType<Type> =>
+			types === undefined || types.some((wanted) => wanted === line.type);
+
+		return lines.filter((line) =>
+			(filters.scope === undefined || line.scope === filters.scope) &&
+			(filters.file === undefined || (line.type === "prop" && line.file === filters.file)) &&
+			(filters.managed === undefined || line.managed === filters.managed) &&
+			(filters.nature === undefined || line.nature === filters.nature) &&
+			(filters.whenAbsent === undefined || line.whenAbsent === filters.whenAbsent) &&
+			(filters.severity === undefined || line.severity === filters.severity) &&
+			(filters.overridable === undefined || line.overridable === filters.overridable) &&
+			(filters.withProps === undefined || (line.type === "file" && filesWithProps.has(line.name)) === filters.withProps)
+		).filter(hasType);
 	}
 
 	/**
@@ -92,17 +116,6 @@ export class ReferentialHelpers {
 		}
 	}
 
-	/**
-	 * The prop lines of a file line (their column `file` names it), in table
-	 * order: the keys this file may hold.
-	 */
-	public static propsOf(table: ReferentialTable, fileName: string): ReferentialPropLine[] {
-		const found: ReferentialPropLine[] = [];
-		for (const line of ReferentialHelpers.lines(table)) {
-			if (line.type === "prop" && line.file === fileName) found.push(line);
-		}
-		return found;
-	}
 }
 
 /**

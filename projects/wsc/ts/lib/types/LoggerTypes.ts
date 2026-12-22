@@ -41,3 +41,16 @@ export type LoggerWriteFailure = {
  * Called once, on the first log write failure.
  */
 export type LoggerWriteFailedHandler = (failure: LoggerWriteFailure) => Promise<void>;
+
+/**
+ * The settings LoggerManager.init() takes: every setting resolved
+ * (the global options, defaults included, @cli/init globals/log.ts; file resolved).
+ */
+export type LoggerSettings = Required<LoggerManagerSettings>;
+
+/**
+ * State of the LoggerManager: created empty, usable once init(settings) ran.
+ */
+export type LoggerManagerState =
+	| { initialized: false }
+	| { initialized: true; settings: LoggerSettings };

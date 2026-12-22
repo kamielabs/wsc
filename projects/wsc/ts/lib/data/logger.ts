@@ -1,5 +1,4 @@
 import type { CoreEventScopeLabel, OutputListenerLevel } from "@kamie-oss/core";
-import type { LoggerManagerSettings } from "@types";
 
 /**
  * Default log file (XDG state directory).
@@ -21,16 +20,15 @@ export const LogLevels = ["trace", "debug", "info"] as const satisfies readonly 
 export const LogScopes = ["app", "core"] as const satisfies readonly (keyof typeof CoreEventScopeLabel)[];
 
 /**
- * WSC logger settings used until the globals hook applies the resolved ones.
+ * Default value of each logger setting: used only by the global options
+ * (@cli/init globals/log.ts), the single place the defaults are applied.
+ * The LoggerManager has no defaults: it gets every setting from init().
  */
-export const LoggerDefaultSettings: Required<LoggerManagerSettings> = {
-	enabled: true,
-	level: "trace",
-	scope: "app",
-	file: defaultLogFile,
-	colorMode: false,
-	showTS: true,
-	showLevel: true,
-	showScope: true,
-	showPhase: true
-};
+export const defaultLogEnabled = true;
+export const defaultLogLevel = "trace" satisfies OutputListenerLevel;
+export const defaultLogScope = "app" satisfies keyof typeof CoreEventScopeLabel;
+export const defaultLogColors = false;
+export const defaultLogShowTimestamp = true;
+export const defaultLogShowLevel = true;
+export const defaultLogShowScope = true;
+export const defaultLogShowPhase = true;

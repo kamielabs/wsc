@@ -1,4 +1,4 @@
-import type { ReferentialPatternId, ReferentialScopeId, ReferentialScopeSpec, ReferentialTable } from "@types";
+import type { ReferentialFileId, ReferentialPatternId, ReferentialRulesFileId, ReferentialScopeId, ReferentialScopeSpec, ReferentialTable } from "@types";
 
 /**
  * Format versions of the referential files. Another version is reported as
@@ -44,7 +44,7 @@ export const ReferentialPatterns = {
  *
  * When each line is checked:
  * - the file lines holding prop lines (the model files) and their prop lines:
- *   phase referential, on each instance of their scope; the first failing line
+ *   phase referential, on each directory of their scope; the first failing line
  *   stops the run (the model is unusable: the activation phase reads it),
  * - dir and file lines of the workspace scope: phase plan, against the disk (findings).
  *
@@ -104,8 +104,9 @@ export const BaseReferential = {
 } as const satisfies ReferentialTable;
 
 /**
- * THE SCOPES: where the lines of a scope apply. An instance of a scope is a
- * base directory holding the marker of the scope (a dir line of that scope).
+ * THE SCOPES: where the lines of a scope apply. A scope directory (the
+ * workspace root, a project directory) is a base directory holding the marker
+ * of the scope (a dir line of that scope).
  *
  * | scope     | base                                          | marker             |
  * | --------- | --------------------------------------------- | ------------------ |
@@ -114,7 +115,7 @@ export const BaseReferential = {
  *
  * - base "target": the workspace the command runs on (found by its marker: TargetManager),
  * - base "childrenOf": each direct sub-directory of that dir line holding the marker;
- *   one without it is not an instance (listed as unmanaged).
+ *   one without it is not a scope directory (listed as unmanaged).
  *
  * A path of a line is relative to the base of its scope.
  */
@@ -122,6 +123,20 @@ export const ReferentialScopes = {
 	workspace: { base: { kind: "target" }, marker: "workspaceConfigDir" },
 	project: { base: { kind: "childrenOf", line: "projectsDir" }, marker: "projectConfigDir" }
 } as const satisfies Record<ReferentialScopeId, ReferentialScopeSpec<keyof typeof BaseReferential.lines>>;
+
+/**
+ * THE MODEL FILES OF EACH SCOPE: the file lines the app reads typed (their
+ * schema turns them into WSCWorkspaceConfig, WSCProjectConfig, WSCRulesConfig).
+ *
+ * - config: the model of the scope (.ws/wsc.json, .pj/project.json), always present
+ *   (whenAbsent "missing" in the table),
+ * - rules: the rule overrides of the scope (.ws/rules.json, .pj/rules.json),
+ *   absent = empty (whenAbsent "empty" in the table).
+ */
+export const ScopeModelFiles = {
+	workspace: { config: "workspaceConfigFile", rules: "workspaceRulesFile" },
+	project: { config: "projectConfigFile", rules: "projectRulesFile" }
+} as const satisfies Record<ReferentialScopeId, { config: ReferentialFileId; rules: ReferentialRulesFileId }>;
 
 /**
  * Every referential table WSC knows: ruleKnown looks a rule name up here.

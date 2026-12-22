@@ -1,7 +1,7 @@
 import type { ObserveEngine, ReconcileEngine } from "@engines"
 import { ConsoleManager, GlobalConfigManager, LoggerManager, ReferentialManager, RunManager, TargetManager } from "@managers"
 import type { PromptProvider } from "@providers/Prompt"
-import { ConsoleManagerSettings, GlobalConfigEntries, GlobalConfigFailure, LoggerManagerSettings, ReferentialFailure, WSCReferential, WSCTarget } from "@types"
+import { GlobalConfigEntries, GlobalConfigFailure, ReferentialFailure, WSCReferential, WSCTarget } from "@types"
 
 export type WSCAppType = {
 	console: ConsoleManager;
@@ -58,8 +58,6 @@ export type WSCAppType = {
 			 * Validation failure of the global configuration, when invalid.
 			 */
 			invalid?: GlobalConfigFailure | undefined;
-			console: Required<ConsoleManagerSettings>;
-			log: Required<LoggerManagerSettings>;
 		}
 	}
 }

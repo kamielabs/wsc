@@ -1,4 +1,15 @@
-import { defaultLogFile, GlobalConfigEnv } from "@data";
+import {
+	defaultLogColors,
+	defaultLogEnabled,
+	defaultLogFile,
+	defaultLogLevel,
+	defaultLogScope,
+	defaultLogShowLevel,
+	defaultLogShowPhase,
+	defaultLogShowScope,
+	defaultLogShowTimestamp,
+	GlobalConfigEnv
+} from "@data";
 import { CoreGlobalsShape } from "@kamie-oss/core";
 
 /**
@@ -10,7 +21,7 @@ export const WSC_LOG_GLOBALS = {
 	log: {
 		enabled: {
 			env: GlobalConfigEnv.logEnabled,
-			default: true,
+			default: defaultLogEnabled,
 			cli: [{
 				long: "log",
 				value: true
@@ -21,7 +32,7 @@ export const WSC_LOG_GLOBALS = {
 		},
 		level: {
 			env: GlobalConfigEnv.logLevel,
-			default: "trace",
+			default: defaultLogLevel,
 			cli: [{
 				long: "log-trace",
 				value: "trace"
@@ -35,7 +46,7 @@ export const WSC_LOG_GLOBALS = {
 		},
 		scope: {
 			env: GlobalConfigEnv.logScope,
-			default: "app",
+			default: defaultLogScope,
 			cli: [{
 				long: "log-app",
 				value: "app"
@@ -54,7 +65,7 @@ export const WSC_LOG_GLOBALS = {
 		},
 		colorMode: {
 			env: GlobalConfigEnv.logColors,
-			default: false,
+			default: defaultLogColors,
 			cli: [{
 				long: "log-colors",
 				value: true
@@ -65,7 +76,7 @@ export const WSC_LOG_GLOBALS = {
 		},
 		showTS: {
 			env: GlobalConfigEnv.logShowTimestamp,
-			default: true,
+			default: defaultLogShowTimestamp,
 			cli: [{
 				long: "log-show-timestamp",
 				aliases: ["log-show-ts"],
@@ -78,7 +89,7 @@ export const WSC_LOG_GLOBALS = {
 		},
 		showLevel: {
 			env: GlobalConfigEnv.logShowLevel,
-			default: true,
+			default: defaultLogShowLevel,
 			cli: [{
 				long: "log-show-level",
 				value: true
@@ -89,7 +100,7 @@ export const WSC_LOG_GLOBALS = {
 		},
 		showScope: {
 			env: GlobalConfigEnv.logShowScope,
-			default: true,
+			default: defaultLogShowScope,
 			cli: [{
 				long: "log-show-scope",
 				value: true
@@ -100,7 +111,7 @@ export const WSC_LOG_GLOBALS = {
 		},
 		showPhase: {
 			env: GlobalConfigEnv.logShowPhase,
-			default: true,
+			default: defaultLogShowPhase,
 			cli: [{
 				long: "log-show-phase",
 				value: true

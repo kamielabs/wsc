@@ -124,6 +124,32 @@ export type ReferentialPathLine = Extract<ReferentialLine, { type: "dir" | "file
 /** A prop line, with its file line and key. */
 export type ReferentialPropLine = Extract<ReferentialLine, { type: "prop" }>;
 
+/** The lines of one type (or of several types): what getFilteredLines returns for `type`. */
+export type ReferentialLineOfType<Type extends ReferentialLineType> = Extract<ReferentialLine, { type: Type }>;
+
+/**
+ * Filters of ReferentialHelpers.getFilteredLines: one optional criterion per
+ * filterable column of the table, plus withProps. Every criterion given must
+ * match (intersection); an absent criterion keeps every line.
+ *
+ * - scope, managed, nature, whenAbsent, severity, overridable: the column equals the value,
+ * - type: the column equals the value, or one of the values of a list,
+ * - file: prop lines whose column `file` names this file line (only prop lines have it),
+ * - withProps: true = the line holds prop lines (only a file line can: a "model file");
+ *   false = it holds none (every dir and prop line, and a file line without prop lines).
+ */
+export type ReferentialLineFilters<Type extends ReferentialLineType = ReferentialLineType> = {
+	scope?: ReferentialScopeId;
+	type?: Type | readonly Type[];
+	file?: string;
+	managed?: boolean;
+	nature?: Nature;
+	whenAbsent?: WhenAbsent;
+	severity?: ReferentialLineSpec["severity"];
+	overridable?: boolean;
+	withProps?: boolean;
+};
+
 /**
  * A component's table: the component guarantees every line of it.
  * "base" today; ts, lint... later, added by activation.
@@ -167,6 +193,9 @@ export type ReferentialCheckContext = {
 
 /** The model files the app uses typed (their file lines in the base table). */
 export type ReferentialFileId = "workspaceConfigFile" | "workspaceRulesFile" | "projectConfigFile" | "projectRulesFile";
+
+/** The rules files among them (@data ScopeModelFiles: rules of each scope). */
+export type ReferentialRulesFileId = Extract<ReferentialFileId, "workspaceRulesFile" | "projectRulesFile">;
 
 /**
  * A referential file as the read found it: provenance for `config show` and the traces.

@@ -13,5 +13,13 @@ export const WSC_LOGGER_EVENTS = {
 		kind: CoreEventKind.message,
 		scope: CoreEventScope.app,
 		template: "Log file could not be written, logging is disabled for this run: {file} ({detail})"
+	},
+	loggerNotInitialized: {
+		name: "logger.not.initialized",
+		phase: CoreEventPhase.runtime,
+		level: CoreLevel.error,
+		kind: CoreEventKind.message,
+		scope: CoreEventScope.app,
+		template: "The WSC logger is used before the globals hook initialized it"
 	}
 } as const satisfies CoreEventsShape;

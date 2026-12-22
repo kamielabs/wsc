@@ -44,3 +44,16 @@ export type ConsoleLevelStyle = {
  * Plain object rendered by the console (properties, tables).
  */
 export type ConsolePlainObject = Record<string, unknown>;
+
+/**
+ * The settings ConsoleManager.init() takes: every setting resolved
+ * (the global options, defaults included, @cli/init globals/console.ts).
+ */
+export type ConsoleSettings = Required<ConsoleManagerSettings>;
+
+/**
+ * State of the ConsoleManager: created empty, usable once init(settings) ran.
+ */
+export type ConsoleManagerState =
+	| { initialized: false }
+	| { initialized: true; settings: ConsoleSettings };

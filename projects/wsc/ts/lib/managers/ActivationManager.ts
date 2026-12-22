@@ -28,7 +28,7 @@ export class ActivationManager {
 		const tables: ReferentialTable[] = [BaseReferential];
 		return {
 			declarers: tables.map((table) => table.component),
-			lines: tables.flatMap((table) => ReferentialHelpers.pathLines(table, "workspace")
+			lines: tables.flatMap((table) => ReferentialHelpers.getFilteredLines(table, { scope: "workspace", type: ["dir", "file"] })
 				.map((line): WSCActiveLine => ({ declarer: table.component, line, path: line.path })))
 		};
 	}

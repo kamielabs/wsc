@@ -1,4 +1,13 @@
-import { GlobalConfigEnv } from "@data";
+import {
+	defaultConsoleColors,
+	defaultConsoleDisplayMode,
+	defaultConsoleLevel,
+	defaultConsoleQuiet,
+	defaultConsoleShowLevel,
+	defaultConsoleShowPhase,
+	defaultConsoleShowTimestamp,
+	GlobalConfigEnv
+} from "@data";
 import { CoreGlobalsShape } from "@kamie-oss/core";
 
 /**
@@ -10,7 +19,7 @@ export const WSC_CONSOLE_GLOBALS = {
 	console: {
 		level: {
 			env: GlobalConfigEnv.consoleLevel,
-			default: "info",
+			default: defaultConsoleLevel,
 			cli: [{
 				long: "trace",
 				short: "T",
@@ -27,7 +36,7 @@ export const WSC_CONSOLE_GLOBALS = {
 		},
 		quiet: {
 			env: GlobalConfigEnv.consoleQuiet,
-			default: false,
+			default: defaultConsoleQuiet,
 			cli: [{
 				long: "quiet",
 				short: "q",
@@ -36,7 +45,7 @@ export const WSC_CONSOLE_GLOBALS = {
 		},
 		showLevel: {
 			env: GlobalConfigEnv.consoleShowLevel,
-			default: false,
+			default: defaultConsoleShowLevel,
 			cli: [{
 				long: "show-level",
 				value: true
@@ -47,7 +56,7 @@ export const WSC_CONSOLE_GLOBALS = {
 		},
 		showTS: {
 			env: GlobalConfigEnv.consoleShowTimestamp,
-			default: false,
+			default: defaultConsoleShowTimestamp,
 			cli: [{
 				long: "show-timestamp",
 				aliases: ["show-ts"],
@@ -60,7 +69,7 @@ export const WSC_CONSOLE_GLOBALS = {
 		},
 		showPhase: {
 			env: GlobalConfigEnv.consoleShowPhase,
-			default: false,
+			default: defaultConsoleShowPhase,
 			cli: [{
 				long: "show-phase",
 				value: true
@@ -71,7 +80,7 @@ export const WSC_CONSOLE_GLOBALS = {
 		},
 		displayMode: {
 			env: GlobalConfigEnv.consoleDisplayMode,
-			default: "pretty",
+			default: defaultConsoleDisplayMode,
 			cli: [{
 				long: "pretty",
 				value: "pretty"
@@ -83,7 +92,7 @@ export const WSC_CONSOLE_GLOBALS = {
 		},
 		colorMode: {
 			env: GlobalConfigEnv.consoleColors,
-			default: true,
+			default: defaultConsoleColors,
 			cli: [{
 				long: "colors",
 				value: true

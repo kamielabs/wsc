@@ -1,7 +1,5 @@
 import chalk from "chalk";
 import { format } from "node:util";
-import { ConsoleManagerContext } from "@contexts";
-import { ConsoleDefaultSettings } from "@data";
 import {
 	CoreEventKind,
 	CoreEventPhase,
@@ -10,7 +8,7 @@ import {
 	OutputListenerHandler,
 	RuntimeCoreEvent
 } from "@kamie-oss/core";
-import { ConsoleLevelStyle, ConsoleManagerSettings, ConsolePlainObject, PrintableResult } from "@types";
+import { ConsoleLevelStyle, ConsoleManagerState, ConsolePlainObject, ConsoleSettings, PrintableResult } from "@types";
 
 /**
  * WSC console renderer.
@@ -21,72 +19,80 @@ import { ConsoleLevelStyle, ConsoleManagerSettings, ConsolePlainObject, Printabl
  *
  * Level and scope filtering are delegated to Core listener options.
  * The quiet setting suppresses every output.
+ *
+ * Created empty: unusable until init(settings), called by the globals hook
+ * with the resolved global options (like a Core brick before its phase).
  */
 export class ConsoleManager {
 	// ---------------------------------------------------------------------
-	// 🧩 Class settings and instanciation init
+	// 🧩 State: created empty, usable only once init(settings) ran
 	// ---------------------------------------------------------------------
-	private _settings: Required<ConsoleManagerSettings>;
+	private _state: ConsoleManagerState = { initialized: false };
 
-	private constructor(ctx: ConsoleManagerContext) {
-		this._settings = {
-			...ConsoleDefaultSettings,
-			...ctx.settings
-		};
+	private constructor() { }
+
+	public static create(): ConsoleManager {
+		return new ConsoleManager();
 	}
 
-	public static create(ctx: ConsoleManagerContext = {}): ConsoleManager {
-		return new ConsoleManager(ctx);
+	/**
+	 * Same as create(): a test calls init() with its own settings.
+	 */
+	public static createTest(): ConsoleManager {
+		return new ConsoleManager();
 	}
 
-	public static createTest(ctx: ConsoleManagerContext = {}): ConsoleManager {
-		return new ConsoleManager({
-			...ctx,
-			settings: {
-				colorMode: false,
-				displayMode: "raw",
-				showTS: false,
-				showLevel: false,
-				showPhase: false,
-				...ctx.settings,
-			},
-		});
+	/**
+	 * Initializes the console with the settings resolved by the globals hook
+	 * (the defaults live in the global options only, @data console.ts).
+	 * Returns the output listener handler to register on the "default" channel:
+	 * there is no handler before init, so nothing can print before it.
+	 */
+	public init(settings: ConsoleSettings): OutputListenerHandler {
+		this._state = { initialized: true, settings };
+		return (content: OutputContent): string | undefined => this._print(settings, content);
 	}
 
-	public updateSettings(settings: Required<ConsoleManagerSettings>): void {
-		this._settings = settings;
+	/**
+	 * The settings given to init(). Before init: the event consoleNotInitialized,
+	 * thrown by the caller (the console is created but not usable yet).
+	 */
+	public getSettings(): { ok: true; settings: ConsoleSettings } | { ok: false; event: "consoleNotInitialized" } {
+		return this._state.initialized
+			? { ok: true, settings: this._state.settings }
+			: { ok: false, event: "consoleNotInitialized" };
 	}
 
 	// ---------------------------------------------------------------------
 	// 🧩 Output listener
 	// ---------------------------------------------------------------------
 	/**
-	 * Core output listener handler.
+	 * Core output listener handler (returned by init).
 	 *
 	 * - Events are rendered with their optional prefix (time, level, phase).
 	 * - Console outputs are rendered according to their value type,
 	 *   with the optional time prefix on every line (unless prefix: false).
 	 * - Returns undefined when quiet: nothing is printed.
 	 */
-	public readonly print: OutputListenerHandler = (content: OutputContent): string | undefined => {
-		if (this._settings.quiet) {
+	private _print(settings: ConsoleSettings, content: OutputContent): string | undefined {
+		if (settings.quiet) {
 			return undefined;
 		}
 
 		if ("kind" in content) {
-			return this._renderEvent(content);
+			return this._renderEvent(settings, content);
 		}
 
 		// prefix: false (e.g. Core help and version): nothing prepended, neither icon nor time.
-		if (!content.prefix) return this._renderValue(content.content, content.level, false);
+		if (!content.prefix) return this._renderValue(settings, content.content, content.level, false);
 
-		const rendered = this._renderValue(content.content, content.level, true);
-		if (!this._settings.showTS) return rendered;
+		const rendered = this._renderValue(settings, content.content, content.level, true);
+		if (!settings.showTS) return rendered;
 
 		// Every line of a multi-line value (table, properties, JSON) gets the same time.
-		const time = `${this._colorize(ConsoleManager._localTime(content.ts), chalk.gray)} `;
+		const time = `${this._colorize(settings, ConsoleManager._localTime(content.ts), chalk.gray)} `;
 		return rendered.split("\n").map((line) => `${time}${line}`).join("\n");
-	};
+	}
 
 	// ---------------------------------------------------------------------
 	// 🧩 Events rendering
@@ -96,8 +102,8 @@ export class ConsoleManager {
 	 * [time] LEVEL PHASE name (label) [details]   (signal)
 	 * [time] LEVEL PHASE message                  (message)
 	 */
-	private _renderEvent(event: RuntimeCoreEvent<string>): string {
-		const prefix = this._formatEventPrefix(event);
+	private _renderEvent(settings: ConsoleSettings, event: RuntimeCoreEvent<string>): string {
+		const prefix = this._formatEventPrefix(settings, event);
 		let body: string;
 
 		if (event.kind === CoreEventKind.signal) {
@@ -108,13 +114,13 @@ export class ConsoleManager {
 			body = event.message;
 		}
 
-		return this._colorize(`${prefix}${body}`, this._levelStyle(event.level).color);
+		return this._colorize(settings, `${prefix}${body}`, this._levelStyle(event.level).color);
 	}
 
-	private _formatEventPrefix(event: RuntimeCoreEvent<string>): string {
-		const time = this._settings.showTS ? `${this._colorize(ConsoleManager._localTime(event.ts), chalk.gray)} ` : "";
-		const level = this._settings.showLevel ? `${this._pad(CoreLevel[event.level].toUpperCase(), 7)} ` : "";
-		const phase = this._settings.showPhase ? `${this._pad(CoreEventPhase[event.phase].toUpperCase(), 10)} ` : "";
+	private _formatEventPrefix(settings: ConsoleSettings, event: RuntimeCoreEvent<string>): string {
+		const time = settings.showTS ? `${this._colorize(settings, ConsoleManager._localTime(event.ts), chalk.gray)} ` : "";
+		const level = settings.showLevel ? `${this._pad(CoreLevel[event.level].toUpperCase(), 7)} ` : "";
+		const phase = settings.showPhase ? `${this._pad(CoreEventPhase[event.phase].toUpperCase(), 10)} ` : "";
 
 		return `${time}${level}${phase}`;
 	}
@@ -128,72 +134,72 @@ export class ConsoleManager {
 	 * - Arrays and plain objects: neutral block, no icon.
 	 * - Anything else: util.format().
 	 */
-	private _renderValue(value: unknown, level: CoreLevel, icon: boolean): string {
+	private _renderValue(settings: ConsoleSettings, value: unknown, level: CoreLevel, icon: boolean): string {
 		if (this._isPrintableResult(value)) {
 			if (value.success) {
-				return this._renderWithStyle(value.data, { icon: "✅", color: chalk.green }, icon);
+				return this._renderWithStyle(settings, value.data, { icon: "✅", color: chalk.green }, icon);
 			}
-			return this._renderWithStyle(value.data, this._levelStyle(CoreLevel.error), icon);
+			return this._renderWithStyle(settings, value.data, this._levelStyle(CoreLevel.error), icon);
 		}
 
-		return this._renderWithStyle(value, this._levelStyle(level), icon);
+		return this._renderWithStyle(settings, value, this._levelStyle(level), icon);
 	}
 
-	private _renderWithStyle(value: unknown, style: ConsoleLevelStyle, icon: boolean): string {
+	private _renderWithStyle(settings: ConsoleSettings, value: unknown, style: ConsoleLevelStyle, icon: boolean): string {
 		if (
 			typeof value === "string"
 			|| typeof value === "number"
 			|| typeof value === "boolean"
 			|| typeof value === "bigint"
 		) {
-			return this._colorize(icon ? `${style.icon} ${String(value)}` : String(value), style.color);
+			return this._colorize(settings, icon ? `${style.icon} ${String(value)}` : String(value), style.color);
 		}
 
 		if (Array.isArray(value) || this._isPlainObject(value)) {
-			return this._formatStructure(value);
+			return this._formatStructure(settings, value);
 		}
 
-		return this._colorize(format(value), style.color);
+		return this._colorize(settings, format(value), style.color);
 	}
 
 	/**
 	 * Structured data rendering according to displayMode.
 	 */
-	private _formatStructure(value: unknown[] | ConsolePlainObject): string {
-		if (this._settings.displayMode === "raw") {
+	private _formatStructure(settings: ConsoleSettings, value: unknown[] | ConsolePlainObject): string {
+		if (settings.displayMode === "raw") {
 			return this._stringify(value, 2);
 		}
 
 		if (Array.isArray(value)) {
 			if (value.length === 0) {
-				return this._colorize("(empty list)", chalk.gray);
+				return this._colorize(settings, "(empty list)", chalk.gray);
 			}
 			if (value.every((item) => this._isPlainObject(item))) {
-				return this._formatTable(value);
+				return this._formatTable(settings, value);
 			}
-			return this._pretty(value);
+			return this._pretty(settings, value);
 		}
 
 		if (Object.keys(value).length === 0) {
-			return this._colorize("(empty)", chalk.gray);
+			return this._colorize(settings, "(empty)", chalk.gray);
 		}
 
 		if (Object.values(value).every((entry) => !this._isStructure(entry))) {
-			return this._formatProperties(value);
+			return this._formatProperties(settings, value);
 		}
 
-		return this._pretty(value);
+		return this._pretty(settings, value);
 	}
 
 	/**
 	 * Flat object: aligned "key : value" lines.
 	 */
-	private _formatProperties(data: ConsolePlainObject): string {
+	private _formatProperties(settings: ConsoleSettings, data: ConsolePlainObject): string {
 		const entries = Object.entries(data);
 		const width = Math.max(...entries.map(([key]) => key.length));
 
 		return entries
-			.map(([key, value]) => `${this._colorize(key.padEnd(width), chalk.cyanBright)} : ${this._cell(value)}`)
+			.map(([key, value]) => `${this._colorize(settings, key.padEnd(width), chalk.cyanBright)} : ${this._cell(value)}`)
 			.join("\n");
 	}
 
@@ -201,17 +207,18 @@ export class ConsoleManager {
 	 * Array of plain objects: header, separator and aligned rows.
 	 * Columns are the union of keys, in order of first appearance.
 	 */
-	private _formatTable(rows: ConsolePlainObject[]): string {
+	private _formatTable(settings: ConsoleSettings, rows: ConsolePlainObject[]): string {
 		const headers = [...new Set(rows.flatMap((row) => Object.keys(row)))];
 		const widths = headers.map((header) =>
 			Math.max(header.length, ...rows.map((row) => this._cell(row[header]).length))
 		);
 
 		const headerLine = headers
-			.map((header, index) => this._colorize(header.padEnd(widths[index]!), chalk.cyanBright))
+			.map((header, index) => this._colorize(settings, header.padEnd(widths[index]!), chalk.cyanBright))
 			.join("  ");
 
 		const separator = this._colorize(
+			settings,
 			widths.map((width) => "─".repeat(width)).join("──"),
 			chalk.gray
 		);
@@ -226,46 +233,46 @@ export class ConsoleManager {
 	/**
 	 * Recursive human-readable rendering of nested structures.
 	 */
-	private _pretty(value: unknown, indent = 0): string {
+	private _pretty(settings: ConsoleSettings, value: unknown, indent = 0): string {
 		const pad = " ".repeat(indent * 2);
 
 		if (value === null) {
-			return this._colorize("null", chalk.gray);
+			return this._colorize(settings, "null", chalk.gray);
 		}
 
 		if (Array.isArray(value)) {
 			if (value.length === 0) {
-				return `${pad}${this._colorize("(empty list)", chalk.gray)}`;
+				return `${pad}${this._colorize(settings, "(empty list)", chalk.gray)}`;
 			}
 			return value
 				.map((item) => this._isStructure(item)
-					? this._pretty(item, indent + 1)
-					: `${pad}- ${this._prettyScalar(item)}`)
+					? this._pretty(settings, item, indent + 1)
+					: `${pad}- ${this._prettyScalar(settings, item)}`)
 				.join("\n");
 		}
 
 		if (this._isPlainObject(value)) {
 			return Object.entries(value)
 				.map(([key, entry]) => {
-					const formattedKey = this._colorize(key, chalk.cyanBright);
+					const formattedKey = this._colorize(settings, key, chalk.cyanBright);
 					if (this._isStructure(entry)) {
-						return `${pad}${formattedKey}:\n${this._pretty(entry, indent + 1)}`;
+						return `${pad}${formattedKey}:\n${this._pretty(settings, entry, indent + 1)}`;
 					}
-					return `${pad}${formattedKey}: ${this._prettyScalar(entry)}`;
+					return `${pad}${formattedKey}: ${this._prettyScalar(settings, entry)}`;
 				})
 				.join("\n");
 		}
 
-		return `${pad}${this._prettyScalar(value)}`;
+		return `${pad}${this._prettyScalar(settings, value)}`;
 	}
 
-	private _prettyScalar(value: unknown): string {
-		if (value === null) return this._colorize("null", chalk.gray);
-		if (typeof value === "string") return this._colorize(`"${value}"`, chalk.gray);
+	private _prettyScalar(settings: ConsoleSettings, value: unknown): string {
+		if (value === null) return this._colorize(settings, "null", chalk.gray);
+		if (typeof value === "string") return this._colorize(settings, `"${value}"`, chalk.gray);
 		if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") {
-			return this._colorize(String(value), chalk.magentaBright);
+			return this._colorize(settings, String(value), chalk.magentaBright);
 		}
-		return this._colorize(format(value), chalk.white);
+		return this._colorize(settings, format(value), chalk.white);
 	}
 
 	// ---------------------------------------------------------------------
@@ -293,9 +300,9 @@ export class ConsoleManager {
 	 *
 	 * Raw output must never contain terminal styling.
 	 */
-	private _canUseColors(): boolean {
-		return this._settings.colorMode === true
-			&& this._settings.displayMode === "pretty";
+	private _canUseColors(settings: ConsoleSettings): boolean {
+		return settings.colorMode === true
+			&& settings.displayMode === "pretty";
 	}
 
 	/**
@@ -308,8 +315,8 @@ export class ConsoleManager {
 		return `${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}.${String(date.getMilliseconds()).padStart(3, "0")}`;
 	}
 
-	private _colorize(value: string, color: (value: string) => string): string {
-		return this._canUseColors() ? color(value) : value;
+	private _colorize(settings: ConsoleSettings, value: string, color: (value: string) => string): string {
+		return this._canUseColors(settings) ? color(value) : value;
 	}
 
 	private _isPlainObject(value: unknown): value is ConsolePlainObject {
