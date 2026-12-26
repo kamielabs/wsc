@@ -24,7 +24,7 @@ export class ReconcileEngine {
 	public async run(request: WSCReconcileRequest, reporter: WSCReconcileReporter): Promise<WSCRunResult> {
 		const { run } = this._ctx.managers;
 
-		run.start({ path: "reconcile", change: request.change, settings: request.settings, reporter });
+		await run.start({ path: "reconcile", change: request.change, settings: request.settings, reporter });
 
 		if (await run.setReferential() === "stop") return run.result();
 		if (await run.setActivation() === "stop") return run.result();

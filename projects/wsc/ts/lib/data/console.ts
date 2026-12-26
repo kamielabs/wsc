@@ -24,3 +24,5 @@ export const defaultConsoleShowTimestamp = false;
 export const defaultConsoleShowPhase = false;
 export const defaultConsoleDisplayMode = "pretty" satisfies ConsoleDisplayMode;
 export const defaultConsoleColors = true;
+/** Pretty mode: longest line on which an object or a list is written whole; beyond, it opens (ConsoleManager._pretty). */
+export const defaultConsoleMaxWidth = 140;

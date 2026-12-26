@@ -8,24 +8,27 @@ import { CoreTextsShape } from "@kamie-oss/core";
  */
 export const WSC_TEXTS = {
 	// Globals: working directory and target resolution
-	// debug = one line per decision WSC takes and why; trace = every read, probe and intermediate value.
-	workingDirectoryProcess: "WSC working directory: {path} (process cwd)",
-	workingDirectorySandbox: "WSC working directory: {path} (sandbox)",
-	targetRequest: "Target request: {target}",
-	targetLookup: "Target lookup: {path}",
-	targetResolvedGlobal: "Target resolved: [global]",
-	targetResolvedWorkspace: "Target resolved: [workspace] {workspace}",
-	targetResolvedProject: "Target resolved: [project] {project} (workspace: {workspace})",
+	// debug = every step WSC goes through, in order: one opening line per step ("Startup …", "Phase …"),
+	// then its outcome, indented. trace = the detail inside each step: the methods and their objects
+	// (DiagnosticsService), no text but the "trace…" ones below.
+	startupConfig: "Startup: global configuration, read and checked",
+	startupConfigValid: "  valid: {file}",
+	startupConfigInvalid: "  invalid: {file} (only config reset, help and version can run)",
+	startupWorkingDirectory: "Startup: working directory, where WSC runs",
+	workingDirectoryProcess: "  {path} (process cwd)",
+	workingDirectorySandbox: "  {path} (sandbox)",
+	startupTarget: "Startup: target, what the command works on (asked: {target})",
+	startupTargetProject: "Startup: target, what the command works on (asked: project {project})",
+	targetResolvedGlobal: "  resolved: [global]",
+	targetResolvedWorkspace: "  resolved: [workspace] {workspace}",
+	targetResolvedProject: "  resolved: [project] {project} (workspace: {workspace})",
 
 	// Referential (.ws/ and .pj/ files)
-	referentialRead: "Workspace \"{name}\" read from {file}: workspace features: {features}; {count} project(s) in {projectsDir}",
-	referentialProject: "Project \"{name}\" read from {file}: ecosystem {ecosystem}, language {language}, project features: {features}",
-	referentialConceptLanguage: "  {concept}@{project}: {value} (default of language {language})",
-	referentialConceptProject: "  {concept}@{project}: {value} (overridden in {file})",
-	referentialRules: "Rule overrides in {file}: {severities} severity override(s)",
-	referentialFileRead: "Referential file {file}: read, every entry of {entry} passed",
-	referentialFileAbsentEmpty: "Referential file {file}: absent, counts as empty (whenAbsent empty: no override)",
-	referentialUnmanaged: "Not a project (no {marker}/): {path}",
+	startupReferential: "Startup: referential, the files of {workspace} read and checked",
+	startupReferentialInvalid: "  invalid (only help and version can run)",
+	referentialRead: "  workspace \"{name}\" read from {file}: workspace features: {features}; {count} project(s) in {projectsDir}",
+	referentialProject: "  project \"{name}\" read from {file}: ecosystem {ecosystem}, language {language}, project features: {features}",
+	referentialUnmanaged: "  not a project (no {marker}/): {path}",
 	referentialNone: "none",
 	// Why an entry of the referential failed (one text per problem kind, @types ReferentialProblem)
 	problemAbsent: "missing (whenAbsent missing)",
@@ -51,22 +54,35 @@ export const WSC_TEXTS = {
 	tableCheckDuplicate: "the check {check} is declared more than once",
 	tableCheckMisplaced: "the check {check} does not apply to a {type}",
 
-	// Run phases: decisions in debug, what each phase produced in trace
-	runReferentialNew: "Phase referential: new workspace \"{name}\" in {root} (in memory, nothing written)",
-	runActivation: "Phase activation: active table(s) {declarers}, {count} directories and files for the next phases",
-	runReferentialCurrent: "Phase referential: workspace \"{name}\" from {file} (read once for the target, used as is)",
-	runState: "Phase state: {root} holds {count} entr(y/ies) ({entries})",
-	runStateNoEntry: "Phase state: {root} holds 0 entr(y/ies) (none)",
-	runStateProbeFound: "  {path}: found ({kind})",
-	runStateProbeMissing: "  {path}: not found on disk",
-	runWanted: "Phase wanted: {count} resource(s)",
-	runWantedResource: "  {path}: entry {rule}, {kind}, nature {nature}, when absent: {whenAbsent}, checks: {checks}, declared by {declarer}",
-	runPlan: "Phase plan: {findings} finding(s), {operations} operation(s), {absentEmpty} absent counted as empty, {ignored} ignored",
-	runPlanAbsentEmpty: "  {path}: absent, counts as empty (whenAbsent empty): no finding, nothing created",
-	runGate: "Phase gate: confirmed by {by}; lock: {lock}",
-	runGateByYes: "--yes",
-	runGateByUser: "the user",
-	runLockMarker: "exclusive creation of {path} (first operation: a concurrent init fails on it)",
+	// Run phases (debug): the opening line of each phase (RunManager._enter, @data RunPhaseTexts)…
+	phaseReferential: "Phase {position}/{total} referential: the model of the workspace",
+	phaseActivation: "Phase {position}/{total} activation: the tables that apply, and the paths they declare",
+	phaseState: "Phase {position}/{total} state: what the disk holds at these paths",
+	phaseWanted: "Phase {position}/{total} wanted: what the disk should hold at these paths",
+	phasePlan: "Phase {position}/{total} plan: the gaps between wanted and state, and the operations that close them",
+	phaseGate: "Phase {position}/{total} gate: the green light before anything is written",
+	phaseApply: "Phase {position}/{total} apply: the operations, one by one",
+	// …then its outcome
+	runReferentialNew: "  new workspace \"{name}\" in {root} (in memory, nothing written)",
+	runReferentialCurrent: "  workspace \"{name}\" from {file} (read at startup, used as is)",
+	runActivation: "  active table(s) {declarers}: {count} directories and files",
+	runState: "  {found} found, {absent} absent",
+	runWanted: "  {count} directories and files wanted, {projects} project(s) known",
+	runPlan: "  {findings} gap(s), {operations} operation(s), {absentEmpty} absent that count as empty",
+	runGateDryRun: "  dry run: stops here, nothing is written",
+	runGateByYes: "  confirmed by --yes; lock: exclusive creation of {path} (first operation: a concurrent init fails on it)",
+	runGateByUser: "  confirmed by the user; lock: exclusive creation of {path} (first operation: a concurrent init fails on it)",
+	runGateCannotAsk: "  a confirmation is needed and nobody can be asked (quiet console or no interactive terminal)",
+	runGateDeclined: "  declined by the user",
+	runApply: "  {done} done, {failed} failed, {notAttempted} not attempted",
+
+	// Specific actions of a method (trace): only what the traced objects do not say
+	traceFileAbsentEmpty: "{file} is absent: counts as empty",
+	traceKeyAbsentEmpty: "{entry} is absent: counts as empty",
+	traceCheck: "check {check} of {entry}",
+	traceCompareContent: "compare the content of {path} by meaning (JSON)",
+	traceNoGap: "{path}: no gap",
+	traceAskUser: "ask the user",
 
 	// Plan and apply (info)
 	planWorkspaceInit: "Plan for workspace \"{name}\" in {root}",

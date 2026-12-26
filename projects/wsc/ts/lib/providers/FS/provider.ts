@@ -13,7 +13,7 @@ import type { FsWriteResult } from "@providers/FS";
  * - Create directories.
  * - Set permissions.
  *
- * Checked writes (createDirectory, writeFile) never throw: they return
+ * Checked writes (createDirectory, createFile, writeFile) never throw: they return
  * the failure, for the engine ledger (done / not done / not attempted).
  *
  * Design principles:
@@ -76,6 +76,12 @@ export interface FsProvider {
 	 * already exists. The parent directory must exist. Never throws.
 	 */
 	createDirectory(path: string): FsWriteResult;
+
+	/**
+	 * Creates one UTF-8 text file, exclusively: fails with "exists" when the
+	 * path already exists. The parent directory must exist. Never throws.
+	 */
+	createFile(path: string, content: string): FsWriteResult;
 
 	/**
 	 * Writes a whole UTF-8 text file (created or replaced). The parent

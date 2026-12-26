@@ -2,6 +2,7 @@ import {
 	defaultConsoleColors,
 	defaultConsoleDisplayMode,
 	defaultConsoleLevel,
+	defaultConsoleMaxWidth,
 	defaultConsoleQuiet,
 	defaultConsoleShowLevel,
 	defaultConsoleShowPhase,
@@ -99,6 +100,15 @@ export const WSC_CONSOLE_GLOBALS = {
 			}, {
 				long: "no-colors",
 				value: false
+			}]
+		},
+		// Pretty mode only: raw is plain JSON, whatever the width
+		maxWidth: {
+			env: GlobalConfigEnv.consoleMaxWidth,
+			default: defaultConsoleMaxWidth,
+			cli: [{
+				long: "max-width",
+				valueHint: "<characters>"
 			}]
 		}
 	}

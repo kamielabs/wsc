@@ -19,6 +19,11 @@ export type ConsoleManagerSettings = {
 	showTS?: boolean;
 	showLevel?: boolean;
 	showPhase?: boolean;
+
+	/**
+	 * Pretty mode only: longest line on which an object or a list is written whole.
+	 */
+	maxWidth?: number;
 };
 
 /**

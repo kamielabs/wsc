@@ -25,6 +25,7 @@ import { PromptNodeProvider } from "@providers/Prompt";
 import { PathNodeProvider } from "@providers/Path";
 import { SystemNodeProvider } from "@providers/System";
 import { ZodValidatorProvider } from "@providers/Validator";
+import { DiagnosticsService } from "@services";
 import { WSCAppType } from "@types";
 
 const fs = FsNodeProvider.create();
@@ -42,25 +43,30 @@ const json = JSONFileNodeProvider.create({
 const system = SystemNodeProvider.create();
 const prompt = PromptNodeProvider.create();
 
+// Trace and debug for the managers, plugged by the globals hook once the console is usable
+const services = { diagnostics: DiagnosticsService.create() };
+
 const referential = ReferentialManager.create({
 	providers: {
 		fs,
 		path,
 		json,
 		validator
-	}
+	},
+	services
 });
 
 const run = RunManager.create({
 	managers: {
 		referential,
-		activation: ActivationManager.create(),
-		state: StateManager.create({ providers: { fs, path } }),
-		wanted: WantedManager.create(),
-		plan: PlanManager.create({ providers: { path, system } }),
-		gate: GateManager.create({ providers: { prompt } }),
-		apply: ApplyManager.create({ providers: { fs, path } })
-	}
+		activation: ActivationManager.create({ services }),
+		state: StateManager.create({ providers: { fs, path }, services }),
+		wanted: WantedManager.create({ services }),
+		plan: PlanManager.create({ providers: { path, system }, services }),
+		gate: GateManager.create({ providers: { prompt }, services }),
+		apply: ApplyManager.create({ providers: { fs, path }, services })
+	},
+	services
 });
 
 const console = ConsoleManager.create();
@@ -96,6 +102,7 @@ const globalCfgMgrCtx: GlobalConfigManagerContext = {
 export const WSCApp: WSCAppType = {
 	console,
 	logger,
+	diagnostics: services.diagnostics,
 	prompt,
 	config: {
 		global: GlobalConfigManager.create(globalCfgMgrCtx)
@@ -105,7 +112,8 @@ export const WSCApp: WSCAppType = {
 			fs,
 			path,
 			system
-		}
+		},
+		services
 	}),
 	referential,
 	run,

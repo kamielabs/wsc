@@ -1,5 +1,5 @@
 import { RunManagerContext } from "@contexts";
-import { RunPaths } from "@data";
+import { RunPaths, RunPhaseTexts } from "@data";
 import { deepFreeze, isRunAt } from "@helpers";
 import {
 	WSCReferential,
@@ -19,7 +19,7 @@ import {
  *   its place: `this._enter("state", "referential")` = phase state, allowed
  *   only right after phase referential, and only on a path that has it
  *   (@data RunPaths). Then it calls the phase manager, adds what it produced
- *   to the run draft (frozen) and reports it.
+ *   to the run draft (frozen). The phase manager itself traces what it does and gives back.
  * - The draft has one case per state (WSCRunDraft): reaching a state means
  *   every earlier fact exists, there is nothing to re-check.
  * - Any other order ends the run (runInvalidTransition): the order is
@@ -58,7 +58,8 @@ export class RunManager {
 	 * Starts a new run, at state "start": a new object, the previous run is dropped.
 	 * The request says its path (reconcile, observe), change and reporter.
 	 */
-	public start(request: WSCRunRequest): void {
+	public async start(request: WSCRunRequest): Promise<void> {
+		await this._ctx.services.diagnostics.trace.enter("RunManager.start", { path: request.path });
 		this._run = { request, draft: { phase: "start" } };
 	}
 
@@ -76,7 +77,7 @@ export class RunManager {
 	public result(): WSCRunResult {
 		const run = this._run;
 		if (run === undefined) {
-			return this._invalid("no run started");
+			return this._buildInvalidTransition("no run started");
 		}
 		if (run.ended !== undefined) {
 			return run.ended;
@@ -87,7 +88,7 @@ export class RunManager {
 		if (run.request.path === "observe" && isRunAt(run.draft, "plan")) {
 			return { status: "observed", referential: run.draft.referential, plan: run.draft.plan };
 		}
-		return this._invalid(`run not finished (state: ${run.draft.phase})`);
+		return this._buildInvalidTransition(`run not finished (state: ${run.draft.phase})`);
 	}
 
 	/* -------------------------------------------------------------------------- */
@@ -101,25 +102,30 @@ export class RunManager {
 	 * - observe: the referential already read for the target, as is.
 	 */
 	public async setReferential(): Promise<WSCStep> {
-		const run = this._enter("referential", "start");
+		const run = await this._enter("referential", "start");
 		if (run === undefined) return "stop";
 
 		let referential: WSCReferential;
 		if (run.request.path === "observe") {
 			referential = run.request.observed.referential;
+			await this._ctx.services.diagnostics.debug({
+				key: "runReferentialCurrent", values: { name: referential.workspace.config.name, file: referential.workspace.file }
+			});
 		} else {
 			const { change } = run.request;
-			const created = this._ctx.managers.referential.newWorkspace(change.root);
+			const created = await this._ctx.managers.referential.newWorkspace(change.root);
 			if (!created.ok) {
 				return this._end(created.event === "referentialTableInvalid"
 					? { status: "refused", phase: "referential", event: created.event, entry: created.entry, problem: created.problem }
 					: { status: "refused", phase: "referential", event: created.event, value: created.value, problem: created.problem });
 			}
 			referential = created.referential;
+			await this._ctx.services.diagnostics.debug({
+				key: "runReferentialNew", values: { name: referential.workspace.config.name, root: referential.root }
+			});
 		}
 
-		const draft = this._advance({ phase: "referential", referential });
-		await run.request.reporter.referential(draft.referential);
+		this._advance({ phase: "referential", referential });
 		return "continue";
 	}
 
@@ -127,15 +133,14 @@ export class RunManager {
 	 * Phase activation: the active tables, and their directories and files for the next phases (pure, no disk).
 	 */
 	public async setActivation(): Promise<WSCStep> {
-		const run = this._enter("activation", "referential");
+		const run = await this._enter("activation", "referential");
 		if (run === undefined) return "stop";
 
-		const draft = this._advance({
+		this._advance({
 			...run.draft,
 			phase: "activation",
-			activation: this._ctx.managers.activation.activation(run.draft.referential)
+			activation: await this._ctx.managers.activation.buildActivation(run.draft.referential)
 		});
-		await run.request.reporter.activation(draft.activation);
 		return "continue";
 	}
 
@@ -143,18 +148,14 @@ export class RunManager {
 	 * Phase state: what the disk holds at the declared paths.
 	 */
 	public async setState(): Promise<WSCStep> {
-		const run = this._enter("state", "activation");
+		const run = await this._enter("state", "activation");
 		if (run === undefined) return "stop";
 
-		const draft = this._advance({
+		this._advance({
 			...run.draft,
 			phase: "state",
-			state: this._ctx.managers.state.read(
-				run.draft.referential.root,
-				run.draft.activation.entries.map((active) => active.pathFromWorkspace)
-			)
+			state: await this._ctx.managers.state.read(run.draft.referential.root, run.draft.activation.entries)
 		});
-		await run.request.reporter.state(draft.state);
 		return "continue";
 	}
 
@@ -162,15 +163,14 @@ export class RunManager {
 	 * Phase wanted: what the workspace must hold (pure).
 	 */
 	public async setWanted(): Promise<WSCStep> {
-		const run = this._enter("wanted", "state");
+		const run = await this._enter("wanted", "state");
 		if (run === undefined) return "stop";
 
-		const draft = this._advance({
+		this._advance({
 			...run.draft,
 			phase: "wanted",
-			wanted: this._ctx.managers.wanted.wanted(run.draft.referential, run.draft.activation, run.draft.state)
+			wanted: await this._ctx.managers.wanted.buildWanted(run.draft.referential, run.draft.activation)
 		});
-		await run.request.reporter.wanted(draft.wanted);
 		return "continue";
 	}
 
@@ -179,17 +179,17 @@ export class RunManager {
 	 * Reconcile path: an empty plan ends the run, nothing to confirm nor write.
 	 */
 	public async setPlan(): Promise<WSCStep> {
-		const run = this._enter("plan", "wanted");
+		const run = await this._enter("plan", "wanted");
 		if (run === undefined) return "stop";
 
 		const subject = run.request.path === "reconcile" ? run.request.change : run.request.observed;
-		const ready = this._ctx.managers.plan.plan(subject, run.draft.referential.workspace.rules, run.draft.state, run.draft.wanted);
+		const ready = await this._ctx.managers.plan.buildPlan(subject, run.draft.referential.workspace.rules, run.draft.state, run.draft.wanted);
 		if (!ready.ok) {
 			return this._end({ status: "refused", phase: "plan", event: ready.event, path: ready.path });
 		}
 
 		const draft = this._advance({ ...run.draft, phase: "plan", plan: ready });
-		await run.request.reporter.plan(draft.plan);
+		await run.request.reporter.plan(draft);
 
 		if (run.request.path === "reconcile" && draft.plan.operations.length === 0) {
 			return this._end({ status: "applied", referential: draft.referential, ledger: { done: [], notAttempted: [] } });
@@ -201,10 +201,10 @@ export class RunManager {
 	 * Phase gate: dry run, confirmation, lock.
 	 */
 	public async setGate(): Promise<WSCStep> {
-		const run = this._enter("gate", "plan");
+		const run = await this._enter("gate", "plan");
 		if (run === undefined) return "stop";
 		const { request } = run;
-		if (request.path !== "reconcile") return this._end(this._invalid("gate needs a reconcile request"));
+		if (request.path !== "reconcile") return this._end(this._buildInvalidTransition("gate needs a reconcile request"));
 
 		const green = await this._ctx.managers.gate.gate(request.change, request.settings, request.reporter.question(run.draft.plan));
 		if (!green.ok) {
@@ -213,8 +213,7 @@ export class RunManager {
 				: { status: "refused", phase: "gate", event: green.event });
 		}
 
-		const draft = this._advance({ ...run.draft, phase: "gate", gate: green });
-		await request.reporter.gate(draft.gate);
+		this._advance({ ...run.draft, phase: "gate", gate: green });
 		return "continue";
 	}
 
@@ -222,10 +221,10 @@ export class RunManager {
 	 * Phase apply: the only phase that writes.
 	 */
 	public async setApply(): Promise<WSCStep> {
-		const run = this._enter("apply", "gate");
+		const run = await this._enter("apply", "gate");
 		if (run === undefined) return "stop";
 		const { request } = run;
-		if (request.path !== "reconcile") return this._end(this._invalid("apply needs a reconcile request"));
+		if (request.path !== "reconcile") return this._end(this._buildInvalidTransition("apply needs a reconcile request"));
 
 		const ledger = await this._ctx.managers.apply.apply(run.draft.referential.root, run.draft.plan.operations, request.reporter.operation);
 		this._advance({ ...run.draft, phase: "apply", ledger });
@@ -240,11 +239,13 @@ export class RunManager {
 	 * Enters `phase`, allowed only when the run is at state `after`, not ended,
 	 * and `phase` belongs to its path. Otherwise the run ends (runInvalidTransition).
 	 * The returned draft is the one of state `after`: its facts exist.
+	 * Opens the phase in debug: every phase of a run appears there, whatever it finds.
 	 */
-	private _enter<S extends WSCRunState>(
+	private async _enter<S extends WSCRunState>(
 		phase: WSCRunPhase,
 		after: S
-	): { request: WSCRunRequest; draft: Extract<WSCRunDraft, { phase: S }> } | undefined {
+	): Promise<{ request: WSCRunRequest; draft: Extract<WSCRunDraft, { phase: S }> } | undefined> {
+		const { diagnostics } = this._ctx.services;
 		const run = this._run;
 		if (run === undefined || run.ended !== undefined) {
 			return undefined;
@@ -252,13 +253,20 @@ export class RunManager {
 
 		const path: readonly WSCRunPhase[] = RunPaths[run.request.path];
 		if (!path.includes(phase)) {
-			this._end(this._invalid(`${phase} is not a phase of path ${run.request.path}`));
+			this._end(this._buildInvalidTransition(`${phase} is not a phase of path ${run.request.path}`));
 			return undefined;
 		}
 
+		// First line of the phase, before any of its traces: it separates the phases
+		await diagnostics.debug({
+			key: RunPhaseTexts[phase],
+			values: { position: String(path.indexOf(phase) + 1), total: String(path.length) }
+		});
+		await diagnostics.trace.enter("RunManager._enter", { phase, after });
+
 		const draft = run.draft;
 		if (!isRunAt(draft, after)) {
-			this._end(this._invalid(`${phase} asked at state ${draft.phase}, it comes right after ${after}`));
+			this._end(this._buildInvalidTransition(`${phase} asked at state ${draft.phase}, it comes right after ${after}`));
 			return undefined;
 		}
 
@@ -283,7 +291,7 @@ export class RunManager {
 		return "stop";
 	}
 
-	private _invalid(detail: string): WSCRunResult {
+	private _buildInvalidTransition(detail: string): WSCRunResult {
 		return { status: "refused", phase: "run", event: "runInvalidTransition", value: detail };
 	}
 }

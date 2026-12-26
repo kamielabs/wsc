@@ -83,7 +83,7 @@ export type WSCWantedResource =
 /**
  * Activation: which tables are active for this referential, and which of
  * their directories and files the next phases look for on disk. Produced by the phase activation
- * (ActivationManager, pure), read by the state phase (what to probe) and
+ * (ActivationManager, pure), read by the state phase (what to read) and
  * the wanted phase (what to build).
  */
 export type WSCActivation = {
@@ -101,10 +101,11 @@ export type WSCWanted = {
 	root: string;
 	resources: WSCWantedResource[];
 	/**
-	 * Project directories, relative to the root ("projects/app/"): known, not
-	 * ignored; what they hold is checked by the project entries (T2).
+	 * Not wanted resources: the project directories the referential knows, relative to
+	 * the root ("projects/app/"). The plan does not list them as declared by nobody;
+	 * what they hold is checked by the project entries (T2).
 	 */
-	projects: string[];
+	knownProjectDirs: string[];
 };
 
 /* -------------------------------------------------------------------------- */
@@ -112,13 +113,14 @@ export type WSCWanted = {
 /* -------------------------------------------------------------------------- */
 
 /**
- * What the disk holds at a probed path.
+ * What the disk holds at the path of an active entry.
+ * notDirectory: something else than a directory (a file) where the entry declares a directory: its content is not read.
  */
 export type WSCRealResource =
 	| { path: string; found: false }
 	| { path: string; found: true; kind: "directory"; entries: string[] }
 	| { path: string; found: true; kind: "file"; content: string }
-	| { path: string; found: true; kind: "other" };
+	| { path: string; found: true; kind: "notDirectory" };
 
 /**
  * Real state of the workspace root, read once (phase state).
@@ -127,7 +129,7 @@ export type WSCState = {
 	root: string;
 	/** Entry names directly inside the root (an empty list = empty directory). */
 	rootEntries: string[];
-	/** Probed resources, in the order they were declared. */
+	/** What is at the path of each active entry, in the order of the entries. */
 	resources: WSCRealResource[];
 };
 
@@ -189,6 +191,7 @@ export type WSCPlanRefusalEvent =
 	| "workspaceInitForbiddenPath"
 	| "workspaceInitOutsideHome"
 	| "planResourceConflict"
+	| "planResourceNotRead"
 	| "planOrderImpossible";
 
 /**
@@ -287,6 +290,9 @@ export type WSCRunDraft =
 	| { phase: "gate"; referential: WSCReferential; activation: WSCActivation; state: WSCState; wanted: WSCWanted; plan: WSCPlanReady; gate: WSCGateGreen }
 	| { phase: "apply"; referential: WSCReferential; activation: WSCActivation; state: WSCState; wanted: WSCWanted; plan: WSCPlanReady; gate: WSCGateGreen; ledger: WSCLedger };
 
+/** The run once its plan is ready: the facts of every phase up to the plan. */
+export type WSCRunPlanned = Extract<WSCRunDraft, { phase: "plan" }>;
+
 /**
  * The states of a run: "start", then one per phase done.
  */
@@ -328,25 +334,20 @@ export type WSCReconcileRequest = {
 
 /**
  * What a run reports while it goes, phase by phase. Implemented by the
- * hook (console, i18n): managers never write text themselves.
- * Observe path: the five phases it has.
+ * hook (console, i18n): what the user sees. Trace and debug are not here: the
+ * managers print them themselves (DiagnosticsService).
  */
 export type WSCObserveReporter = {
-	referential(referential: WSCReferential): Promise<void>;
-	activation(activation: WSCActivation): Promise<void>;
-	state(state: WSCState): Promise<void>;
-	wanted(wanted: WSCWanted): Promise<void>;
-	/** Shows the plan (findings for a check, operations for a write). */
-	plan(plan: Extract<WSCPlan, { ok: true }>): Promise<void>;
+	/** Shows the plan (findings for a check, operations for a write), with the facts it comes from. */
+	plan(planned: WSCRunPlanned): Promise<void>;
 };
 
 /**
- * Reconcile path: the observe phases, then the gate question, the gate and each operation.
+ * Reconcile path: the plan, then the gate question and each operation.
  */
 export type WSCReconcileReporter = WSCObserveReporter & {
 	/** The confirmation question for this plan. */
 	question(plan: Extract<WSCPlan, { ok: true }>): string;
-	gate(gate: Extract<WSCGateResult, { ok: true }>): Promise<void>;
 	operation(result: WSCOperationResult): Promise<void>;
 };
 

@@ -1,11 +1,16 @@
 import type { ObserveEngine, ReconcileEngine } from "@engines"
 import { ConsoleManager, GlobalConfigManager, LoggerManager, ReferentialManager, RunManager, TargetManager } from "@managers"
 import type { PromptProvider } from "@providers/Prompt"
+import type { DiagnosticsService } from "@services"
 import { GlobalConfigEntries, GlobalConfigFailure, ReferentialFailure, ReferentialTableFailure, WSCReferential, WSCTarget } from "@types"
 
 export type WSCAppType = {
 	console: ConsoleManager;
 	logger: LoggerManager;
+	/**
+	 * Trace and debug of the managers: plugged once by the globals hook.
+	 */
+	diagnostics: DiagnosticsService;
 	/**
 	 * Terminal prompt, used only through the confirmChange helper.
 	 */

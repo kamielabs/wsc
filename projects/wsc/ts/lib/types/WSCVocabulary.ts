@@ -25,7 +25,7 @@ export type Feature = RequiredFeature | ProjectFeature | WorkspaceFeature;
 
 /**
  * What an entry (a path) is: decides whether the version control keeps it,
- * and the default severity of a gap (Natures, @data).
+ * and how bad it is when the exclusions say the opposite. Each one explained in @data Natures.
  */
 export type Nature =
 	| "source"

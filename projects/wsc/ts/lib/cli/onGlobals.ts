@@ -1,6 +1,6 @@
 import { cli } from "@app"
 import { ReferentialHelpers } from "@helpers";
-import { ConsoleSettings, LoggerSettings, TargetResolution, WSCRuleOverrides, WSCSandboxRequest } from "@types";
+import { ConsoleSettings, LoggerSettings, TargetResolution, WSCSandboxRequest } from "@types";
 
 export const globalOptionsHook = () => {
 
@@ -31,8 +31,9 @@ export const globalOptionsHook = () => {
 		}
 
 		// Global configuration: Core already read it, WSC validates the raw file strictly.
+		const configFile = tools.paths.resolve(runtime.app.data.config.globalFile);
 		const config = runtime.app.config.global.validate(
-			tools.paths.resolve(runtime.app.data.config.globalFile),
+			configFile,
 			runtime.stage.name,
 			runtime.bootstrap.envs
 		);
@@ -53,6 +54,26 @@ export const globalOptionsHook = () => {
 			level: consoleSettings.level
 		});
 
+		// The managers can trace and debug from here on (they never get the other levels nor the events).
+		runtime.app.diagnostics.init({
+			trace: (value) => tools.console.trace(value),
+			debug: (value) => tools.console.debug(value),
+			text: (text) => tools.i18n.text(text.key, { values: text.values })
+		});
+
+		// Core accepts any number for --max-width: same rule as config.env. An invalid configuration
+		// is handled later (before-action guard), it must not stop the recovery actions here.
+		const { maxWidth } = consoleSettings;
+		if (config.ok && (!Number.isInteger(maxWidth) || maxWidth < 1)) {
+			return tools.message.throw("optionNotPositiveInteger", { values: { option: "max-width", value: String(maxWidth) } });
+		}
+
+		// debug: every step from here on opens with a "Startup" line. The configuration was
+		// checked above, before the console: this is the first moment it can be told.
+		await tools.console.debug(tools.i18n.text("startupConfig"));
+		await tools.console.debug(tools.i18n.text(config.ok ? "startupConfigValid" : "startupConfigInvalid", { values: { file: configFile } }));
+		await tools.console.debug(tools.i18n.text("startupWorkingDirectory"));
+
 		// WSC working directory: the stage options become a sandbox request,
 		// TargetManager holds the whole rule (process cwd or sandbox path).
 		const sandboxPath = runtime.stage.options["sandboxPath"];
@@ -60,7 +81,7 @@ export const globalOptionsHook = () => {
 			? { enabled: true, path: typeof sandboxPath === "string" ? sandboxPath : "" }
 			: { enabled: false };
 
-		const workingDirectory = runtime.app.targets.workingDirectory(runtime.bootstrap.cwd, sandbox);
+		const workingDirectory = await runtime.app.targets.workingDirectory(runtime.bootstrap.cwd, sandbox);
 
 		if (!workingDirectory.ok) {
 			return workingDirectory.event === "sandboxInvalidPath"
@@ -74,10 +95,11 @@ export const globalOptionsHook = () => {
 			workingDirectory.sandboxed ? "workingDirectorySandbox" : "workingDirectoryProcess",
 			{ values: { path: cwd } }
 		));
-		await tools.console.trace(tools.i18n.text("targetRequest", { values: { target: options.wsc.target } }));
-
 		let resolution: TargetResolution;
 		const projectName = options.wsc.project;
+		await tools.console.debug(projectName === ""
+			? tools.i18n.text("startupTarget", { values: { target: options.wsc.target } })
+			: tools.i18n.text("startupTargetProject", { values: { project: projectName } }));
 		runtime.app.data.targetRequest = { target: options.wsc.target, project: projectName };
 
 		if (projectName !== "" && options.wsc.target !== "[auto]") {
@@ -87,12 +109,12 @@ export const globalOptionsHook = () => {
 		switch (options.wsc.target) {
 			case "[auto]": {
 				resolution = projectName === ""
-					? runtime.app.targets.detect(cwd)
-					: runtime.app.targets.enclosingWorkspace(cwd);
+					? await runtime.app.targets.detect(cwd)
+					: await runtime.app.targets.enclosingWorkspace(cwd);
 				break;
 			}
 			case "[workspace]": {
-				resolution = runtime.app.targets.enclosingWorkspace(cwd);
+				resolution = await runtime.app.targets.enclosingWorkspace(cwd);
 				break;
 			}
 			case "[global]": {
@@ -100,14 +122,11 @@ export const globalOptionsHook = () => {
 				break;
 			}
 			default: {
-				resolution = runtime.app.targets.force(tools.paths.resolve(options.wsc.target), cwd);
+				resolution = await runtime.app.targets.force(tools.paths.resolve(options.wsc.target), cwd);
 				break;
 			}
 		}
 
-		for (const dir of resolution.checked) {
-			await tools.console.trace(tools.i18n.text("targetLookup", { values: { path: dir } }));
-		}
 
 		if (!resolution.ok) {
 			return tools.message.throw(resolution.event, { values: { path: resolution.path } });
@@ -115,10 +134,7 @@ export const globalOptionsHook = () => {
 
 		// -p <name>: project of the enclosing workspace, projects/<name>.
 		if (projectName !== "" && resolution.target.target === "[workspace]") {
-			resolution = runtime.app.targets.project(resolution.target.workspace, projectName);
-			for (const dir of resolution.checked) {
-				await tools.console.trace(tools.i18n.text("targetLookup", { values: { path: dir } }));
-			}
+			resolution = await runtime.app.targets.project(resolution.target.workspace, projectName);
 			if (!resolution.ok) {
 				return tools.message.throw(resolution.event, { values: { path: resolution.path } });
 			}
@@ -151,8 +167,10 @@ export const globalOptionsHook = () => {
 			return;
 		}
 
-		const read = runtime.app.referential.read(workspace);
+		await tools.console.debug(tools.i18n.text("startupReferential", { values: { workspace } }));
+		const read = await runtime.app.referential.read(workspace);
 		if (!read.ok) {
+			await tools.console.debug(tools.i18n.text("startupReferentialInvalid"));
 			runtime.app.data.referentialInvalid = read;
 			return;
 		}
@@ -161,23 +179,6 @@ export const globalOptionsHook = () => {
 		runtime.app.data.referential = referential;
 		const none = tools.i18n.text("referentialNone");
 		const list = (items: readonly string[]) => items.length === 0 ? none : items.join(", ");
-		const traceRules = async (rules: WSCRuleOverrides) => {
-			if (!rules.found) return; // already traced: absent, counts as empty
-			await tools.console.trace(tools.i18n.text("referentialRules", {
-				values: {
-					file: rules.file,
-					severities: String(Object.values(rules.severities).flatMap((checks) => Object.keys(checks)).length)
-				}
-			}));
-		};
-
-		// trace: each file the read went through, found or absent (counts as empty)
-		for (const file of referential.files) {
-			await tools.console.trace(tools.i18n.text(file.found ? "referentialFileRead" : "referentialFileAbsentEmpty", {
-				values: { file: file.file, entry: file.entry }
-			}));
-		}
-
 		// debug: the workspace read (decision: this is the referential of the run), each project kept
 		await tools.console.debug(tools.i18n.text("referentialRead", {
 			values: {
@@ -188,7 +189,6 @@ export const globalOptionsHook = () => {
 				projectsDir: referential.projectsDir
 			}
 		}));
-		await traceRules(referential.workspace.rules);
 
 		for (const project of referential.projects) {
 			await tools.console.debug(tools.i18n.text("referentialProject", {
@@ -200,19 +200,6 @@ export const globalOptionsHook = () => {
 					features: list(project.config.features)
 				}
 			}));
-			// trace: intermediate values, each concept and where its value comes from
-			for (const part of project.parts) {
-				for (const [concept, value] of Object.entries(part.concepts)) {
-					await tools.console.trace(value.source === "language"
-						? tools.i18n.text("referentialConceptLanguage", {
-							values: { concept, project: project.name, value: value.value, language: part.language }
-						})
-						: tools.i18n.text("referentialConceptProject", {
-							values: { concept, project: project.name, value: value.value, file: project.file }
-						}));
-				}
-			}
-			await traceRules(project.rules);
 		}
 
 		for (const dir of referential.unmanaged) {

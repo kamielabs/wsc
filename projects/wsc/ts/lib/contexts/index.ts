@@ -1,5 +1,6 @@
 // ⚙️ Auto-generated file — DO NOT EDIT
 
+export * from "./ActivationManagerContext";
 export * from "./ApplyManagerContext";
 export * from "./GateManagerContext";
 export * from "./GlobalConfigManagerContext";
@@ -11,3 +12,4 @@ export * from "./ReferentialManagerContext";
 export * from "./RunManagerContext";
 export * from "./StateManagerContext";
 export * from "./TargetManagerContext";
+export * from "./WantedManagerContext";

@@ -24,7 +24,7 @@ export class ObserveEngine {
 	public async run(observed: WSCObserved, reporter: WSCObserveReporter): Promise<WSCRunResult> {
 		const { run } = this._ctx.managers;
 
-		run.start({ path: "observe", observed, reporter });
+		await run.start({ path: "observe", observed, reporter });
 
 		if (await run.setReferential() === "stop") return run.result();
 		if (await run.setActivation() === "stop") return run.result();

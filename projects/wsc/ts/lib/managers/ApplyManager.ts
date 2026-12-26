@@ -31,32 +31,44 @@ export class ApplyManager {
 		operations: readonly WSCOperation[],
 		onResult: (result: WSCOperationResult) => Promise<void>
 	): Promise<WSCLedger> {
+		const { diagnostics } = this._ctx.services;
+		const { trace } = diagnostics;
+		await trace.enter("ApplyManager.apply", { root, operations });
+
 		const done: WSCOperation[] = [];
 
 		for (const [index, operation] of operations.entries()) {
-			const written = this._run(root, operation);
+			const written = await this._runOperation(root, operation);
 
 			if (!written.ok) {
 				await onResult({ operation, ok: false, detail: written.detail });
-				return { done, failed: { operation, detail: written.detail }, notAttempted: operations.slice(index + 1) };
+				const notAttempted = operations.slice(index + 1);
+				await diagnostics.debug({ key: "runApply", values: { done: String(done.length), failed: "1", notAttempted: String(notAttempted.length) } });
+				return trace.result("ApplyManager.apply", { done, failed: { operation, detail: written.detail }, notAttempted });
 			}
 
 			done.push(operation);
 			await onResult({ operation, ok: true });
 		}
 
-		return { done, notAttempted: [] };
+		await diagnostics.debug({ key: "runApply", values: { done: String(done.length), failed: "0", notAttempted: "0" } });
+		return trace.result("ApplyManager.apply", { done, notAttempted: [] });
 	}
 
-	private _run(root: string, operation: WSCOperation): FsWriteResult {
+	/** One operation on the disk. A creation is exclusive: it fails when something is already there. */
+	private async _runOperation(root: string, operation: WSCOperation): Promise<FsWriteResult> {
 		const { fs, path } = this._ctx.providers;
+		const { trace } = this._ctx.services.diagnostics;
 		const target = path.join(root, operation.path);
+		await trace.enter("ApplyManager._runOperation", { kind: operation.kind, target });
 
 		switch (operation.kind) {
 			case "createDirectory":
-				return fs.createDirectory(target);
+				return trace.result("ApplyManager._runOperation", fs.createDirectory(target));
 			case "writeFile":
-				return fs.writeFile(target, operation.content);
+				return trace.result("ApplyManager._runOperation", operation.change === "create"
+					? fs.createFile(target, operation.content)
+					: fs.writeFile(target, operation.content));
 		}
 	}
 }

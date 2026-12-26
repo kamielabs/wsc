@@ -111,48 +111,51 @@ export class ReferentialManager {
 	 *
 	 * @param target - Absolute workspace root (the directory of the scope workspace).
 	 */
-	public read(target: string): ReferentialReadResult {
+	public async read(target: string): Promise<ReferentialReadResult> {
+		const { trace } = this._ctx.services.diagnostics;
+		await trace.enter("ReferentialManager.read", { target });
+
 		const workspaceRoot = this._ctx.providers.path.resolve(target);
 
 		// 1. The tables: what WSC knows, verified before reading anything with it
 		const tables = ReferentialHelpers.readEntries(Referentials);
-		if (!tables.ok) return tables;
+		if (!tables.ok) return trace.result("ReferentialManager.read", tables);
 		const { entries } = tables;
 
 		// 2. Scope workspace: its directory is the target
-		const workspace = this._readScopeModel(entries, "workspace", ScopeModelFiles.workspace, workspaceRoot, workspaceRoot);
-		if (!workspace.ok) return workspace;
+		const workspace = await this._readScopeModel(entries, "workspace", ScopeModelFiles.workspace, workspaceRoot, workspaceRoot);
+		if (!workspace.ok) return trace.result("ReferentialManager.read", workspace);
 
 		// 3. Scope project: its directories, then each one
-		const projectDirs = this._listProjectDirs(workspaceRoot);
-		if (!projectDirs.ok) return projectDirs;
+		const projectDirs = await this._listProjectDirs(workspaceRoot);
+		if (!projectDirs.ok) return trace.result("ReferentialManager.read", projectDirs);
 
 		const filesRead = [...workspace.filesRead];
 		const projects: WSCReferentialProject[] = [];
 		for (const projectDir of projectDirs.projectDirs) {
-			const project = this._readProject(entries, workspaceRoot, projectDir);
-			if (!project.ok) return project;
+			const project = await this._readProject(entries, workspaceRoot, projectDir);
+			if (!project.ok) return trace.result("ReferentialManager.read", project);
 			filesRead.push(...project.filesRead);
 			projects.push(project.project);
 		}
 
-		return {
+		return trace.result("ReferentialManager.read", {
 			ok: true,
 			referential: {
 				root: workspaceRoot,
 				entries,
 				files: filesRead,
-				contents: this._contents(entries, "workspace", workspace.values),
+				contents: this._buildContents(entries, "workspace", workspace.values),
 				workspace: {
 					file: workspace.config.file,
 					config: workspace.config.value,
-					rules: this._rules(workspace.rules.file, workspace.rules.value)
+					rules: this._buildRuleOverrides(workspace.rules.file, workspace.rules.value)
 				},
 				projectsDir: projectDirs.projectsDir,
 				projects,
 				unmanaged: projectDirs.unmanagedDirs
 			}
-		};
+		});
 	}
 
 	/**
@@ -162,9 +165,12 @@ export class ReferentialManager {
 	 * not a valid workspace name is refused). Nothing is written here:
 	 * writing .ws/wsc.json is an operation of the plan.
 	 */
-	public newWorkspace(root: string): ReferentialNewResult {
+	public async newWorkspace(root: string): Promise<ReferentialNewResult> {
+		const { trace } = this._ctx.services.diagnostics;
+		await trace.enter("ReferentialManager.newWorkspace", { root });
+
 		const tables = ReferentialHelpers.readEntries(Referentials);
-		if (!tables.ok) return tables;
+		if (!tables.ok) return trace.result("ReferentialManager.newWorkspace", tables);
 		const { entries } = tables;
 
 		const { path } = this._ctx.providers;
@@ -176,12 +182,12 @@ export class ReferentialManager {
 			features: []
 		};
 
-		const checked = this._checkKeys(entries, configFile, { ...config }, config.name);
+		const checked = await this._checkKeys(entries, configFile, { ...config }, config.name);
 		if (!checked.ok) {
-			return { ok: false, event: "workspaceInitInvalidName", value: config.name, problem: checked.problem };
+			return trace.result("ReferentialManager.newWorkspace", { ok: false, event: "workspaceInitInvalidName", value: config.name, problem: checked.problem });
 		}
 
-		return {
+		return trace.result("ReferentialManager.newWorkspace", {
 			ok: true,
 			referential: {
 				root: workspaceRoot,
@@ -191,13 +197,13 @@ export class ReferentialManager {
 				workspace: {
 					file: this._resolveEntryPath(workspaceRoot, BaseReferential.base[configFile].path),
 					config,
-					rules: this._rules(this._resolveEntryPath(workspaceRoot, BaseReferential.base[ScopeModelFiles.workspace.rules].path), undefined)
+					rules: this._buildRuleOverrides(this._resolveEntryPath(workspaceRoot, BaseReferential.base[ScopeModelFiles.workspace.rules].path), undefined)
 				},
 				projectsDir: this._resolveEntryPath(workspaceRoot, BaseReferential.base[ReferentialScopes.project.base.dir].path),
 				projects: [],
 				unmanaged: []
 			}
-		};
+		});
 	}
 
 	/**
@@ -207,7 +213,9 @@ export class ReferentialManager {
 	 * The projects directory itself is a dir entry of the workspace: absent = no
 	 * project, another kind on disk = its entry fails.
 	 */
-	private _listProjectDirs(workspaceRoot: string): { ok: true; projectsDir: string; projectDirs: string[]; unmanagedDirs: string[] } | ReferentialFailure {
+	private async _listProjectDirs(workspaceRoot: string): Promise<{ ok: true; projectsDir: string; projectDirs: string[]; unmanagedDirs: string[] } | ReferentialFailure> {
+		await this._ctx.services.diagnostics.trace.enter("ReferentialManager._listProjectDirs", { workspaceRoot });
+
 		const { fs, path } = this._ctx.providers;
 		const scope = ReferentialScopes.project;
 		const projectsDir = this._resolveEntryPath(workspaceRoot, BaseReferential.base[scope.base.dir].path);
@@ -215,7 +223,7 @@ export class ReferentialManager {
 
 		if (!fs.exists(projectsDir)) return { ok: true, projectsDir, projectDirs: [], unmanagedDirs: [] };
 		const kind = ReferentialChecks.exists("dir", fs.isDirectory(projectsDir) ? "directory" : "file");
-		if (!kind.ok) return this._failure(workspaceRoot, scope.base.dir, projectsDir, kind.problem);
+		if (!kind.ok) return this._buildFailure(workspaceRoot, scope.base.dir, projectsDir, kind.problem);
 
 		const projectDirs: string[] = [];
 		const unmanagedDirs: string[] = [];
@@ -237,19 +245,21 @@ export class ReferentialManager {
 	 *   (ScopeModelFiles.workspace or ScopeModelFiles.project): given by the caller so
 	 *   that the type of config follows the scope (WSCWorkspaceConfig, WSCProjectConfig).
 	 */
-	private _readScopeModel<ConfigId extends ReferentialFileId>(
+	private async _readScopeModel<ConfigId extends ReferentialFileId>(
 		entries: readonly ReferentialEntry[],
 		scope: ReferentialScopeId,
 		modelFileIds: { config: ConfigId; rules: ReferentialRulesFileId },
 		workspaceRoot: string,
 		scopeDir: string
-	): ScopeModelRead<ReferentialFileValues[ConfigId]> | ReferentialFailure {
-		const modelFiles = this._readModelFiles(entries, scope, workspaceRoot, scopeDir);
+	): Promise<ScopeModelRead<ReferentialFileValues[ConfigId]> | ReferentialFailure> {
+		await this._ctx.services.diagnostics.trace.enter("ReferentialManager._readScopeModel", { scope, scopeDir });
+
+		const modelFiles = await this._readModelFiles(entries, scope, workspaceRoot, scopeDir);
 		if (!modelFiles.ok) return modelFiles;
 
-		const config = this._validateRequiredFileSchema(workspaceRoot, scopeDir, modelFileIds.config, modelFiles.values);
+		const config = await this._validateRequiredFileSchema(workspaceRoot, scopeDir, modelFileIds.config, modelFiles.values);
 		if (!config.ok) return config;
-		const rules = this._validateFileSchema(workspaceRoot, scopeDir, modelFileIds.rules, modelFiles.values);
+		const rules = await this._validateFileSchema(workspaceRoot, scopeDir, modelFileIds.rules, modelFiles.values);
 		if (!rules.ok) return rules;
 
 		return {
@@ -267,13 +277,15 @@ export class ReferentialManager {
 	 * The directory name is the one a name must equal (equalsDirName).
 	 * Returns their values and every file read (provenance for the traces).
 	 */
-	private _readModelFiles(entries: readonly ReferentialEntry[], scope: ReferentialScopeId, workspaceRoot: string, scopeDir: string): { ok: true; values: ModelFileValues; filesRead: WSCReferentialFile[] } | ReferentialFailure {
+	private async _readModelFiles(entries: readonly ReferentialEntry[], scope: ReferentialScopeId, workspaceRoot: string, scopeDir: string): Promise<{ ok: true; values: ModelFileValues; filesRead: WSCReferentialFile[] } | ReferentialFailure> {
+		await this._ctx.services.diagnostics.trace.enter("ReferentialManager._readModelFiles", { scope, scopeDir });
+
 		const values: ModelFileValues = {};
 		const filesRead: WSCReferentialFile[] = [];
 		const dirName = this._ctx.providers.path.basename(scopeDir);
 
 		for (const entry of ReferentialHelpers.getFilteredEntries(entries, { declarer: "base", scope, type: "file", withKeys: true })) {
-			const read = this._readFile(entries, entry, workspaceRoot, scopeDir, dirName);
+			const read = await this._readFile(entries, entry, workspaceRoot, scopeDir, dirName);
 			if (!read.ok) return read;
 			values[entry.name] = read.value;
 			filesRead.push(read.fileRead);
@@ -284,8 +296,10 @@ export class ReferentialManager {
 	/**
 	 * A project: the model of its directory, then turned into its types.
 	 */
-	private _readProject(entries: readonly ReferentialEntry[], workspaceRoot: string, projectDir: string): { ok: true; project: WSCReferentialProject; filesRead: WSCReferentialFile[] } | ReferentialFailure {
-		const model = this._readScopeModel(entries, "project", ScopeModelFiles.project, workspaceRoot, projectDir);
+	private async _readProject(entries: readonly ReferentialEntry[], workspaceRoot: string, projectDir: string): Promise<{ ok: true; project: WSCReferentialProject; filesRead: WSCReferentialFile[] } | ReferentialFailure> {
+		await this._ctx.services.diagnostics.trace.enter("ReferentialManager._readProject", { projectDir });
+
+		const model = await this._readScopeModel(entries, "project", ScopeModelFiles.project, workspaceRoot, projectDir);
 		if (!model.ok) return model;
 		const config = model.config.value;
 
@@ -297,13 +311,13 @@ export class ReferentialManager {
 				path: projectDir,
 				file: model.config.file,
 				config,
-				rules: this._rules(model.rules.file, model.rules.value),
+				rules: this._buildRuleOverrides(model.rules.file, model.rules.value),
 				parts: [{
 					id: ProjectRootPart,
 					dir: projectDir,
 					ecosystem: config.ecosystem,
 					language: config.language,
-					concepts: this._concepts(config)
+					concepts: this._buildConcepts(config)
 				}]
 			}
 		};
@@ -316,43 +330,47 @@ export class ReferentialManager {
 	 * - present: the checks of its file entry, in order, then its key entries.
 	 * Returns the value and the file read (found or not).
 	 */
-	private _readFile(
+	private async _readFile(
 		entries: readonly ReferentialEntry[],
 		entry: ReferentialEntryOfType<"file">,
 		workspaceRoot: string,
 		scopeDir: string,
 		dirName: string
-	): { ok: true; value: unknown; fileRead: WSCReferentialFile } | ReferentialFailure {
+	): Promise<{ ok: true; value: unknown; fileRead: WSCReferentialFile } | ReferentialFailure> {
+		await this._ctx.services.diagnostics.trace.enter("ReferentialManager._readFile", { entry: entry.name, scopeDir });
+
 		const { fs, json } = this._ctx.providers;
 		const file = this._resolveEntryPath(scopeDir, entry.path);
 
 		if (!fs.exists(file)) {
-			if (entry.whenAbsent === "missing") return this._failure(workspaceRoot, entry.name, file, { kind: "absent" });
+			if (entry.whenAbsent === "missing") return this._buildFailure(workspaceRoot, entry.name, file, { kind: "absent" });
+			await this._ctx.services.diagnostics.trace.action({ key: "traceFileAbsentEmpty", values: { file } });
 			return { ok: true, value: undefined, fileRead: { entry: entry.name, file, found: false } };
 		}
 
 		// The file entry's own checks, in table order
 		let content: Readonly<Record<string, unknown>> | undefined;
 		for (const check of entry.check) {
+			await this._ctx.services.diagnostics.trace.action({ key: "traceCheck", values: { check: check.kind, entry: entry.name } });
 			switch (check.kind) {
 				case "exists": {
 					const kind = ReferentialChecks.exists("file", fs.isDirectory(file) ? "directory" : "file");
-					if (!kind.ok) return this._failure(workspaceRoot, entry.name, file, kind.problem);
+					if (!kind.ok) return this._buildFailure(workspaceRoot, entry.name, file, kind.problem);
 					break;
 				}
 				case "json": {
 					const read = json.parse(file);
-					if (!read.ok) return this._failure(workspaceRoot, entry.name, file, { kind: "invalidJson" });
+					if (!read.ok) return this._buildFailure(workspaceRoot, entry.name, file, { kind: "invalidJson" });
 					const shape = ReferentialChecks.json(read.value);
-					if (!shape.ok) return this._failure(workspaceRoot, entry.name, file, shape.problem);
+					if (!shape.ok) return this._buildFailure(workspaceRoot, entry.name, file, shape.problem);
 					content = shape.object;
 					break;
 				}
 				case "knownKeys": {
-					if (content === undefined) return this._failure(workspaceRoot, entry.name, file, { kind: "notObject" });
+					if (content === undefined) return this._buildFailure(workspaceRoot, entry.name, file, { kind: "notObject" });
 					const known = ReferentialHelpers.getFilteredEntries(entries, { type: "key", file: entry.name }).flatMap((key) => key.keys.slice(0, 1));
 					const keys = ReferentialChecks.knownKeys(content, known);
-					if (!keys.ok) return this._failure(workspaceRoot, entry.name, file, keys.problem);
+					if (!keys.ok) return this._buildFailure(workspaceRoot, entry.name, file, keys.problem);
 					break;
 				}
 				// Compared to what WSC wants, by the plan
@@ -370,9 +388,9 @@ export class ReferentialManager {
 		}
 
 		// Its key entries, in table order
-		if (content === undefined) return this._failure(workspaceRoot, entry.name, file, { kind: "notObject" });
-		const keys = this._checkKeys(entries, entry.name, content, dirName);
-		if (!keys.ok) return this._failure(workspaceRoot, keys.rule, file, keys.problem, keys.key);
+		if (content === undefined) return this._buildFailure(workspaceRoot, entry.name, file, { kind: "notObject" });
+		const keys = await this._checkKeys(entries, entry.name, content, dirName);
+		if (!keys.ok) return this._buildFailure(workspaceRoot, keys.rule, file, keys.problem, keys.key);
 
 		return { ok: true, value: content, fileRead: { entry: entry.name, file, found: true } };
 	}
@@ -381,22 +399,26 @@ export class ReferentialManager {
 	 * The key entries of a file entry on a JSON object: absent (whenAbsent),
 	 * then each check in order. The first failure: its entry, key and problem.
 	 */
-	private _checkKeys(
+	private async _checkKeys(
 		entries: readonly ReferentialEntry[],
 		fileName: string,
 		value: Readonly<Record<string, unknown>>,
 		dirName: string
-	): { ok: true } | { ok: false; rule: string; key: string; problem: ReferentialProblem } {
+	): Promise<{ ok: true } | { ok: false; rule: string; key: string; problem: ReferentialProblem }> {
+		await this._ctx.services.diagnostics.trace.enter("ReferentialManager._checkKeys", { file: fileName, value });
+
 		for (const entry of ReferentialHelpers.getFilteredEntries(entries, { type: "key", file: fileName })) {
 			const key = entry.keys.join("#");
 			const found = this._getKeyValue(value, entry.keys);
 
 			if (found === undefined) {
 				if (entry.whenAbsent === "missing") return { ok: false, rule: entry.name, key, problem: { kind: "absent" } };
+				await this._ctx.services.diagnostics.trace.action({ key: "traceKeyAbsentEmpty", values: { entry: entry.name } });
 				continue;
 			}
 
 			for (const check of entry.check) {
+				await this._ctx.services.diagnostics.trace.action({ key: "traceCheck", values: { check: check.kind, entry: entry.name } });
 				const result = ReferentialChecks.key(check, found, { dirName, file: value, entries });
 				if (!result.ok) return { ok: false, rule: entry.name, key, problem: result.problem };
 			}
@@ -423,19 +445,21 @@ export class ReferentialManager {
 	 * is missing in the table (tableIncomplete).
 	 * value undefined: the file is absent, which counts as empty (whenAbsent "empty").
 	 */
-	private _validateFileSchema<Id extends ReferentialFileId>(
+	private async _validateFileSchema<Id extends ReferentialFileId>(
 		workspaceRoot: string,
 		scopeDir: string,
 		id: Id,
 		values: ModelFileValues
-	): { ok: true; file: string; value: ReferentialFileValues[Id] | undefined } | ReferentialFailure {
+	): Promise<{ ok: true; file: string; value: ReferentialFileValues[Id] | undefined } | ReferentialFailure> {
+		await this._ctx.services.diagnostics.trace.enter("ReferentialManager._validateFileSchema", { file: id });
+
 		const file = this._resolveEntryPath(scopeDir, BaseReferential.base[id].path);
 		const value = values[id];
 		if (value === undefined) return { ok: true, file, value: undefined };
 
 		const validated = this._ctx.providers.validator.validate(ReferentialManager._schemas[id], value);
 		if (!validated.ok) {
-			return this._failure(workspaceRoot, id, file, { kind: "tableIncomplete", detail: validated.issues.map((issue) => issue.path).join(", ") });
+			return this._buildFailure(workspaceRoot, id, file, { kind: "tableIncomplete", detail: validated.issues.map((issue) => issue.path).join(", ") });
 		}
 		return { ok: true, file, value: validated.value };
 	}
@@ -446,15 +470,17 @@ export class ReferentialManager {
 	 * already refused when the file is read; it is turned into the failure of
 	 * its entry here too, so that the type says "present" without a guard in the flow.
 	 */
-	private _validateRequiredFileSchema<Id extends ReferentialFileId>(
+	private async _validateRequiredFileSchema<Id extends ReferentialFileId>(
 		workspaceRoot: string,
 		scopeDir: string,
 		id: Id,
 		values: ModelFileValues
-	): { ok: true; file: string; value: ReferentialFileValues[Id] } | ReferentialFailure {
-		const validated = this._validateFileSchema(workspaceRoot, scopeDir, id, values);
+	): Promise<{ ok: true; file: string; value: ReferentialFileValues[Id] } | ReferentialFailure> {
+		await this._ctx.services.diagnostics.trace.enter("ReferentialManager._validateRequiredFileSchema", { file: id });
+
+		const validated = await this._validateFileSchema(workspaceRoot, scopeDir, id, values);
 		if (!validated.ok) return validated;
-		if (validated.value === undefined) return this._failure(workspaceRoot, id, validated.file, { kind: "absent" });
+		if (validated.value === undefined) return this._buildFailure(workspaceRoot, id, validated.file, { kind: "absent" });
 		return { ok: true, file: validated.file, value: validated.value };
 	}
 
@@ -462,7 +488,7 @@ export class ReferentialManager {
 	 * What WSC writes for each managed file of a scope directory, by file entry
 	 * name: the value read (the next phases compare the disk to it by meaning).
 	 */
-	private _contents(entries: readonly ReferentialEntry[], scope: ReferentialScopeId, values: ModelFileValues): Record<string, unknown> {
+	private _buildContents(entries: readonly ReferentialEntry[], scope: ReferentialScopeId, values: ModelFileValues): Record<string, unknown> {
 		const contents: Record<string, unknown> = {};
 		for (const entry of ReferentialHelpers.getFilteredEntries(entries, { declarer: "base", scope, type: "file", managed: true })) {
 			const value = values[entry.name];
@@ -475,7 +501,7 @@ export class ReferentialManager {
 	 * Concept instances of the single (root) part:
 	 * language default < override of .pj/project.json.
 	 */
-	private _concepts(config: WSCProjectConfig): Record<ProjectConceptId, WSCConceptValue> {
+	private _buildConcepts(config: WSCProjectConfig): Record<ProjectConceptId, WSCConceptValue> {
 		const value = (id: ProjectConceptId): WSCConceptValue => {
 			const override = config.concepts?.[id];
 			return override === undefined
@@ -494,7 +520,7 @@ export class ReferentialManager {
 	 * Rule overrides from a rules file. An absent file (undefined) and an
 	 * absent key count as empty: no override.
 	 */
-	private _rules(file: string, value: WSCRulesConfig | undefined): WSCRuleOverrides {
+	private _buildRuleOverrides(file: string, value: WSCRulesConfig | undefined): WSCRuleOverrides {
 		return {
 			file,
 			found: value !== undefined,
@@ -511,7 +537,7 @@ export class ReferentialManager {
 	 * The failure of an entry: where, relative to the workspace root, with the
 	 * key inside the file ("projects/app/.pj/project.json#name").
 	 */
-	private _failure(workspaceRoot: string, rule: string, file: string, problem: ReferentialProblem, key = ""): ReferentialFailure {
+	private _buildFailure(workspaceRoot: string, rule: string, file: string, problem: ReferentialProblem, key = ""): ReferentialFailure {
 		const relative = this._ctx.providers.path.relative(workspaceRoot, file);
 		return { ok: false, event: "referentialEntryFailed", rule, path: key === "" ? relative : `${relative}#${key}`, problem };
 	}

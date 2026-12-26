@@ -37,16 +37,19 @@ export class TargetManager {
 	 *
 	 * The sandbox only replaces the cwd ("run as if I were there"): it bounds nothing.
 	 */
-	public workingDirectory(processCwd: string, sandbox: WSCSandboxRequest): WSCWorkingDirectory {
+	public async workingDirectory(processCwd: string, sandbox: WSCSandboxRequest): Promise<WSCWorkingDirectory> {
+		const { trace } = this._ctx.services.diagnostics;
+		await trace.enter("TargetManager.workingDirectory", { processCwd, sandbox });
+
 		const { fs, path, system } = this._ctx.providers;
 
 		if (!sandbox.enabled) {
-			return { ok: true, cwd: path.resolve(processCwd), sandboxed: false };
+			return trace.result("TargetManager.workingDirectory", { ok: true, cwd: path.resolve(processCwd), sandboxed: false });
 		}
 
 		const requested = sandbox.path.trim();
 		if (requested === "") {
-			return { ok: false, event: "sandboxInvalidPath" };
+			return trace.result("TargetManager.workingDirectory", { ok: false, event: "sandboxInvalidPath" });
 		}
 
 		const expanded = requested === "~" || requested.startsWith("~/")
@@ -54,10 +57,10 @@ export class TargetManager {
 			: requested;
 		const sandboxDir = path.resolve(processCwd, expanded);
 		if (!fs.isDirectory(sandboxDir)) {
-			return { ok: false, event: "sandboxPathNotFound", path: sandboxDir };
+			return trace.result("TargetManager.workingDirectory", { ok: false, event: "sandboxPathNotFound", path: sandboxDir });
 		}
 
-		return { ok: true, cwd: sandboxDir, sandboxed: true };
+		return trace.result("TargetManager.workingDirectory", { ok: true, cwd: sandboxDir, sandboxed: true });
 	}
 
 	/**
@@ -71,7 +74,10 @@ export class TargetManager {
 	 * Automatic detection from the working directory.
 	 * Resolves to [global] when no workspace nor project is found.
 	 */
-	public detect(from: string): TargetResolution {
+	public async detect(from: string): Promise<TargetResolution> {
+		const { trace } = this._ctx.services.diagnostics;
+		await trace.enter("TargetManager.detect", { from });
+
 		const { path } = this._ctx.providers;
 		const checked: string[] = [];
 		let project: string | undefined;
@@ -85,13 +91,13 @@ export class TargetManager {
 			}
 
 			if (this._has(current, ReferentialHelpers.markers().workspace)) {
-				return {
+				return trace.result("TargetManager.detect", {
 					ok: true,
 					target: project === undefined
 						? { target: "[workspace]", workspace: current }
 						: { target: "[project]", project, workspace: current },
 					checked
-				};
+				});
 			}
 
 			const parent = path.dirname(current);
@@ -100,52 +106,58 @@ export class TargetManager {
 		}
 
 		if (project !== undefined) {
-			return { ok: false, event: "targetProjectOrphan", path: project, checked };
+			return trace.result("TargetManager.detect", { ok: false, event: "targetProjectOrphan", path: project, checked });
 		}
 
-		return { ok: true, target: { target: "[global]" }, checked };
+		return trace.result("TargetManager.detect", { ok: true, target: { target: "[global]" }, checked });
 	}
 
 	/**
 	 * Forced target path, resolved against the working directory.
 	 * The path must exist and belong to a workspace or a project.
 	 */
-	public force(targetPath: string, from: string): TargetResolution {
+	public async force(targetPath: string, from: string): Promise<TargetResolution> {
+		const { trace } = this._ctx.services.diagnostics;
+		await trace.enter("TargetManager.force", { targetPath, from });
+
 		const { path } = this._ctx.providers;
 		const resolved = path.resolve(from, targetPath);
 
 		if (!this._ctx.providers.fs.exists(resolved)) {
-			return { ok: false, event: "targetPathNotFound", path: resolved, checked: [] };
+			return trace.result("TargetManager.force", { ok: false, event: "targetPathNotFound", path: resolved, checked: [] });
 		}
 
-		const resolution = this.detect(resolved);
+		const resolution = await this.detect(resolved);
 
 		if (resolution.ok && resolution.target.target === "[global]") {
-			return { ok: false, event: "targetPathUnmanaged", path: resolved, checked: resolution.checked };
+			return trace.result("TargetManager.force", { ok: false, event: "targetPathUnmanaged", path: resolved, checked: resolution.checked });
 		}
 
-		return resolution;
+		return trace.result("TargetManager.force", resolution);
 	}
 
 	/**
 	 * Workspace enclosing the working directory (`-w`), from the workspace
 	 * itself or from any of its projects. Only works inside a workspace.
 	 */
-	public enclosingWorkspace(from: string): TargetResolution {
-		const resolution = this.detect(from);
-		if (!resolution.ok) return resolution;
+	public async enclosingWorkspace(from: string): Promise<TargetResolution> {
+		const { trace } = this._ctx.services.diagnostics;
+		await trace.enter("TargetManager.enclosingWorkspace", { from });
+
+		const resolution = await this.detect(from);
+		if (!resolution.ok) return trace.result("TargetManager.enclosingWorkspace", resolution);
 
 		switch (resolution.target.target) {
 			case "[workspace]":
-				return resolution;
+				return trace.result("TargetManager.enclosingWorkspace", resolution);
 			case "[project]": {
 				const workspace = resolution.target.workspace;
-				return workspace === undefined
+				return trace.result("TargetManager.enclosingWorkspace", workspace === undefined
 					? { ok: false, event: "targetProjectOrphan", path: resolution.target.project, checked: resolution.checked }
-					: { ok: true, target: { target: "[workspace]", workspace }, checked: resolution.checked };
+					: { ok: true, target: { target: "[workspace]", workspace }, checked: resolution.checked });
 			}
 			case "[global]":
-				return { ok: false, event: "targetWorkspaceNotFound", path: this._ctx.providers.path.resolve(from), checked: resolution.checked };
+				return trace.result("TargetManager.enclosingWorkspace", { ok: false, event: "targetWorkspaceNotFound", path: this._ctx.providers.path.resolve(from), checked: resolution.checked });
 		}
 	}
 
@@ -156,19 +168,22 @@ export class TargetManager {
 	 *
 	 * @param workspace - Absolute workspace root.
 	 */
-	public project(workspace: string, name: string): TargetResolution {
+	public async project(workspace: string, name: string): Promise<TargetResolution> {
+		const { trace } = this._ctx.services.diagnostics;
+		await trace.enter("TargetManager.project", { workspace, name });
+
 		const { path } = this._ctx.providers;
 
 		if (!ReferentialPatterns.projectName.test(name)) {
-			return { ok: false, event: "targetProjectInvalidName", path: name, checked: [] };
+			return trace.result("TargetManager.project", { ok: false, event: "targetProjectInvalidName", path: name, checked: [] });
 		}
 
 		const project = path.resolve(workspace, ReferentialHelpers.markers().projects, name);
 		if (!this._has(project, ReferentialHelpers.markers().project)) {
-			return { ok: false, event: "targetProjectNotFound", path: project, checked: [project] };
+			return trace.result("TargetManager.project", { ok: false, event: "targetProjectNotFound", path: project, checked: [project] });
 		}
 
-		return { ok: true, target: { target: "[project]", project, workspace }, checked: [project] };
+		return trace.result("TargetManager.project", { ok: true, target: { target: "[project]", project, workspace }, checked: [project] });
 	}
 
 	private _has(dir: string, marker: string): boolean {

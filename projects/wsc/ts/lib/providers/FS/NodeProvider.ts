@@ -61,6 +61,15 @@ export class FsNodeProvider implements FsProvider {
 		}
 	}
 
+	public createFile(target: string, content: string): FsWriteResult {
+		try {
+			fs.writeFileSync(target, content, { encoding: "utf8", flag: "wx" });
+			return { ok: true };
+		} catch (error: unknown) {
+			return this._failure(error);
+		}
+	}
+
 	public writeFile(target: string, content: string): FsWriteResult {
 		try {
 			fs.writeFileSync(target, content, "utf8");

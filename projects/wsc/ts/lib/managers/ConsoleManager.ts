@@ -232,43 +232,84 @@ export class ConsoleManager {
 
 	/**
 	 * Recursive human-readable rendering of nested structures.
+	 *
+	 * An object or a list stays on one line while the line fits in the setting maxWidth.
+	 * Too long, it opens: one line per key or item, and the same rule applies to each of them.
+	 * In an opened object below the first level, the simple values that follow each other share a line
+	 * (the entries of a table stay a few lines each, whatever their number of columns).
+	 * Each item of an opened list starts with "- ", an object or a list in it is aligned after it.
 	 */
-	private _pretty(settings: ConsoleSettings, value: unknown, indent = 0): string {
+	private _pretty(settings: ConsoleSettings, value: unknown[] | ConsolePlainObject, indent = 0): string {
 		const pad = " ".repeat(indent * 2);
 
-		if (value === null) {
-			return this._colorize(settings, "null", chalk.gray);
-		}
-
 		if (Array.isArray(value)) {
-			if (value.length === 0) {
-				return `${pad}${this._colorize(settings, "(empty list)", chalk.gray)}`;
-			}
 			return value
-				.map((item) => this._isStructure(item)
-					? this._pretty(settings, item, indent + 1)
-					: `${pad}- ${this._prettyScalar(settings, item)}`)
-				.join("\n");
-		}
-
-		if (this._isPlainObject(value)) {
-			return Object.entries(value)
-				.map(([key, entry]) => {
-					const formattedKey = this._colorize(settings, key, chalk.cyanBright);
-					if (this._isStructure(entry)) {
-						return `${pad}${formattedKey}:\n${this._pretty(settings, entry, indent + 1)}`;
+				.map((item) => {
+					if (this._isStructure(item) && !this._fitsOnLine(settings, item, pad.length + 2)) {
+						return `${pad}- ${this._pretty(settings, item, indent + 1).trimStart()}`;
 					}
-					return `${pad}${formattedKey}: ${this._prettyScalar(settings, entry)}`;
+					return `${pad}- ${this._prettyInline(settings, item)}`;
 				})
 				.join("\n");
 		}
 
-		return `${pad}${this._prettyScalar(settings, value)}`;
+		const lines: { text: string; length: number; open: boolean }[] = [];
+
+		for (const [key, entry] of Object.entries(value)) {
+			const formattedKey = this._colorize(settings, key, chalk.cyanBright);
+
+			if (this._isStructure(entry)) {
+				const text = this._fitsOnLine(settings, entry, pad.length + key.length + 2)
+					? `${formattedKey}: ${this._prettyInline(settings, entry)}`
+					: `${formattedKey}:\n${this._pretty(settings, entry, indent + 1)}`;
+				lines.push({ text, length: 0, open: false });
+				continue;
+			}
+
+			const text = `${formattedKey}: ${this._prettyInline(settings, entry)}`;
+			const length = key.length + 2 + this._prettyInline({ ...settings, colorMode: false }, entry).length;
+			const last = lines.at(-1);
+
+			if (indent > 0 && last?.open && pad.length + last.length + 2 + length <= settings.maxWidth) {
+				last.text += `, ${text}`;
+				last.length += 2 + length;
+			} else {
+				lines.push({ text, length, open: true });
+			}
+		}
+
+		return lines.map((line) => `${pad}${line.text}`).join("\n");
 	}
 
+	/** True when the value, written on one line after `used` characters, stays within maxWidth. */
+	private _fitsOnLine(settings: ConsoleSettings, value: unknown[] | ConsolePlainObject, used: number): boolean {
+		return used + this._prettyInline({ ...settings, colorMode: false }, value).length <= settings.maxWidth;
+	}
+
+	/** One line: { key: value, key: value }, [ item, item ], or the value itself. */
+	private _prettyInline(settings: ConsoleSettings, value: unknown): string {
+		if (Array.isArray(value)) {
+			return value.length === 0
+				? this._colorize(settings, "(empty list)", chalk.gray)
+				: `[ ${value.map((item) => this._prettyInline(settings, item)).join(", ")} ]`;
+		}
+
+		if (this._isPlainObject(value)) {
+			const entries = Object.entries(value);
+			return entries.length === 0
+				? this._colorize(settings, "(empty)", chalk.gray)
+				: `{ ${entries
+					.map(([key, entry]) => `${this._colorize(settings, key, chalk.cyanBright)}: ${this._prettyInline(settings, entry)}`)
+					.join(", ")} }`;
+		}
+
+		return this._prettyScalar(settings, value);
+	}
+
+	/** A text is written like in JSON: its line breaks appear as \n, they never break the layout. */
 	private _prettyScalar(settings: ConsoleSettings, value: unknown): string {
 		if (value === null) return this._colorize(settings, "null", chalk.gray);
-		if (typeof value === "string") return this._colorize(settings, `"${value}"`, chalk.gray);
+		if (typeof value === "string") return this._colorize(settings, JSON.stringify(value), chalk.gray);
 		if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") {
 			return this._colorize(settings, String(value), chalk.magentaBright);
 		}

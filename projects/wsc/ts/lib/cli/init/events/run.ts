@@ -30,13 +30,21 @@ export const WSC_RUN_EVENTS = {
 		scope: CoreEventScope.app,
 		template: "Invalid run transition: {detail} (WSC internal error, nothing more was done)"
 	},
-	optionInvalidValue: {
-		name: "option.invalid.value",
+	optionNotPositiveInteger: {
+		name: "option.not.positive.integer",
 		phase: CoreEventPhase.runtime,
 		level: CoreLevel.error,
 		kind: CoreEventKind.message,
 		scope: CoreEventScope.app,
-		template: "Option --{option} expects a text value"
+		template: "Option --{option} expects a whole number of at least 1 (got {value})"
+	},
+	planResourceNotRead: {
+		name: "plan.resource.not.read",
+		phase: CoreEventPhase.runtime,
+		level: CoreLevel.fatal,
+		kind: CoreEventKind.message,
+		scope: CoreEventScope.app,
+		template: "The state phase did not read {path}, which the plan compares (WSC internal error, nothing was written)"
 	},
 	planResourceConflict: {
 		name: "plan.resource.conflict",

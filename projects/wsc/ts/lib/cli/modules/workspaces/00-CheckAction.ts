@@ -1,6 +1,5 @@
 import { cli } from "@app";
-import { WorkspacesHelpers } from "@helpers";
-import type { TextRef, WSCFinding, WSCObserveReporter, WSCSeveritySource, WSCWanted } from "@types";
+import type { WSCFinding, WSCObserveReporter, WSCSeveritySource } from "@types";
 
 export const WorkspacesCheckAction = () => {
 
@@ -29,17 +28,7 @@ export const WorkspacesCheckAction = () => {
 			return tools.message.throw("targetNotSupported", { values: { action: "ws check", target: target.target } });
 		}
 
-		// 2. Observe, rendering each phase as it goes
-		const debug = async (texts: TextRef[]) => {
-			for (const text of texts) {
-				await tools.console.debug(tools.i18n.text(text.key, { values: text.values }));
-			}
-		};
-		const trace = async (texts: TextRef[]) => {
-			for (const text of texts) {
-				await tools.console.trace(tools.i18n.text(text.key, { values: text.values }));
-			}
-		};
+		// 2. Observe, then render the plan (trace and debug: the managers themselves)
 		const line = { channel: "default", prefix: false } as const;
 
 		const gapText = (finding: WSCFinding) => {
@@ -65,22 +54,9 @@ export const WorkspacesCheckAction = () => {
 			}
 		};
 
-		let wanted: WSCWanted | undefined;
 		const reporter: WSCObserveReporter = {
-			referential: async (current) => {
-				await tools.console.debug(tools.i18n.text("runReferentialCurrent", {
-					values: { name: current.workspace.config.name, file: current.workspace.file }
-				}));
-			},
-			activation: async (activation) => debug(WorkspacesHelpers.activationDebug(activation)),
-			state: async (state) => trace(WorkspacesHelpers.stateTrace(state)),
-			wanted: async (computed) => {
-				wanted = computed;
-				await trace(WorkspacesHelpers.wantedTrace(computed));
-			},
-			plan: async (plan) => {
-				await trace(WorkspacesHelpers.planTrace(plan));
-				const resources = wanted?.resources ?? [];
+			plan: async ({ wanted, plan }) => {
+				const { resources } = wanted;
 				await tools.console.info(tools.i18n.text("checkHeader", {
 					values: { name: referential.workspace.config.name, root: plan.root, count: String(resources.length) }
 				}));

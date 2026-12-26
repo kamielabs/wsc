@@ -1,12 +1,12 @@
 import { StateManagerContext } from "@contexts";
-import { WSCRealResource, WSCState } from "@types";
+import { WSCActiveEntry, WSCRealResource, WSCState } from "@types";
 
 /**
- * Phase "state": reads what the disk holds, never writes.
+ * Phase "state": reads what the disk holds, never writes, judges nothing.
  *
- * Reads the entries of the workspace root, then each probed resource
- * (paths relative to the root, "/" separated, directories end with "/").
- * Which paths to probe is given by the active bricks' declarations.
+ * Reads the names inside the workspace root, then what is at the path of each
+ * active entry (phase activation). A path that holds something else than the
+ * entry declares is reported as it is: the plan makes a finding of it.
  */
 export class StateManager {
 	private constructor(
@@ -23,32 +23,43 @@ export class StateManager {
 
 	/**
 	 * @param root - Absolute workspace root (an existing directory: the WSC working directory).
-	 * @param probes - Resource paths to read, relative to the root.
+	 * @param entries - The active entries: which paths to read, and what each one declares (directory or file).
 	 */
-	public read(root: string, probes: readonly string[]): WSCState {
+	public async read(root: string, entries: readonly WSCActiveEntry[]): Promise<WSCState> {
 		const { fs } = this._ctx.providers;
+		const { diagnostics } = this._ctx.services;
+		const { trace } = diagnostics;
+		await trace.enter("StateManager.read", { root, paths: entries.map((active) => active.pathFromWorkspace) });
 
-		return {
-			root,
-			rootEntries: fs.isDirectory(root) ? fs.readDir(root).sort() : [],
-			resources: probes.map((probe) => this._probe(root, probe))
-		};
+		const rootEntries = fs.isDirectory(root) ? fs.readDir(root).sort() : [];
+		const resources: WSCRealResource[] = [];
+		for (const active of entries) {
+			resources.push(await this._readPathOnDisk(root, active));
+		}
+
+		const found = resources.filter((resource) => resource.found).length;
+		await diagnostics.debug({ key: "runState", values: { found: String(found), absent: String(resources.length - found) } });
+		return trace.result("StateManager.read", { root, rootEntries, resources });
 	}
 
-	private _probe(root: string, relative: string): WSCRealResource {
-		const { fs, path } = this._ctx.providers;
-		// Without the trailing "/" of a directory: a file at that path must be found too (wrong kind).
-		const absolute = path.join(root, relative.endsWith("/") ? relative.slice(0, -1) : relative);
+	/** What is on disk at the path of an entry: nothing, a directory (its names), a file (its text). */
+	private async _readPathOnDisk(root: string, active: WSCActiveEntry): Promise<WSCRealResource> {
+		const { fs } = this._ctx.providers;
+		const { entry, pathFromWorkspace } = active;
+		// resolve drops the "/" that ends a directory path: with it, the disk would answer
+		// "absent" for a FILE sitting where a directory is declared.
+		const absolute = this._ctx.providers.path.resolve(root, pathFromWorkspace);
+		await this._ctx.services.diagnostics.trace.enter("StateManager._readPathOnDisk", { declared: entry.type, absolute });
 
 		if (!fs.exists(absolute)) {
-			return { path: relative, found: false };
+			return { path: pathFromWorkspace, found: false };
 		}
 		if (fs.isDirectory(absolute)) {
-			return { path: relative, found: true, kind: "directory", entries: fs.readDir(absolute).sort() };
+			return { path: pathFromWorkspace, found: true, kind: "directory", entries: fs.readDir(absolute).sort() };
 		}
-		if (relative.endsWith("/")) {
-			return { path: relative, found: true, kind: "other" };
+		if (entry.type === "dir") {
+			return { path: pathFromWorkspace, found: true, kind: "notDirectory" };
 		}
-		return { path: relative, found: true, kind: "file", content: fs.readText(absolute) };
+		return { path: pathFromWorkspace, found: true, kind: "file", content: fs.readText(absolute) };
 	}
 }

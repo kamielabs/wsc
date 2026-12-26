@@ -18,6 +18,7 @@ export const GlobalConfigEnv = {
 	consoleShowPhase: "CONSOLE_SHOW_PHASE",
 	consoleDisplayMode: "CONSOLE_DISPLAY_MODE",
 	consoleColors: "CONSOLE_COLORS",
+	consoleMaxWidth: "CONSOLE_MAX_WIDTH",
 	logEnabled: "LOG_ENABLED",
 	logLevel: "LOG_LEVEL",
 	logScope: "LOG_SCOPE",
@@ -65,3 +66,8 @@ export const GlobalConfigBooleanValues = ["true", "false"] as const;
  * Accepted language code: "en", "fr", "pt-br"...
  */
 export const GlobalConfigLangPattern = /^[a-z]{2}(-[a-z]{2})?$/;
+
+/**
+ * Whole number of at least 1, as raw file text (CONSOLE_MAX_WIDTH).
+ */
+export const GlobalConfigPositiveIntegerPattern = /^[1-9][0-9]*$/;

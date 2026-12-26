@@ -7,4 +7,3 @@ export * from "./json";
 export * from "./referential";
 export * from "./run";
 export * from "./ts";
-export * from "./workspaces";

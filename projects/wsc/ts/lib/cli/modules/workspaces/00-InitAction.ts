@@ -1,6 +1,6 @@
 import { cli } from "@app";
-import { ReferentialHelpers, WorkspacesHelpers } from "@helpers";
-import type { TextRef, WSCOperation, WSCReconcileReporter, WSCReferentialChange } from "@types";
+import { ReferentialHelpers } from "@helpers";
+import type { WSCOperation, WSCReconcileReporter, WSCReferentialChange } from "@types";
 
 export const WorkspacesInitAction = () => {
 
@@ -44,7 +44,7 @@ export const WorkspacesInitAction = () => {
 			enclosing
 		};
 
-		// 2. Reconcile, rendering each phase as it goes
+		// 2. Reconcile, rendering the plan and each operation (trace and debug: the managers themselves)
 		// Plan and apply lines: no level prefix, paths aligned in one column.
 		const line = { channel: "default", prefix: false } as const;
 		let width = 0;
@@ -58,31 +58,9 @@ export const WorkspacesInitAction = () => {
 			}
 		};
 
-		const debug = async (texts: TextRef[]) => {
-			for (const text of texts) {
-				await tools.console.debug(tools.i18n.text(text.key, { values: text.values }));
-			}
-		};
-		const trace = async (texts: TextRef[]) => {
-			for (const text of texts) {
-				await tools.console.trace(tools.i18n.text(text.key, { values: text.values }));
-			}
-		};
-
-		let workspaceName = "";
 		const reporter: WSCReconcileReporter = {
-			referential: async (referential) => {
-				workspaceName = referential.workspace.config.name;
-				await tools.console.debug(tools.i18n.text("runReferentialNew", {
-					values: { name: referential.workspace.config.name, root: referential.root }
-				}));
-			},
-			activation: async (activation) => debug(WorkspacesHelpers.activationDebug(activation)),
-			state: async (state) => trace(WorkspacesHelpers.stateTrace(state)),
-			wanted: async (wanted) => trace(WorkspacesHelpers.wantedTrace(wanted)),
-			plan: async (plan) => {
-				await trace(WorkspacesHelpers.planTrace(plan));
-				await tools.console.info(tools.i18n.text("planWorkspaceInit", { values: { name: workspaceName, root: plan.root } }));
+			plan: async ({ referential, plan }) => {
+				await tools.console.info(tools.i18n.text("planWorkspaceInit", { values: { name: referential.workspace.config.name, root: plan.root } }));
 				if (plan.operations.length === 0) {
 					await tools.console.info(tools.i18n.text("planNothing"));
 				}
@@ -92,14 +70,6 @@ export const WorkspacesInitAction = () => {
 				}
 			},
 			question: (plan) => tools.i18n.text("confirmPlan", { values: { count: String(plan.operations.length) } }),
-			gate: async (gate) => {
-				await tools.console.debug(tools.i18n.text("runGate", {
-					values: {
-						by: tools.i18n.text(gate.by === "yes" ? "runGateByYes" : "runGateByUser"),
-						lock: tools.i18n.text("runLockMarker", { values: { path: gate.lock.path } })
-					}
-				}));
-			},
 			operation: async (result) => {
 				await tools.console.info(result.ok
 					? tools.i18n.text("applyDone", { values: { path: result.operation.path } })

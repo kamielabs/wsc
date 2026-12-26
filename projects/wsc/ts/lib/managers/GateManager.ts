@@ -27,26 +27,40 @@ export class GateManager {
 	}
 
 	public async gate(change: WSCReferentialChange, settings: WSCGateSettings, question: string): Promise<WSCGateResult> {
+		const { diagnostics } = this._ctx.services;
+		const { trace } = diagnostics;
+		await trace.enter("GateManager.gate", { change, settings });
+
 		if (settings.dryRun) {
-			return { ok: false, reason: "dryRun" };
+			await diagnostics.debug({ key: "runGateDryRun", values: {} });
+			return trace.result("GateManager.gate", { ok: false, reason: "dryRun" });
 		}
 
-		const lock = this._lock(change);
+		const lock = await this._buildLock(change);
 
 		if (settings.yes) {
-			return { ok: true, by: "yes", lock };
+			await diagnostics.debug({ key: "runGateByYes", values: { path: lock.path } });
+			return trace.result("GateManager.gate", { ok: true, by: "yes", lock });
 		}
 
 		if (settings.quiet || !this._ctx.providers.prompt.isInteractive()) {
-			return { ok: false, reason: "refused", event: "confirmationRequired" };
+			await diagnostics.debug({ key: "runGateCannotAsk", values: {} });
+			return trace.result("GateManager.gate", { ok: false, reason: "refused", event: "confirmationRequired" });
 		}
 
-		return await this._ctx.providers.prompt.confirm(question)
-			? { ok: true, by: "user", lock }
-			: { ok: false, reason: "refused", event: "confirmationDeclined" };
+		await trace.action({ key: "traceAskUser", values: {} });
+		if (!await this._ctx.providers.prompt.confirm(question)) {
+			await diagnostics.debug({ key: "runGateDeclined", values: {} });
+			return trace.result("GateManager.gate", { ok: false, reason: "refused", event: "confirmationDeclined" });
+		}
+		await diagnostics.debug({ key: "runGateByUser", values: { path: lock.path } });
+		return trace.result("GateManager.gate", { ok: true, by: "user", lock });
 	}
 
-	private _lock(change: WSCReferentialChange): WSCLock {
+	/** How the workspace is locked during apply. Describes the lock, takes nothing: the first operation of ApplyManager does. */
+	private async _buildLock(change: WSCReferentialChange): Promise<WSCLock> {
+		await this._ctx.services.diagnostics.trace.enter("GateManager._buildLock", { change: change.kind });
+
 		switch (change.kind) {
 			case "createWorkspace":
 				return { kind: "markerCreation", path: `${ReferentialHelpers.markers().workspace}/` };

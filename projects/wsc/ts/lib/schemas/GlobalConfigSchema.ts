@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ConsoleDisplayModes, ConsoleLevels, GlobalConfigBooleanValues, GlobalConfigEnv, GlobalConfigLangPattern, LogLevels, LogScopes } from "@data";
+import { ConsoleDisplayModes, ConsoleLevels, GlobalConfigBooleanValues, GlobalConfigEnv, GlobalConfigLangPattern, GlobalConfigPositiveIntegerPattern, LogLevels, LogScopes } from "@data";
 import type { GlobalConfigStageName, GlobalConfigStageSchemas } from "@types";
 
 /**
@@ -35,6 +35,7 @@ const GlobalsShape = {
 	[GlobalConfigEnv.consoleShowPhase]: ConfigBoolean,
 	[GlobalConfigEnv.consoleDisplayMode]: z.enum(ConsoleDisplayModes),
 	[GlobalConfigEnv.consoleColors]: ConfigBoolean,
+	[GlobalConfigEnv.consoleMaxWidth]: z.string().regex(GlobalConfigPositiveIntegerPattern),
 	[GlobalConfigEnv.logEnabled]: ConfigBoolean,
 	[GlobalConfigEnv.logLevel]: z.enum(LogLevels),
 	[GlobalConfigEnv.logScope]: z.enum(LogScopes),
