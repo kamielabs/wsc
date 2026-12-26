@@ -1,11 +1,11 @@
 import type { TextRef } from "@types";
 
 /**
- * One line of `config show` on a workspace or a project: a key of the
+ * One row of `config show` on a workspace or a project: a key of the
  * referential, its value, and where the value comes from (provenance).
  *
  * - key: the JSON path in its file ("name", "features", "concepts.project.distribution",
- *   "rules.severities[<rule id>]": the rule id is a line name, in brackets), or "projects" / "unmanaged" for the projects directory,
+ *   "rules.severities[<rule id>].<check>": the rule id is an entry name, in brackets), or "projects" / "unmanaged" for the projects directory,
  * - value: the values, as written ([] = none),
  * - source: the file (relative to the workspace root), or the default it comes from.
  *

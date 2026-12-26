@@ -1,17 +1,16 @@
-import { BaseReferential } from "@data";
 import { ReferentialHelpers } from "@helpers";
-import { ReferentialTable, WSCActivation, WSCActiveLine, WSCReferential } from "@types";
+import { WSCActivation, WSCActiveEntry, WSCDeclarer, WSCReferential } from "@types";
 
 /**
  * Phase "activation": chooses the active tables for the referential and,
- * among their lines, the path lines the next phases will look for on disk
+ * among their entries, the directories and files the next phases will look for on disk
  * (state probes them, wanted builds them, plan compares them). It does not
- * look at the disk and checks no line: it only selects.
+ * look at the disk and checks no entry: it only selects.
  *
  * Active today: the table of the WSC base only, always. Ecosystems, languages
  * and opt-in features will add their own tables here, read from the referential.
- * Selected today: the path lines of the scope workspace (relative to the
- * workspace root); the scope project comes with T2.
+ * Selected today: the directories and files of the scope workspace (relative to
+ * the workspace root); the scope project comes with T2.
  */
 export class ActivationManager {
 	private constructor() { }
@@ -24,12 +23,13 @@ export class ActivationManager {
 		return new ActivationManager();
 	}
 
-	public activation(_referential: WSCReferential): WSCActivation {
-		const tables: ReferentialTable[] = [BaseReferential];
+	public activation(referential: WSCReferential): WSCActivation {
+		const declarers: WSCDeclarer[] = ["base"];
 		return {
-			declarers: tables.map((table) => table.component),
-			lines: tables.flatMap((table) => ReferentialHelpers.getFilteredLines(table, { scope: "workspace", type: ["dir", "file"] })
-				.map((line): WSCActiveLine => ({ declarer: table.component, line, path: line.path })))
+			declarers,
+			entries: ReferentialHelpers.getFilteredEntries(referential.entries, { scope: "workspace", type: ["dir", "file"] })
+				.filter((entry) => declarers.includes(entry.declarer))
+				.map((entry): WSCActiveEntry => ({ entry, pathFromWorkspace: entry.path }))
 		};
 	}
 }

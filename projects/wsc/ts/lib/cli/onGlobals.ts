@@ -166,7 +166,7 @@ export const globalOptionsHook = () => {
 			await tools.console.trace(tools.i18n.text("referentialRules", {
 				values: {
 					file: rules.file,
-					severities: String(Object.keys(rules.severities).length)
+					severities: String(Object.values(rules.severities).flatMap((checks) => Object.keys(checks)).length)
 				}
 			}));
 		};
@@ -174,7 +174,7 @@ export const globalOptionsHook = () => {
 		// trace: each file the read went through, found or absent (counts as empty)
 		for (const file of referential.files) {
 			await tools.console.trace(tools.i18n.text(file.found ? "referentialFileRead" : "referentialFileAbsentEmpty", {
-				values: { file: file.file, line: file.line }
+				values: { file: file.file, entry: file.entry }
 			}));
 		}
 

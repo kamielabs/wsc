@@ -1,7 +1,7 @@
 import type { ObserveEngine, ReconcileEngine } from "@engines"
 import { ConsoleManager, GlobalConfigManager, LoggerManager, ReferentialManager, RunManager, TargetManager } from "@managers"
 import type { PromptProvider } from "@providers/Prompt"
-import { GlobalConfigEntries, GlobalConfigFailure, ReferentialFailure, WSCReferential, WSCTarget } from "@types"
+import { GlobalConfigEntries, GlobalConfigFailure, ReferentialFailure, ReferentialTableFailure, WSCReferential, WSCTarget } from "@types"
 
 export type WSCAppType = {
 	console: ConsoleManager;
@@ -46,7 +46,7 @@ export type WSCAppType = {
 		 * Referential read failure, when invalid: kept, thrown by the
 		 * before-action guard (help and version still run).
 		 */
-		referentialInvalid?: ReferentialFailure | undefined;
+		referentialInvalid?: ReferentialFailure | ReferentialTableFailure | undefined;
 		/**
 		 * --yes global (script mode): every change is confirmed without asking.
 		 */

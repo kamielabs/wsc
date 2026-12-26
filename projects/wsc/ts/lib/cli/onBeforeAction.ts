@@ -7,8 +7,8 @@ import { ReferentialHelpers } from "@helpers";
  *
  * An invalid global configuration stops every action, except the recovery
  * ones (config reset, Core help and version): the user can always repair it.
- * Then an invalid referential (workspace or project target: the first line
- * of the table that failed) stops every action but Core help and version.
+ * Then an invalid referential (workspace or project target: the first entry
+ * of the table that failed, or a table of WSC that cannot be read) stops every action but Core help and version.
  */
 export const beforeActionHook = () => {
 	cli.hooks().onBeforeAction(async ({ runtime, tools }) => {
@@ -24,9 +24,17 @@ export const beforeActionHook = () => {
 			});
 		}
 
-		// Shown like a finding: where, why, the line (rule) that failed.
 		const referential = runtime.app.data.referentialInvalid;
 		if (referential !== undefined && !ReferentialRecoveryActions.some(matches)) {
+			// A mistake in WSC itself: the entry of the table, why.
+			if (referential.event === "referentialTableInvalid") {
+				const problem = ReferentialHelpers.tableProblemText(referential.problem);
+				return tools.message.throw(referential.event, {
+					values: { entry: referential.entry, problem: tools.i18n.text(problem.key, { values: problem.values }) }
+				});
+			}
+
+			// Shown like a finding: where, why, the entry (rule) that failed.
 			const problem = ReferentialHelpers.problemText(referential.problem);
 			return tools.message.throw(referential.event, {
 				values: { path: referential.path, problem: tools.i18n.text(problem.key, { values: problem.values }), rule: referential.rule }

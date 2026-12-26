@@ -4,94 +4,178 @@ import {
 	LanguageEcosystems,
 	ProjectConceptIds,
 	ProjectFeatures,
+	ReferentialCheckTypes,
 	ReferentialPatterns,
+	Referentials,
 	ReferentialScopes,
-	ReferentialTables,
 	RuleSeverities,
 	WorkspaceFeatures
 } from "@data";
-import { isRecord } from "@helpers";
+import { isRecord, objectKeys } from "@helpers";
 import type {
 	ReferentialCheck,
 	ReferentialCheckContext,
+	ReferentialCheckKind,
 	ReferentialCheckOn,
 	ReferentialCheckResult,
-	ReferentialLine,
-	ReferentialLineFilters,
-	ReferentialLineOfType,
-	ReferentialLineType,
+	ReferentialEntriesResult,
+	ReferentialEntry,
+	ReferentialEntryFilters,
+	ReferentialEntryOfType,
+	ReferentialEntryType,
 	ReferentialListId,
 	ReferentialProblem,
 	ReferentialTable,
+	ReferentialTableFailure,
+	ReferentialTableProblem,
 	TextRef,
+	WSCDeclarer,
 	WSCRealResource
 } from "@types";
 
+/** The three forms of an entry name (@types ReferentialDirName, ReferentialKeyName): directory, file, key of a file. */
+const DirNameForm = /^[A-Za-z0-9]+\.Dir$/;
+const FileNameForm = /^[A-Za-z0-9]+$/;
+
 /**
- * Reading a referential table: its lines, its paths.
- * Pure, no business decision: the phases decide what to do with a line.
+ * Reading the referential tables: their entries, their paths.
+ * Pure, no business decision: the phases decide what to do with an entry.
  */
 export class ReferentialHelpers {
 	private constructor() { }
 
 	/**
-	 * The lines of a table, in table order, each with its name.
+	 * The entries of every table, in table order, each with its declarer, its
+	 * name and its explicit type. The only place that reads a name
+	 * (`workspaceConfig.Dir`, `workspaceConfig`, `workspaceConfig#version`).
+	 *
+	 * A mistake in a table is refused here (@types ReferentialTableProblem), so
+	 * that nothing has to be verified again afterwards.
 	 */
-	public static lines(table: ReferentialTable): ReferentialLine[] {
-		return Object.entries(table.lines).map(([name, spec]) => ({ name, ...spec }));
+	public static readEntries(tables: typeof Referentials): ReferentialEntriesResult {
+		const entries: ReferentialEntry[] = [];
+		const refuse = (entry: string, problem: ReferentialTableProblem): ReferentialTableFailure =>
+			({ ok: false, event: "referentialTableInvalid", entry, problem });
+
+		for (const declarer of objectKeys(tables)) {
+			const table: ReferentialTable = tables[declarer];
+			for (const [name, specs] of Object.entries(table)) {
+				if (entries.some((entry) => entry.name === name)) return refuse(name, { kind: "nameDuplicate" });
+
+				const read = ReferentialHelpers._readEntry(declarer, name, specs);
+				if (!read.ok) return refuse(name, read.problem);
+
+				const problem = ReferentialHelpers._checksProblem(read.entry);
+				if (problem !== undefined) return refuse(name, problem);
+
+				entries.push(read.entry);
+			}
+		}
+
+		// Once every table is read: the file of a key may be declared by another table
+		const files = new Set(ReferentialHelpers.getFilteredEntries(entries, { type: "file" }).map((entry) => entry.name));
+		for (const key of ReferentialHelpers.getFilteredEntries(entries, { type: "key" })) {
+			if (!files.has(key.file)) return refuse(key.name, { kind: "fileUnknown", file: key.file });
+		}
+		return { ok: true, entries };
+	}
+
+	/** One entry of a table: its type, read from its name, and what goes with it (path, or file and keys). */
+	private static _readEntry(
+		declarer: WSCDeclarer,
+		name: string,
+		specs: ReferentialTable[string]
+	): { ok: true; entry: ReferentialEntry } | { ok: false; problem: ReferentialTableProblem } {
+		const { path, ...common } = specs;
+
+		const [file, ...keys] = name.split("#");
+		if (file !== undefined && keys.length > 0) {
+			if (!FileNameForm.test(file) || keys.includes("")) return { ok: false, problem: { kind: "nameInvalid" } };
+			return { ok: true, entry: { ...common, declarer, name, type: "key", file, keys } };
+		}
+
+		const isDir = DirNameForm.test(name);
+		if (!isDir && !FileNameForm.test(name)) return { ok: false, problem: { kind: "nameInvalid" } };
+		if (path === undefined) return { ok: false, problem: { kind: "pathMissing" } };
+		return { ok: true, entry: { ...common, declarer, name, type: isDir ? "dir" : "file", path } };
+	}
+
+	/** The checks of an entry: each kind once, and one that applies to its type (@data ReferentialCheckTypes). */
+	private static _checksProblem(entry: ReferentialEntry): ReferentialTableProblem | undefined {
+		const seen = new Set<ReferentialCheckKind>();
+		for (const { kind } of entry.check) {
+			if (seen.has(kind)) return { kind: "checkDuplicate", check: kind };
+			seen.add(kind);
+
+			const types: readonly ReferentialEntryType[] = ReferentialCheckTypes[kind];
+			if (!types.includes(entry.type)) return { kind: "checkMisplaced", check: kind, type: entry.type };
+		}
+		return undefined;
 	}
 
 	/**
 	 * The directories the code looks for, read from the table and its scopes (never written elsewhere):
-	 * - workspace: the marker of the scope workspace (".ws", line workspaceConfigDir),
-	 * - project: the marker of the scope project (".pj", line projectConfigDir),
-	 * - projects: the base of the scope project ("projects", line projectsDir).
+	 * - workspace: the marker of the scope workspace (".ws", entry workspaceConfig.Dir),
+	 * - project: the marker of the scope project (".pj", entry projectConfig.Dir),
+	 * - projects: the base of the scope project ("projects", entry projects.Dir).
 	 */
 	public static markers(): { workspace: string; project: string; projects: string } {
 		const dir = (path: string) => path.replace(/\/$/, "");
-		const lines = BaseReferential.lines;
+		const { base } = BaseReferential;
 		return {
-			workspace: dir(lines[ReferentialScopes.workspace.marker].path),
-			project: dir(lines[ReferentialScopes.project.marker].path),
-			projects: dir(lines[ReferentialScopes.project.base.line].path)
+			workspace: dir(base[ReferentialScopes.workspace.marker].path),
+			project: dir(base[ReferentialScopes.project.marker].path),
+			projects: dir(base[ReferentialScopes.project.base.dir].path)
 		};
 	}
 
 	/**
-	 * The lines of a table that match every given filter, in table order
-	 * (@types ReferentialLineFilters: one criterion per filterable column, plus withProps).
-	 * The result is typed by `type`: `{ type: "file" }` gives file lines only.
+	 * The entries that match every given filter, in table order
+	 * (@types ReferentialEntryFilters: one criterion per field, plus withKeys).
+	 * The result is typed by `type`: `{ type: "file" }` gives file entries only.
 	 * It does not look at the disk: what is checked, and whether a path must
-	 * exist (whenAbsent), is in the columns of the lines it returns.
+	 * exist (whenAbsent), is in the entries it returns.
 	 *
 	 * Example, the model files of the scope project:
-	 * `getFilteredLines(BaseReferential, { scope: "project", type: "file", withProps: true })`.
+	 * `getFilteredEntries(entries, { declarer: "base", scope: "project", type: "file", withKeys: true })`.
 	 */
-	public static getFilteredLines<Type extends ReferentialLineType = ReferentialLineType>(
-		table: ReferentialTable,
-		filters: ReferentialLineFilters<Type> = {}
-	): ReferentialLineOfType<Type>[] {
-		const lines = ReferentialHelpers.lines(table);
-		const filesWithProps = new Set<string>();
-		for (const line of lines) {
-			if (line.type === "prop") filesWithProps.add(line.file);
+	public static getFilteredEntries<Type extends ReferentialEntryType = ReferentialEntryType>(
+		entries: readonly ReferentialEntry[],
+		filters: ReferentialEntryFilters<Type> = {}
+	): ReferentialEntryOfType<Type>[] {
+		const filesWithKeys = new Set<string>();
+		for (const entry of entries) {
+			if (entry.type === "key") filesWithKeys.add(entry.file);
 		}
 
 		const { type } = filters;
 		const types: readonly Type[] | undefined = type === undefined || Array.isArray(type) ? type : [type];
-		const hasType = (line: ReferentialLine): line is ReferentialLineOfType<Type> =>
-			types === undefined || types.some((wanted) => wanted === line.type);
+		const hasType = (entry: ReferentialEntry): entry is ReferentialEntryOfType<Type> =>
+			types === undefined || types.some((wanted) => wanted === entry.type);
 
-		return lines.filter((line) =>
-			(filters.scope === undefined || line.scope === filters.scope) &&
-			(filters.file === undefined || (line.type === "prop" && line.file === filters.file)) &&
-			(filters.managed === undefined || line.managed === filters.managed) &&
-			(filters.nature === undefined || line.nature === filters.nature) &&
-			(filters.whenAbsent === undefined || line.whenAbsent === filters.whenAbsent) &&
-			(filters.severity === undefined || line.severity === filters.severity) &&
-			(filters.overridable === undefined || line.overridable === filters.overridable) &&
-			(filters.withProps === undefined || (line.type === "file" && filesWithProps.has(line.name)) === filters.withProps)
+		return entries.filter((entry) =>
+			(filters.declarer === undefined || entry.declarer === filters.declarer) &&
+			(filters.scope === undefined || entry.scope === filters.scope) &&
+			(filters.file === undefined || (entry.type === "key" && entry.file === filters.file)) &&
+			(filters.managed === undefined || entry.managed === filters.managed) &&
+			(filters.nature === undefined || entry.nature === filters.nature) &&
+			(filters.whenAbsent === undefined || entry.whenAbsent === filters.whenAbsent) &&
+			(filters.withKeys === undefined || (entry.type === "file" && filesWithKeys.has(entry.name)) === filters.withKeys)
 		).filter(hasType);
+	}
+
+	/**
+	 * The text of a mistake in a table (one per kind), rendered by the hook with tools.i18n.text.
+	 */
+	public static tableProblemText(problem: ReferentialTableProblem): TextRef {
+		switch (problem.kind) {
+			case "nameInvalid": return { key: "tableNameInvalid", values: {} };
+			case "nameDuplicate": return { key: "tableNameDuplicate", values: {} };
+			case "pathMissing": return { key: "tablePathMissing", values: {} };
+			case "fileUnknown": return { key: "tableFileUnknown", values: { file: problem.file } };
+			case "checkDuplicate": return { key: "tableCheckDuplicate", values: { check: problem.check } };
+			case "checkMisplaced": return { key: "tableCheckMisplaced", values: { check: problem.check, type: problem.type } };
+		}
 	}
 
 	/**
@@ -111,7 +195,8 @@ export class ReferentialHelpers {
 			case "notMember": return { key: "problemNotMember", values: { found: problem.found, list: problem.list, allowed: problem.allowed } };
 			case "duplicate": return { key: "problemDuplicate", values: { found: problem.found } };
 			case "ruleUnknown": return { key: "problemRuleUnknown", values: { found: problem.found } };
-			case "ruleNotOverridable": return { key: "problemRuleNotOverridable", values: { found: problem.found } };
+			case "ruleCheckUnknown": return { key: "problemRuleCheckUnknown", values: { found: problem.found, rule: problem.rule, allowed: problem.allowed } };
+			case "ruleNotOverridable": return { key: "problemRuleNotOverridable", values: { found: problem.found, rule: problem.rule } };
 			case "tableIncomplete": return { key: "problemTableIncomplete", values: { detail: problem.detail } };
 		}
 	}
@@ -119,22 +204,22 @@ export class ReferentialHelpers {
 }
 
 /**
- * The checks of the column "check": one method per kind (@types ReferentialCheck), nothing else.
+ * The checks of the field "check": one method per kind (@types ReferentialCheck), nothing else.
  *
  * A helper, not a phase: it answers "does this value pass this check?" and why
  * not. The phase that calls it decides what a failure means:
- * - phase referential: prop lines and file lines (json) on the model files → the run stops,
- * - phase plan: dir and file lines (exists) against the disk → a finding.
+ * - phase referential: the model files (exists, json, knownKeys) and their keys → the run stops,
+ * - phase plan: directories and files (exists, sameContent) against the disk → a finding.
  */
 export class ReferentialChecks {
 	private constructor() { }
 
 	/* -------------------------------------------------------------------------- */
-	/* Dir and file lines                                                          */
+	/* Directories and files                                                       */
 	/* -------------------------------------------------------------------------- */
 
 	/**
-	 * exists: what the disk holds at the path is of the kind of the line
+	 * exists: what the disk holds at the path is of the kind of the entry
 	 * (never called on an absent path: absence is decided by whenAbsent).
 	 */
 	public static exists(type: "dir" | "file", onDisk: Extract<WSCRealResource, { found: true }>["kind"]): ReferentialCheckResult {
@@ -143,33 +228,40 @@ export class ReferentialChecks {
 	}
 
 	/**
-	 * json: a parsed JSON value is an object, and each of its keys is declared
-	 * by a prop line of this file (`keys`). Parsing itself is the JSONFile provider's.
+	 * json: a parsed JSON value is an object. Parsing itself is the JSONFile provider's.
 	 */
-	public static json(value: unknown, keys: readonly string[]): ReferentialCheckResult {
-		if (!isRecord(value)) return { ok: false, problem: { kind: "notObject" } };
-		const unknown = Object.keys(value).find((key) => !keys.includes(key));
+	public static json(value: unknown): { ok: true; object: Readonly<Record<string, unknown>> } | Extract<ReferentialCheckResult, { ok: false }> {
+		return isRecord(value) ? { ok: true, object: value } : { ok: false, problem: { kind: "notObject" } };
+	}
+
+	/** knownKeys: each first-level key of the object is declared by a key entry of this file (`known`). */
+	public static knownKeys(object: Readonly<Record<string, unknown>>, known: readonly string[]): ReferentialCheckResult {
+		const unknown = Object.keys(object).find((key) => !known.includes(key));
 		return unknown === undefined ? { ok: true } : { ok: false, problem: { kind: "unknownKey", key: unknown } };
 	}
 
 	/* -------------------------------------------------------------------------- */
-	/* Prop lines                                                                  */
+	/* Keys                                                                        */
 	/* -------------------------------------------------------------------------- */
 
 	/**
-	 * Runs one check of a prop line on its value (present: absence is decided by whenAbsent before).
+	 * Runs one check of a key entry on its value (present: absence is decided by whenAbsent before).
 	 */
-	public static prop(check: ReferentialCheck, value: unknown, context: ReferentialCheckContext): ReferentialCheckResult {
+	public static key(check: ReferentialCheck, value: unknown, context: ReferentialCheckContext): ReferentialCheckResult {
 		switch (check.kind) {
 			case "equals": return ReferentialChecks.equals(value, check.value);
 			case "equalsDirName": return ReferentialChecks.equalsDirName(value, context.dirName);
 			case "pattern": return ReferentialChecks.pattern(value, check.pattern, check.on);
 			case "memberOf": return ReferentialChecks.memberOf(value, check.list, check.on, context);
 			case "unique": return ReferentialChecks.unique(value);
-			case "ruleKnown": return ReferentialChecks.ruleKnown(value);
-			// exists and json are checks of dir and file lines, never of a prop
+			case "ruleKnown": return ReferentialChecks.ruleKnown(value, context.entries);
+			// The value is present
 			case "exists":
+				return { ok: true };
+			// Checks of a file, refused on a key when the tables are read (ReferentialCheckTypes)
 			case "json":
+			case "knownKeys":
+			case "sameContent":
 				return { ok: true };
 		}
 	}
@@ -188,7 +280,7 @@ export class ReferentialChecks {
 	}
 
 	/** pattern: the value (or each item, or each value of an object) matches the declared pattern. */
-	public static pattern(value: unknown, pattern: keyof typeof ReferentialPatterns, on: Exclude<ReferentialCheckOn, "keys">): ReferentialCheckResult {
+	public static pattern(value: unknown, pattern: keyof typeof ReferentialPatterns, on: Exclude<ReferentialCheckOn, "keys" | "subValues">): ReferentialCheckResult {
 		const texts = ReferentialChecks._texts(value, on);
 		if (!texts.ok) return texts;
 		const failing = texts.texts.find((text) => !ReferentialPatterns[pattern].test(text));
@@ -214,16 +306,24 @@ export class ReferentialChecks {
 	}
 
 	/**
-	 * ruleKnown: each key of an object names a line of a known table
-	 * (@data ReferentialTables), and that line is overridable.
+	 * ruleKnown: each key of an object names a known entry (the rule), whose value
+	 * is an object: each of its keys names a check of this entry, overridable.
+	 * `{ "packageJson#scripts#lint": { "equals": "warning" } }`.
 	 */
-	public static ruleKnown(value: unknown): ReferentialCheckResult {
+	public static ruleKnown(value: unknown, entries: readonly ReferentialEntry[]): ReferentialCheckResult {
 		if (!isRecord(value)) return ReferentialChecks._wrongType(value, "object");
-		const lines = ReferentialTables.flatMap((table) => ReferentialHelpers.lines(table));
-		for (const rule of Object.keys(value)) {
-			const line = lines.find((candidate) => candidate.name === rule);
-			if (line === undefined) return { ok: false, problem: { kind: "ruleUnknown", found: rule } };
-			if (!line.overridable) return { ok: false, problem: { kind: "ruleNotOverridable", found: rule } };
+		for (const [rule, checks] of Object.entries(value)) {
+			const entry = entries.find((candidate) => candidate.name === rule);
+			if (entry === undefined) return { ok: false, problem: { kind: "ruleUnknown", found: rule } };
+			if (!isRecord(checks)) return ReferentialChecks._wrongType(checks, "object");
+
+			for (const kind of Object.keys(checks)) {
+				const check = entry.check.find((candidate) => candidate.kind === kind);
+				if (check === undefined) {
+					return { ok: false, problem: { kind: "ruleCheckUnknown", found: kind, rule, allowed: entry.check.map((candidate) => candidate.kind).join(", ") } };
+				}
+				if (!check.overridable) return { ok: false, problem: { kind: "ruleNotOverridable", found: kind, rule } };
+			}
 		}
 		return { ok: true };
 	}
@@ -254,6 +354,15 @@ export class ReferentialChecks {
 				if (!isRecord(value)) return ReferentialChecks._wrongType(value, "object");
 				candidates = Object.values(value);
 				break;
+			case "subValues": {
+				if (!isRecord(value)) return ReferentialChecks._wrongType(value, "object");
+				candidates = [];
+				for (const object of Object.values(value)) {
+					if (!isRecord(object)) return ReferentialChecks._wrongType(object, "object");
+					candidates.push(...Object.values(object));
+				}
+				break;
+			}
 		}
 
 		const texts: string[] = [];

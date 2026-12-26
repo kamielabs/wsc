@@ -2,7 +2,7 @@ import { PlanManagerContext } from "@contexts";
 import { deepEqual, ReferentialChecks } from "@helpers";
 import { ForbiddenPaths, UsersHomeRoot } from "@data";
 import {
-	RuleSeverity,
+	ReferentialEntryCheck,
 	WSCFinding,
 	WSCGap,
 	WSCObserved,
@@ -24,20 +24,21 @@ import {
  * 1. Preconditions of the referential change (e.g. ws init: an empty,
  *    unmanaged directory, outside system paths and other users' homes).
  * 2. Gaps, resource by resource: missing (absent, when its absence is a gap),
- *    wrongKind (another kind on disk), contentDiffers (a file whose content
- *    WSC owns, with another meaning: JSON compared value by value, the dev's
+ *    wrongKind (another kind on disk), contentDiffers (a file declared
+ *    sameContent whose content WSC owns, with another meaning: JSON compared value by value, the dev's
  *    formatting is never a gap), or none. An absent resource whose
  *    absence counts as empty (whenAbsent "empty") has no gap: listed in absentEmpty.
- * 3. Findings: each gap with its rule (the line name) and its severity:
- *    the line's, unless .ws/rules.json overrides it (overridable lines only,
- *    checked by the referential: none in the WSC base).
+ * 3. Findings: each gap with its rule (the entry name), the check that found
+ *    it (exists: missing, wrongKind; sameContent: contentDiffers) and the severity of
+ *    this check, unless .ws/rules.json overrides it (overridable checks only,
+ *    verified by the referential: none in the WSC base).
  * 4. Operations: missing → create, contentDiffers → update; none for
  *    wrongKind (WSC never writes over it) nor for a rule set to "off".
  *    A wrongKind refuses the whole plan of a change that writes (ws init).
  * 5. Order: an operation runs once its parent directory exists, or is
  *    created by an earlier operation.
  * 6. Ignored: entries found inside a declared directory that nobody
- *    declares (a project directory is known: its own lines check it);
+ *    declares (a project directory is known: its own entries check it);
  *    WSC only checks what it declares, they are just listed.
  *
  * Two axes, never mixed: whenAbsent is the model (fixed by the declarer),
@@ -74,14 +75,15 @@ export class PlanManager {
 				continue;
 			}
 
-			const gap = this._gap(resource, real);
-			if (gap === undefined) continue;
+			const found = this._gap(resource, real);
+			if (found === undefined) continue;
+			const { gap, check } = found;
 
 			if (gap === "wrongKind" && this._writes(subject)) {
 				return { ok: false, event: "planResourceConflict", path: resource.path };
 			}
 
-			const finding = this._finding(resource, gap, rules);
+			const finding = this._finding(resource, gap, check, rules);
 			findings.push(finding);
 
 			const operation = this._operation(resource, gap);
@@ -140,14 +142,18 @@ export class PlanManager {
 	}
 
 	/**
-	 * The gap between `resource` and what the disk holds, undefined when there is none.
+	 * The gap between `resource` and what the disk holds, with the check of the
+	 * entry that found it; undefined when there is none.
 	 * (An absent resource that counts as empty never gets here.)
 	 */
-	private _gap(resource: WSCWantedResource, real: WSCRealResource): WSCGap | undefined {
-		if (!real.found) return "missing";
-		if (!ReferentialChecks.exists(resource.kind === "directory" ? "dir" : "file", real.kind).ok) return "wrongKind";
-		if (resource.kind === "file" && resource.content.owner === "wsc" && real.kind === "file" && !this._sameJson(real.content, resource.content.value)) {
-			return "contentDiffers";
+	private _gap(resource: WSCWantedResource, real: WSCRealResource): { gap: WSCGap; check: ReferentialEntryCheck } | undefined {
+		const [exists] = resource.check;
+		if (!real.found) return { gap: "missing", check: exists };
+		if (!ReferentialChecks.exists(resource.kind === "directory" ? "dir" : "file", real.kind).ok) return { gap: "wrongKind", check: exists };
+
+		const sameContent = resource.check.find((check) => check.kind === "sameContent");
+		if (sameContent !== undefined && resource.kind === "file" && resource.content.owner === "wsc" && real.kind === "file" && !this._sameJson(real.content, resource.content.value)) {
+			return { gap: "contentDiffers", check: sameContent };
 		}
 		return undefined;
 	}
@@ -168,14 +174,14 @@ export class PlanManager {
 	}
 
 	/**
-	 * The finding of a gap: rule id = the line name; severity = override of
-	 * .ws/rules.json if any, else the severity of the line.
+	 * The finding of a gap: rule id = the entry name; severity = override of
+	 * this check in .ws/rules.json if any, else the severity of the check.
 	 */
-	private _finding(resource: WSCWantedResource, gap: WSCGap, rules: WSCRuleOverrides): WSCFinding {
-		const overridden = rules.severities[resource.rule];
-		const severity: RuleSeverity = overridden ?? resource.severity;
-		const source: WSCSeveritySource = overridden === undefined ? { from: "line" } : { from: "rules", file: rules.file };
-		return { path: resource.path, kind: resource.kind, nature: resource.nature, gap, rule: resource.rule, severity, source };
+	private _finding(resource: WSCWantedResource, gap: WSCGap, check: ReferentialEntryCheck, rules: WSCRuleOverrides): WSCFinding {
+		const overridden = rules.severities[resource.rule]?.[check.kind];
+		const severity = overridden ?? check.severity;
+		const source: WSCSeveritySource = overridden === undefined ? { from: "referential" } : { from: "rules", file: rules.file };
+		return { path: resource.path, kind: resource.kind, nature: resource.nature, gap, rule: resource.rule, check: check.kind, severity, source };
 	}
 
 	/**

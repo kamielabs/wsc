@@ -1,4 +1,15 @@
-import type { Nature, ReferentialLine, ReferentialProblem, RuleSeverity, WhenAbsent, WSCReferential } from "@types";
+import type { Referentials } from "@data";
+import type {
+	Nature,
+	ReferentialCheckKind,
+	ReferentialPathEntry,
+	ReferentialProblem,
+	ReferentialSpecs,
+	ReferentialTableFailure,
+	RuleSeverity,
+	WhenAbsent,
+	WSCReferential
+} from "@types";
 
 /* -------------------------------------------------------------------------- */
 /* Change of the referential: what a writing command asks                      */
@@ -9,7 +20,7 @@ import type { Nature, ReferentialLine, ReferentialProblem, RuleSeverity, WhenAbs
  * reconciliation. Closed set: one kind per writing command family.
  *
  * - createWorkspace (ws init): a new, empty referential in `root`, named
- *   after its directory (line workspaceConfigName: equalsDirName); `enclosing`
+ *   after its directory (entry workspaceConfig#name: equalsDirName); `enclosing`
  *   is the workspace or project the root already belongs to, if any (from the target).
  */
 export type WSCReferentialChange =
@@ -30,20 +41,23 @@ export type WSCObserved =
 /* -------------------------------------------------------------------------- */
 
 /**
- * Who declares a line: the component of its table. Only the WSC base for now,
- * providers (ts, lint...) later, each with its own table.
+ * Who declares an entry: the name of its table in @data Referentials. Only the
+ * WSC base for now, providers (ts, lint...) later, each with its own table.
  */
-export type WSCDeclarer = "base";
+export type WSCDeclarer = keyof typeof Referentials;
 
 /**
- * A line of an active table that the state and plan phases compare to the
- * disk: a dir or file line of the workspace scope.
- * path: relative to the workspace root, "/" separated, a directory ends with "/" (".ws/.state/").
+ * An entry of an active table that the state and plan phases compare to the
+ * disk: a directory or a file of the workspace scope.
+ *
+ * Two paths, two bases:
+ * - entry.path: from the base of its scope (".pj/project.json"),
+ * - pathFromWorkspace: from the workspace root ("projects/app/.pj/project.json"),
+ *   "/" separated, a directory ends with "/". The same as entry.path for the scope workspace.
  */
-export type WSCActiveLine = {
-	declarer: WSCDeclarer;
-	line: ReferentialLine;
-	path: string;
+export type WSCActiveEntry = {
+	entry: ReferentialPathEntry;
+	pathFromWorkspace: string;
 };
 
 /**
@@ -59,24 +73,24 @@ export type WSCWantedContent =
 	| { owner: "dev" };
 
 /**
- * A resource of the wanted state: one active line, with the content a file must have.
- * rule: the line name (the rule id of its findings); severity: the line's.
+ * A resource of the wanted state: one active entry, with the content a file must have.
+ * rule: the entry name (the rule id of its findings); check: the checks of the entry, each with its severity.
  */
 export type WSCWantedResource =
-	| { path: string; kind: "directory"; rule: string; nature: Nature; whenAbsent: WhenAbsent; severity: Exclude<RuleSeverity, "off">; declarer: WSCDeclarer }
-	| { path: string; kind: "file"; rule: string; nature: Nature; whenAbsent: WhenAbsent; severity: Exclude<RuleSeverity, "off">; declarer: WSCDeclarer; content: WSCWantedContent };
+	| { path: string; kind: "directory"; rule: string; nature: Nature; whenAbsent: WhenAbsent; check: ReferentialSpecs["check"]; declarer: WSCDeclarer }
+	| { path: string; kind: "file"; rule: string; nature: Nature; whenAbsent: WhenAbsent; check: ReferentialSpecs["check"]; declarer: WSCDeclarer; content: WSCWantedContent };
 
 /**
  * Activation: which tables are active for this referential, and which of
- * their path lines the next phases look for on disk. Produced by the phase activation
+ * their directories and files the next phases look for on disk. Produced by the phase activation
  * (ActivationManager, pure), read by the state phase (what to probe) and
  * the wanted phase (what to build).
  */
 export type WSCActivation = {
 	/** Active declarers: the WSC base always; providers later. */
 	declarers: WSCDeclarer[];
-	/** The dir and file lines of the workspace scope of the active tables, in table order. */
-	lines: WSCActiveLine[];
+	/** The dir and file entries of the workspace scope of the active tables, in table order. */
+	entries: WSCActiveEntry[];
 };
 
 /**
@@ -88,7 +102,7 @@ export type WSCWanted = {
 	resources: WSCWantedResource[];
 	/**
 	 * Project directories, relative to the root ("projects/app/"): known, not
-	 * ignored; what they hold is checked by the project lines (T2).
+	 * ignored; what they hold is checked by the project entries (T2).
 	 */
 	projects: string[];
 };
@@ -143,17 +157,17 @@ export type WSCGap = "missing" | "wrongKind" | "contentDiffers";
 
 /**
  * Where the severity of a finding comes from, said in words by the hook:
- * - line: the severity of its line in the table,
- * - rules: overridden in a rules file (.ws/rules.json), for an overridable line only.
+ * - referential: the severity of the check in the table,
+ * - rules: overridden in a rules file (.ws/rules.json), for an overridable check only.
  */
 export type WSCSeveritySource =
-	| { from: "line" }
+	| { from: "referential" }
 	| { from: "rules"; file: string };
 
 /**
- * A finding: one gap of one active line, with its rule and severity.
- * Rule id = the line name (e.g. "workspaceStateDir"), the only key a severity
- * override in .ws/rules.json may name.
+ * A finding: one gap of one active entry, with its rule, the check that found it and the severity of that check.
+ * Rule id = the entry name (e.g. "workspaceState.Dir"). A severity override in
+ * .ws/rules.json names the rule, then the check.
  */
 export type WSCFinding = {
 	path: string;
@@ -161,6 +175,7 @@ export type WSCFinding = {
 	nature: Nature;
 	gap: WSCGap;
 	rule: string;
+	check: ReferentialCheckKind;
 	severity: RuleSeverity;
 	source: WSCSeveritySource;
 };
@@ -342,6 +357,7 @@ export type WSCReconcileReporter = WSCObserveReporter & {
 export type WSCRunResult =
 	| { status: "refused"; phase: "run"; event: "runInvalidTransition"; value: string }
 	| { status: "refused"; phase: "referential"; event: "workspaceInitInvalidName"; value: string; problem: ReferentialProblem }
+	| { status: "refused"; phase: "referential"; event: ReferentialTableFailure["event"]; entry: string; problem: ReferentialTableFailure["problem"] }
 	| { status: "refused"; phase: "plan"; event: WSCPlanRefusalEvent; path: string }
 	| { status: "refused"; phase: "gate"; event: "confirmationRequired" | "confirmationDeclined" }
 	| { status: "dryRun"; referential: WSCReferential; plan: Extract<WSCPlan, { ok: true }> }

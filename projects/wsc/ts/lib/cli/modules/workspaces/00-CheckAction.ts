@@ -51,8 +51,8 @@ export const WorkspacesCheckAction = () => {
 		};
 		const sourceText = (source: WSCSeveritySource) => {
 			switch (source.from) {
-				case "line":
-					return tools.i18n.text("checkSourceLine");
+				case "referential":
+					return tools.i18n.text("checkSourceReferential");
 				case "rules":
 					return tools.i18n.text("checkSourceRules", { values: { file: source.file } });
 			}
@@ -103,6 +103,7 @@ export const WorkspacesCheckAction = () => {
 								icon: iconText(finding),
 								path,
 								rule: finding.rule,
+								check: finding.check,
 								kind: finding.kind,
 								nature: finding.nature,
 								gap: gapText(finding),

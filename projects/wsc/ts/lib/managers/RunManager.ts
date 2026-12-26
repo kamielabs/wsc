@@ -97,7 +97,7 @@ export class RunManager {
 	/**
 	 * Phase referential: the referential of the run, in memory.
 	 * - reconcile: the change applied (createWorkspace: a new referential,
-	 *   refused on an invalid name),
+	 *   refused on an invalid name, or on a mistake in a WSC table),
 	 * - observe: the referential already read for the target, as is.
 	 */
 	public async setReferential(): Promise<WSCStep> {
@@ -111,7 +111,9 @@ export class RunManager {
 			const { change } = run.request;
 			const created = this._ctx.managers.referential.newWorkspace(change.root);
 			if (!created.ok) {
-				return this._end({ status: "refused", phase: "referential", event: created.event, value: created.value, problem: created.problem });
+				return this._end(created.event === "referentialTableInvalid"
+					? { status: "refused", phase: "referential", event: created.event, entry: created.entry, problem: created.problem }
+					: { status: "refused", phase: "referential", event: created.event, value: created.value, problem: created.problem });
 			}
 			referential = created.referential;
 		}
@@ -122,7 +124,7 @@ export class RunManager {
 	}
 
 	/**
-	 * Phase activation: the active tables, and their path lines for the next phases (pure, no disk).
+	 * Phase activation: the active tables, and their directories and files for the next phases (pure, no disk).
 	 */
 	public async setActivation(): Promise<WSCStep> {
 		const run = this._enter("activation", "referential");
@@ -149,7 +151,7 @@ export class RunManager {
 			phase: "state",
 			state: this._ctx.managers.state.read(
 				run.draft.referential.root,
-				run.draft.activation.lines.map((active) => active.path)
+				run.draft.activation.entries.map((active) => active.pathFromWorkspace)
 			)
 		});
 		await run.request.reporter.state(draft.state);

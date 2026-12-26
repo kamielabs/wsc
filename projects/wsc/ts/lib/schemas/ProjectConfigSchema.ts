@@ -7,9 +7,9 @@ import type { WSCProjectConfig } from "@types";
  * `.pj/project.json` as a TypeScript value. Complete format with an example: @types WSCProjectConfig.
  *
  * NOT the rules: every rule of this file (version, name pattern and = directory,
- * ecosystem, language of the ecosystem, features, concepts, unknown keys) is a
- * line of @data BaseReferential, checked first by the referential phase. This
- * schema only turns the checked JSON into its type; after those lines passed,
+ * ecosystem, language of the ecosystem, features, concepts, unknown keys) is an
+ * entry of @data BaseReferential, checked first by the referential phase. This
+ * schema only turns the checked JSON into its type; after those entries passed,
  * it cannot fail.
  */
 export const ProjectConfigSchema: ValidatorSchema<WSCProjectConfig> = z.strictObject({

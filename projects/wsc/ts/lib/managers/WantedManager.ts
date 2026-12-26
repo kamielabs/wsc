@@ -1,13 +1,13 @@
-import { WSCActivation, WSCActiveLine, WSCReferential, WSCState, WSCWanted, WSCWantedContent, WSCWantedResource } from "@types";
+import { WSCActivation, WSCActiveEntry, WSCReferential, WSCState, WSCWanted, WSCWantedContent, WSCWantedResource } from "@types";
 
 /**
- * Phase "wanted": what the workspace must hold, one resource per active line
+ * Phase "wanted": what the workspace must hold, one resource per active entry
  * (phase activation, ActivationManager). Pure: never touches the
  * machine, never compares (the plan does).
  *
- * The content a file must have, from its line:
+ * The content a file must have, from its entry:
  * - managed (WSC writes it) and its content held by the referential
- *   (referential.contents, by line name): WSC owns it, compared by meaning,
+ *   (referential.contents, by entry name): WSC owns it, compared by meaning,
  * - otherwise (managed false: the dev writes it): never compared.
  */
 export class WantedManager {
@@ -28,7 +28,7 @@ export class WantedManager {
 	public wanted(referential: WSCReferential, activation: WSCActivation, _state: WSCState): WSCWanted {
 		return {
 			root: referential.root,
-			resources: activation.lines.map((active) => this._resource(active, referential)),
+			resources: activation.entries.map((active) => this._resource(active, referential)),
 			projects: referential.projects.map((project) => this._relativeDir(referential.root, project.path))
 		};
 	}
@@ -38,19 +38,19 @@ export class WantedManager {
 		return dir.slice(root.length + 1) + "/";
 	}
 
-	private _resource(active: WSCActiveLine, referential: WSCReferential): WSCWantedResource {
-		const { line } = active;
+	private _resource(active: WSCActiveEntry, referential: WSCReferential): WSCWantedResource {
+		const { entry } = active;
 		const common = {
-			path: active.path,
-			rule: line.name,
-			nature: line.nature,
-			whenAbsent: line.whenAbsent,
-			severity: line.severity,
-			declarer: active.declarer
+			path: active.pathFromWorkspace,
+			rule: entry.name,
+			nature: entry.nature,
+			whenAbsent: entry.whenAbsent,
+			check: entry.check,
+			declarer: entry.declarer
 		};
-		return line.type === "dir"
+		return entry.type === "dir"
 			? { ...common, kind: "directory" }
-			: { ...common, kind: "file", content: this._content(line.name, line.managed, referential) };
+			: { ...common, kind: "file", content: this._content(entry.name, entry.managed, referential) };
 	}
 
 	/**

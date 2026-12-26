@@ -6,13 +6,21 @@ import { CoreEventKind, CoreEventPhase, CoreEventScope, CoreEventsShape, CoreLev
  * Part of the WSC_EVENTS declaration (@cli/init 20-events.ts) given to CLI.init().
  */
 export const WSC_WORKSPACE_EVENTS = {
-	referentialLineFailed: {
-		name: "referential.line.failed",
+	referentialEntryFailed: {
+		name: "referential.entry.failed",
 		phase: CoreEventPhase.runtime,
 		level: CoreLevel.error,
 		kind: CoreEventKind.message,
 		scope: CoreEventScope.app,
 		template: "✘ {path}: {problem} → error, rule \"{rule}\" (the WSC model cannot be read: nothing else is checked)"
+	},
+	referentialTableInvalid: {
+		name: "referential.table.invalid",
+		phase: CoreEventPhase.runtime,
+		level: CoreLevel.fatal,
+		kind: CoreEventKind.message,
+		scope: CoreEventScope.app,
+		template: "Invalid referential entry \"{entry}\": {problem} (WSC internal error, nothing was done)"
 	},
 	workspaceInitArgsInvalid: {
 		name: "workspace.init.args.invalid",
@@ -52,7 +60,7 @@ export const WSC_WORKSPACE_EVENTS = {
 		level: CoreLevel.error,
 		kind: CoreEventKind.message,
 		scope: CoreEventScope.app,
-		template: "The directory name \"{value}\" cannot be a workspace name: {problem}, rule \"workspaceConfigName\" (rename the directory)"
+		template: "The directory name \"{value}\" cannot be a workspace name: {problem}, rule \"workspaceConfig#name\" (rename the directory)"
 	},
 	workspaceInitAlreadyManaged: {
 		name: "workspace.init.already.managed",

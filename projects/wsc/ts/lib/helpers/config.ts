@@ -97,16 +97,16 @@ export class ConfigHelpers {
 	}
 
 	/**
-	 * Rule overrides: one row per severity; a single "rules"
+	 * Rule overrides: one row per overridden check; a single "rules"
 	 * row when there is none (the file absent counts as empty, said in the source).
 	 */
 	private static _rulesRows(referential: WSCReferential, rules: WSCRuleOverrides): ConfigRow[] {
 		const file = ConfigHelpers._relative(referential, rules.file);
 		const fromFile = { key: "configSourceFile", values: { file } } as const;
 		const rows: ConfigRow[] = [
-			...Object.entries(rules.severities).map(([rule, severity]): ConfigRow => ({
-				key: `rules.severities[${rule}]`, value: [severity], source: fromFile
-			}))
+			...Object.entries(rules.severities).flatMap(([rule, checks]) => Object.entries(checks).map(([check, severity]): ConfigRow => ({
+				key: `rules.severities[${rule}].${check}`, value: [severity], source: fromFile
+			})))
 		];
 
 		if (rows.length > 0) return rows;

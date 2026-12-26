@@ -7,7 +7,7 @@ export const WorkspacesInitAction = () => {
 	/**
 	 * wsc ws init [-n]
 	 *
-	 * The workspace is named after its directory (line workspaceConfigName:
+	 * The workspace is named after its directory (entry workspaceConfig#name:
 	 * equalsDirName). Turns the arguments into a referential change (createWorkspace),
 	 * lets RunManager reconcile, renders what it reports.
 	 */
@@ -128,6 +128,12 @@ export const WorkspacesInitAction = () => {
 					case "run":
 						return tools.message.throw(result.event, { values: { detail: result.value } });
 					case "referential": {
+						if (result.event === "referentialTableInvalid") {
+							const problem = ReferentialHelpers.tableProblemText(result.problem);
+							return tools.message.throw(result.event, {
+								values: { entry: result.entry, problem: tools.i18n.text(problem.key, { values: problem.values }) }
+							});
+						}
 						const problem = ReferentialHelpers.problemText(result.problem);
 						return tools.message.throw(result.event, {
 							values: { value: result.value, problem: tools.i18n.text(problem.key, { values: problem.values }) }

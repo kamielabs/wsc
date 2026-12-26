@@ -1,3 +1,4 @@
+import type { BaseReferential } from "@data";
 import type {
 	Ecosystem,
 	Language,
@@ -12,24 +13,39 @@ import type {
 } from "@types";
 
 /* -------------------------------------------------------------------------- */
-/* The referential table (@data BaseReferential)                              */
+/* The referential tables (@data Referentials)                                */
 /* -------------------------------------------------------------------------- */
 
-/** What a line manages: a directory, a file, or a key of a JSON file. */
-export type ReferentialLineType = "dir" | "file" | "prop";
+/**
+ * The name of an entry says what the entry is. It is also its id (the rule id
+ * shown in the findings, the name rules.json uses):
+ *
+ * - `workspaceConfig.Dir`      a directory (letters and digits, then ".Dir"),
+ * - `workspaceConfig`          a file (letters and digits only),
+ * - `workspaceConfig#version`  a key of that file; one "#" per level
+ *                              (`packageJson#scripts#lint` = "lint" inside "scripts").
+ *
+ * The name is read in one place, ReferentialHelpers.readEntries: every other
+ * brick gets a ReferentialEntry, with its explicit type.
+ */
+export type ReferentialDirName = `${string}.Dir`;
+export type ReferentialKeyName = `${string}#${string}`;
 
-/** Where a line applies (@data ReferentialScopes). */
+/** What an entry manages: a directory, a file, or a key of a file. */
+export type ReferentialEntryType = "dir" | "file" | "key";
+
+/** Where an entry applies (@data ReferentialScopes). */
 export type ReferentialScopeId = "workspace" | "project";
 
 /**
  * One scope (@data ReferentialScopes): its base directory, and its marker
- * (the name of a dir line of the scope: an instance is a base holding it).
+ * (the name of a dir entry of the scope: a scope directory is a base holding it).
  * - base target: the workspace the command runs on,
- * - base childrenOf: each direct sub-directory of the dir line `line`.
+ * - base childrenOf: each direct sub-directory of the dir entry `dir`.
  */
-export type ReferentialScopeSpec<LineName extends string = string> = {
-	base: { kind: "target" } | { kind: "childrenOf"; line: LineName };
-	marker: LineName;
+export type ReferentialScopeSpecs<DirName extends ReferentialDirName = ReferentialDirName> = {
+	base: { kind: "target" } | { kind: "childrenOf"; dir: DirName };
+	marker: DirName;
 };
 
 /**
@@ -48,116 +64,164 @@ export type ReferentialListId =
 export type ReferentialPatternId = "workspaceName" | "projectName" | "conceptPath";
 
 /**
- * What a check looks at in a prop value:
+ * What a check looks at in the value of a key:
  * - value: the value itself (a text),
  * - items: each item of a list,
- * - keys / values: each key / each value of an object.
+ * - keys / values: each key / each value of an object,
+ * - subValues: each value of each object of an object (the severities of rules.json).
  */
-export type ReferentialCheckOn = "value" | "items" | "keys" | "values";
+export type ReferentialCheckOn = "value" | "items" | "keys" | "values" | "subValues";
 
 /**
- * Closed set of checks. One kind = one method of the same name in
- * ReferentialChecks (@helpers), nowhere else. A new kind is code (one
- * place); a new line is data.
+ * Closed set of checks. A new kind is code (one place: ReferentialChecks,
+ * @helpers); a new entry is data. The types of entry each kind applies to are
+ * in @data ReferentialCheckTypes.
  *
- * - exists        dir/file: the right kind on disk (a file where a directory is wanted is a gap)
- * - json          file: a JSON object, every key declared by a prop line of this file
- * - equals        prop: exactly this value
- * - equalsDirName prop: the name of the directory holding the marker (workspace or project)
- * - pattern       prop: matches a declared pattern
- * - memberOf      prop: in a declared list
- * - unique        prop: a list without duplicates
- * - ruleKnown     prop: each key names a line of a known table, and that line is overridable
+ * - exists        dir/file: something is there (see whenAbsent), and it is of the right kind
+ *                 (a file where a directory is wanted is a gap); key: the key is there
+ * - json          file: readable JSON, holding an object
+ * - knownKeys     file: every key of the file (first level) is declared by a key entry
+ * - sameContent   file: the content is the one WSC writes (JSON compared by meaning)
+ * - equals        key: exactly this value
+ * - equalsDirName key: the name of the directory holding the marker (workspace or project)
+ * - pattern       key: matches a declared pattern
+ * - memberOf      key: in a declared list
+ * - unique        key: a list without duplicates
+ * - ruleKnown     key: each rule named is an entry, each check named is one of its checks, overridable
  */
 export type ReferentialCheck =
 	| { kind: "exists" }
 	| { kind: "json" }
+	| { kind: "knownKeys" }
+	| { kind: "sameContent" }
 	| { kind: "equals"; value: string | number }
 	| { kind: "equalsDirName" }
-	| { kind: "pattern"; pattern: ReferentialPatternId; on: Exclude<ReferentialCheckOn, "keys"> }
+	| { kind: "pattern"; pattern: ReferentialPatternId; on: Exclude<ReferentialCheckOn, "keys" | "subValues"> }
 	| { kind: "memberOf"; list: ReferentialListId; on: ReferentialCheckOn }
 	| { kind: "unique" }
 	| { kind: "ruleKnown" };
 
+export type ReferentialCheckKind = ReferentialCheck["kind"];
+
 /**
- * One line of a referential table, without its name (the name is its key in the table).
- *
- * Examples (real, from the base table):
- * workspaceConfigFile: { scope: "workspace", type: "file", path: ".ws/wsc.json", managed: true, nature: "config",
- *   whenAbsent: "missing", check: [{ kind: "exists" }, { kind: "json" }], severity: "error", overridable: false }
- * workspaceConfigName: { scope: "workspace", type: "prop", file: "workspaceConfigFile", key: "name", managed: true,
- *   nature: "config", whenAbsent: "missing", check: [{ kind: "pattern", pattern: "workspaceName", on: "value" },
- *   { kind: "equalsDirName" }], severity: "error", overridable: false }
- *
- * - scope       where it applies (@data ReferentialScopes)
- * - path        dir/file: relative to the base of the scope, "/" separated, a dir ends with "/"
- * - file, key   prop: the name of its file line, and the JSON key
- * - managed     true: WSC writes it; false: WSC reads and checks it, the dev writes it
- * - nature      what it is (config = versioned, local = this machine only...)
- * - whenAbsent  missing: absence is a gap; empty: absence = empty content, never a gap
- * - check       what is checked when present, in order
- * - severity    severity of a gap
- * - overridable false: severity frozen, rules.json cannot name it
+ * What the dev may say about a check:
+ * - severity    severity of the gap this check finds
+ * - overridable false: severity frozen, rules.json cannot name this check
  */
-export type ReferentialLineSpec = ReferentialLineWhere & {
-	scope: ReferentialScopeId;
-	managed: boolean;
-	nature: Nature;
-	whenAbsent: WhenAbsent;
-	check: readonly ReferentialCheck[];
+export type ReferentialCheckSeverity = {
 	severity: Exclude<RuleSeverity, "off">;
 	overridable: boolean;
 };
 
-/** What a line is and where it is: on disk (dir, file) or a key of a file line (prop). */
-export type ReferentialLineWhere =
-	| { type: "dir"; path: string }
-	| { type: "file"; path: string }
-	| { type: "prop"; file: string; key: string };
+/** A check of an entry: each check carries its own severity (one may be required, another not). */
+export type ReferentialEntryCheck = ReferentialCheck & ReferentialCheckSeverity;
 
-/** A line with its name: the line id, and the rule id. */
-export type ReferentialLine = ReferentialLineSpec & { name: string };
-
-/** A line that names a path (dir or file, relative to the base of its scope): not a prop. */
-export type ReferentialPathLine = Extract<ReferentialLine, { type: "dir" | "file" }>;
-
-/** A prop line, with its file line and key. */
-export type ReferentialPropLine = Extract<ReferentialLine, { type: "prop" }>;
-
-/** The lines of one type (or of several types): what getFilteredLines returns for `type`. */
-export type ReferentialLineOfType<Type extends ReferentialLineType> = Extract<ReferentialLine, { type: Type }>;
+/** The first check of every entry: it carries the severity of an absence and of a wrong kind. */
+export type ReferentialExistsCheck = Extract<ReferentialCheck, { kind: "exists" }> & ReferentialCheckSeverity;
 
 /**
- * Filters of ReferentialHelpers.getFilteredLines: one optional criterion per
- * filterable column of the table, plus withProps. Every criterion given must
- * match (intersection); an absent criterion keeps every line.
+ * An entry as written in a table: its name is its key in the table.
  *
- * - scope, managed, nature, whenAbsent, severity, overridable: the column equals the value,
- * - type: the column equals the value, or one of the values of a list,
- * - file: prop lines whose column `file` names this file line (only prop lines have it),
- * - withProps: true = the line holds prop lines (only a file line can: a "model file");
- *   false = it holds none (every dir and prop line, and a file line without prop lines).
+ * - scope       where it applies (@data ReferentialScopes)
+ * - managed     true: WSC writes it; false: WSC reads and checks it, the dev writes it
+ * - nature      what it is (config = versioned, local = this machine only...)
+ * - whenAbsent  missing: absence is a gap (severity of the check exists); empty: absence = empty content, never a gap
+ * - check       what is checked, in order: `exists` first, then each kind at most once
  */
-export type ReferentialLineFilters<Type extends ReferentialLineType = ReferentialLineType> = {
+export type ReferentialSpecs = {
+	scope: ReferentialScopeId;
+	managed: boolean;
+	nature: Nature;
+	whenAbsent: WhenAbsent;
+	check: readonly [ReferentialExistsCheck, ...ReferentialEntryCheck[]];
+};
+
+/** path: relative to the base of the scope, "/" separated, a directory ends with "/". */
+export type ReferentialDirSpecs = ReferentialSpecs & { path: `${string}/` };
+export type ReferentialFileSpecs = ReferentialSpecs & { path: string };
+/** No path: the name says which file (`workspaceConfig#version`: the file workspaceConfig). */
+export type ReferentialKeySpecs = ReferentialSpecs & { path?: never };
+
+/** One table: every entry a declarer declares, by name. */
+export type ReferentialTable = Readonly<{
+	[dir: ReferentialDirName]: ReferentialDirSpecs;
+	[key: ReferentialKeyName]: ReferentialKeySpecs;
+	[name: string]: ReferentialDirSpecs | ReferentialFileSpecs | ReferentialKeySpecs;
+}>;
+
+/** The tables, by declarer: "base" today; ts, lint... later. */
+export type ReferentialTables = Readonly<Record<string, ReferentialTable>>;
+
+/**
+ * An entry once its table is read (ReferentialHelpers.readEntries): its
+ * declarer, its name, and its type, explicit. Nothing is deduced from the name after that.
+ * - path  dir/file: relative to the base of its scope
+ * - file  key: the name of its file entry
+ * - keys  key: where it is in the file, one item per level (["scripts", "lint"])
+ */
+export type ReferentialEntry = ReferentialSpecs & { declarer: WSCDeclarer; name: string } & (
+	| { type: "dir"; path: string }
+	| { type: "file"; path: string }
+	| { type: "key"; file: string; keys: readonly string[] }
+);
+
+/** The entries of one type (or of several types): what getFilteredEntries returns for `type`. */
+export type ReferentialEntryOfType<Type extends ReferentialEntryType> = Extract<ReferentialEntry, { type: Type }>;
+
+/** An entry that has a path on disk: a directory or a file, not a key. */
+export type ReferentialPathEntry = ReferentialEntryOfType<"dir" | "file">;
+
+/**
+ * Filters of ReferentialHelpers.getFilteredEntries: one optional criterion per
+ * field of an entry, plus withKeys. Every criterion given must match
+ * (intersection); an absent criterion keeps every entry.
+ *
+ * - declarer, scope, managed, nature, whenAbsent: the field equals the value,
+ * - type: the field equals the value, or one of the values of a list,
+ * - file: the key entries of this file entry,
+ * - withKeys: true = the entry has key entries (only a file entry can: a "model file");
+ *   false = it has none (every dir and key entry, and a file entry without key entries).
+ */
+export type ReferentialEntryFilters<Type extends ReferentialEntryType = ReferentialEntryType> = {
+	declarer?: WSCDeclarer;
 	scope?: ReferentialScopeId;
 	type?: Type | readonly Type[];
 	file?: string;
 	managed?: boolean;
 	nature?: Nature;
 	whenAbsent?: WhenAbsent;
-	severity?: ReferentialLineSpec["severity"];
-	overridable?: boolean;
-	withProps?: boolean;
+	withKeys?: boolean;
 };
 
 /**
- * A component's table: the component guarantees every line of it.
- * "base" today; ts, lint... later, added by activation.
+ * Why a table cannot be read: a mistake in WSC itself, never in a workspace.
+ * What TypeScript cannot see in the tables is refused here:
+ * - nameInvalid: none of the three forms (`workspaceConfig.dir`, `workspaceConfig#`),
+ * - nameDuplicate: declared by two tables,
+ * - pathMissing: a file without path,
+ * - fileUnknown: a key whose file no table declares,
+ * - checkDuplicate: the same kind twice in an entry (rules.json could not tell them apart),
+ * - checkMisplaced: a kind that does not apply to this type of entry.
  */
-export type ReferentialTable = {
-	component: WSCDeclarer;
-	lines: Readonly<Record<string, ReferentialLineSpec>>;
+export type ReferentialTableProblem =
+	| { kind: "nameInvalid" }
+	| { kind: "nameDuplicate" }
+	| { kind: "pathMissing" }
+	| { kind: "fileUnknown"; file: string }
+	| { kind: "checkDuplicate"; check: ReferentialCheckKind }
+	| { kind: "checkMisplaced"; check: ReferentialCheckKind; type: ReferentialEntryType };
+
+export type ReferentialTableFailure = {
+	ok: false;
+	event: "referentialTableInvalid";
+	/** The name of the entry. */
+	entry: string;
+	problem: ReferentialTableProblem;
 };
+
+export type ReferentialEntriesResult =
+	| { ok: true; entries: ReferentialEntry[] }
+	| ReferentialTableFailure;
 
 /**
  * Why a check failed (closed set, one text each). found/expected are shown as written.
@@ -175,35 +239,38 @@ export type ReferentialProblem =
 	| { kind: "notMember"; found: string; list: ReferentialListId; allowed: string }
 	| { kind: "duplicate"; found: string }
 	| { kind: "ruleUnknown"; found: string }
-	| { kind: "ruleNotOverridable"; found: string }
-	/** The file passed every line of its table but does not fit its type: a WSC bug (a line is missing in the table). */
+	| { kind: "ruleCheckUnknown"; found: string; rule: string; allowed: string }
+	| { kind: "ruleNotOverridable"; found: string; rule: string }
+	/** The file passed every check of its entries but does not fit its type: a WSC bug (an entry is missing in the table). */
 	| { kind: "tableIncomplete"; detail: string };
 
 export type ReferentialCheckResult = { ok: true } | { ok: false; problem: ReferentialProblem };
 
 /**
- * What a prop check may need besides the value:
+ * What the check of a key may need besides the value:
  * - dirName: name of the directory holding the marker (workspace or project directory),
- * - file: the whole JSON object of the file (ecosystemLanguages reads its "ecosystem").
+ * - file: the whole JSON object of the file (ecosystemLanguages reads its "ecosystem"),
+ * - entries: every known entry (ruleKnown looks the rule names up).
  */
 export type ReferentialCheckContext = {
 	dirName: string;
 	file: Readonly<Record<string, unknown>>;
+	entries: readonly ReferentialEntry[];
 };
 
-/** The model files the app uses typed (their file lines in the base table). */
-export type ReferentialFileId = "workspaceConfigFile" | "workspaceRulesFile" | "projectConfigFile" | "projectRulesFile";
+/** The files of the base table (its names without ".Dir" nor "#"): the model files, read typed. */
+export type ReferentialFileId = Exclude<keyof typeof BaseReferential.base, ReferentialDirName | ReferentialKeyName>;
 
 /** The rules files among them (@data ScopeModelFiles: rules of each scope). */
-export type ReferentialRulesFileId = Extract<ReferentialFileId, "workspaceRulesFile" | "projectRulesFile">;
+export type ReferentialRulesFileId = Extract<ReferentialFileId, "workspaceRules" | "projectRules">;
 
 /**
  * A referential file as the read found it: provenance for `config show` and the traces.
  * found false only for a file whose absence counts as empty (whenAbsent "empty").
  */
 export type WSCReferentialFile = {
-	/** The file line of the table. */
-	line: string;
+	/** The name of its file entry. */
+	entry: string;
 	/** Absolute path. */
 	file: string;
 	found: boolean;
@@ -212,7 +279,7 @@ export type WSCReferentialFile = {
 /**
  * The workspace itself. Entirely managed by WSC.
  *
- * `.ws/wsc.json`, complete format. Its rules are the lines workspaceConfig* of
+ * `.ws/wsc.json`, complete format. Its rules are the entries workspaceConfig#* of
  * @data BaseReferential (every key whenAbsent "missing": an absent key is a gap):
  *
  * ```json
@@ -238,7 +305,7 @@ export type WSCWorkspaceConfig = {
  * One project. Entirely managed by WSC.
  * Ecosystem and language are both explicit (no deduction).
  *
- * `.pj/project.json`, complete format. Its rules are the lines projectConfig* of
+ * `.pj/project.json`, complete format. Its rules are the entries projectConfig#* of
  * @data BaseReferential. Keys: "concepts" whenAbsent "empty" (absent = no override);
  * every other key whenAbsent "missing" (absent = a gap, no magic):
  *
@@ -272,7 +339,7 @@ export type WSCProjectConfig = {
  * Rule overrides of the workspace or of a project.
  *
  * `.ws/rules.json` and `.pj/rules.json`, complete format (same shape). Its rules
- * are the lines *RulesFile, *RulesVersion, *RulesSeverities of @data BaseReferential.
+ * are the entries workspaceRules* and projectRules* of @data BaseReferential.
  * The file is whenAbsent "empty": absent = no override, so ws init does not write it.
  * Keys: "version" whenAbsent "missing"; "severities" whenAbsent "empty" (absent = none):
  *
@@ -280,28 +347,28 @@ export type WSCProjectConfig = {
  * {
  *     "version": 1,
  *     "severities": {
- *         "lintScriptsKey": "warning"
+ *         "packageJson#scripts#lint": { "equals": "warning" }
  *     }
  * }
  * ```
- * - severities: by rule id = the NAME of a line of a referential table, "error" | "warning" | "off"
- *   (@data RuleSeverities). Only an overridable line can be named (check ruleKnown):
- *   no line of the WSC base is, so today any key is refused (the example names a
- *   future lint line).
+ * - severities: by rule id (the NAME of an entry of a referential table), then by check
+ *   (one of the kinds the entry declares): "error" | "warning" | "off" (@data RuleSeverities).
+ *   Only an overridable check can be named (check ruleKnown): no check of the WSC base is,
+ *   so today any key is refused (the example names a future lint entry).
  */
 export type WSCRulesConfig = {
 	version: 1;
-	severities?: Record<string, RuleSeverity> | undefined;
+	severities?: Record<string, Record<string, RuleSeverity>> | undefined;
 };
 
 /**
- * What each model file holds once read and checked (by its file line).
+ * What each model file holds once read and checked (by its file entry).
  */
 export type ReferentialFileValues = {
-	workspaceConfigFile: WSCWorkspaceConfig;
-	workspaceRulesFile: WSCRulesConfig;
-	projectConfigFile: WSCProjectConfig;
-	projectRulesFile: WSCRulesConfig;
+	workspaceConfig: WSCWorkspaceConfig;
+	workspaceRules: WSCRulesConfig;
+	projectConfig: WSCProjectConfig;
+	projectRules: WSCRulesConfig;
 };
 
 /**
@@ -312,8 +379,8 @@ export type WSCRuleOverrides = {
 	/** Absolute path of the rules file (.ws/rules.json or .pj/rules.json). */
 	file: string;
 	found: boolean;
-	/** By rule id (line name). */
-	severities: Record<string, RuleSeverity>;
+	/** By rule id (entry name), then by check kind. */
+	severities: Record<string, Record<string, RuleSeverity>>;
 };
 
 /**
@@ -358,12 +425,14 @@ export type WSCReferentialProject = {
 export type WSCReferential = {
 	/** Absolute workspace root. */
 	root: string;
+	/** Every entry of every known table, read and verified once: the next phases select among them. */
+	entries: readonly ReferentialEntry[];
 	/** Every referential file the read went through, in read order (empty for a new workspace: nothing read). */
 	files: WSCReferentialFile[];
 	/**
 	 * The content WSC writes for each managed file of the workspace scope, by
-	 * file line name (workspaceConfigFile: the model of .ws/wsc.json). The
-	 * wanted phase reads it; a file line without content here is never written.
+	 * file entry name (workspaceConfig: the model of .ws/wsc.json). The
+	 * wanted phase reads it; a file entry without content here is never written.
 	 */
 	contents: Record<string, unknown>;
 	workspace: {
@@ -381,17 +450,17 @@ export type WSCReferential = {
 };
 
 /**
- * Referential read failure: the first line of the table whose check failed.
+ * Referential read failure: the first entry of the table whose check failed.
  * Shown like a finding of the plan (path, problem, severity, rule), then the run stops.
  *
- * - rule: the line name,
- * - path: where, relative to the workspace root, with the key of a prop
+ * - rule: the entry name,
+ * - path: where, relative to the workspace root, with the key inside a file
  *   ("projects/app/.pj/project.json#name"),
  * - problem: why (one text per kind).
  */
 export type ReferentialFailure = {
 	ok: false;
-	event: "referentialLineFailed";
+	event: "referentialEntryFailed";
 	rule: string;
 	path: string;
 	problem: ReferentialProblem;
@@ -399,11 +468,13 @@ export type ReferentialFailure = {
 
 export type ReferentialReadResult =
 	| { ok: true; referential: WSCReferential }
-	| ReferentialFailure;
+	| ReferentialFailure
+	| ReferentialTableFailure;
 
 /**
  * A new referential (ws init): built in memory, nothing is written.
  */
 export type ReferentialNewResult =
 	| { ok: true; referential: WSCReferential }
-	| { ok: false; event: "workspaceInitInvalidName"; value: string; problem: ReferentialProblem };
+	| { ok: false; event: "workspaceInitInvalidName"; value: string; problem: ReferentialProblem }
+	| ReferentialTableFailure;
